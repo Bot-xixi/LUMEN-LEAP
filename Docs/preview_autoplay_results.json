@@ -1,0 +1,71 @@
+{
+  "note": "Final full-run autoplay results from the browser preview/QA harness (no audio, fixed 0.02s simulation steps, default sensitivity 1.20). These verify the shared gameplay rules and charts; they are not a Unity Player run.",
+  "date": "2026-12-20",
+  "browser": "Microsoft Edge 159.0.4402.55 headless, 1920x1080, custom stdlib CDP harness",
+  "results": [
+    {
+      "chart": "neon-warmup",
+      "title": "霓虹起跑",
+      "bpm": 112,
+      "seconds": 55.71,
+      "totalNotes": 94,
+      "score": 94000,
+      "accuracy": 1.0,
+      "rank": "S",
+      "perfect": 94,
+      "great": 0,
+      "good": 0,
+      "miss": 0,
+      "maxCombo": 94,
+      "fullCombo": true,
+      "failed": false,
+      "jsErrors": []
+    },
+    {
+      "chart": "lumen-leap",
+      "title": "鲸跃光轨",
+      "bpm": 128,
+      "seconds": 63.75,
+      "totalNotes": 166,
+      "score": 166000,
+      "accuracy": 1.0,
+      "rank": "S",
+      "perfect": 166,
+      "great": 0,
+      "good": 0,
+      "miss": 0,
+      "maxCombo": 166,
+      "fullCombo": true,
+      "failed": false,
+      "jsErrors": []
+    },
+    {
+      "chart": "overclock-nebula",
+      "title": "超频星海",
+      "bpm": 150,
+      "seconds": 67.2,
+      "totalNotes": 329,
+      "score": 329000,
+      "accuracy": 1.0,
+      "rank": "S",
+      "perfect": 329,
+      "great": 0,
+      "good": 0,
+      "miss": 0,
+      "maxCombo": 329,
+      "fullCombo": true,
+      "failed": false,
+      "jsErrors": []
+    }
+  ],
+  "manual_path_checks": {
+    "blue_left_click_perfect": {"score": 1000, "perfect": 1, "combo": 1},
+    "d_key_moved_to_lane2": {"x": 0.98, "nearestLane": 2},
+    "red_right_click_perfect": {"score": 2000, "perfect": 2, "combo": 2},
+    "wrong_hand_does_not_consume": {"scoreUnchanged": 2000, "noteRemainedPending": true},
+    "timeout_marks_miss_and_continues": {"miss": 1, "combo": 0, "state": "playing"},
+    "falling_into_void": {"beat": 21.0, "falling": true, "endState": "result", "failed": true, "rank": "F", "reason": "踩空，坠入虚空"},
+    "ui_flow": ["menu", "songs", "playing", "paused", "settings", "paused", "playing", "paused", "songs"],
+    "editor_flow": {"toolPaint": "notes 94->95, pads 4->5, right-click pads 5->4", "preview": "original song while bpm==sourceBpm", "playtest": "isTest=true", "backToEditor": true, "save": "custom override id neon-warmup", "backToMenu": true, "jsErrors": []}
+  }
+}

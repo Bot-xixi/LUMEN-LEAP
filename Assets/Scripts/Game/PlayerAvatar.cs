@@ -1,0 +1,246 @@
+using UnityEngine;
+
+namespace LumenLeap
+{
+    public enum AvatarMode { Idle, Run, Jump, Fall }
+
+    /// <summary>
+    /// The DeepSeek-style blue whale "big fat fish" runner. Drawn with original
+    /// procedural sprites and equipped with a cyan left saber and red right saber.
+    /// </summary>
+    public class PlayerAvatar : MonoBehaviour
+    {
+        public const float BodyScale = 0.52f;
+        public const float BodyCenterY = 1.20f;
+        public const float HandOffsetX = 0.65f;
+        public const float HandOffsetY = 0.48f;
+        private const float RestLeft = 24f;
+        private const float RestRight = -24f;
+        private const float SwingLeft = 154f;
+        private const float SwingRight = -154f;
+        private const float AttackDuration = 0.23f;
+
+        private SpriteRenderer _body;
+        private SpriteRenderer _bladeL, _bladeR;
+        private TrailRenderer _trailL, _trailR;
+        private SpriteRenderer _shadow;
+        private AvatarMode _mode = AvatarMode.Idle;
+        private float _modeTime;
+        private float _animTime;
+        private float _atkL = -1f, _atkR = -1f;
+        private float _bodyBob;
+        private float _sway;
+        private string _lastBodySprite = "";
+        public bool IsAttacking => _atkL >= 0f || _atkR >= 0f;
+
+        public static PlayerAvatar Create(Transform parent, string name = "Avatar")
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            return go.AddComponent<PlayerAvatar>();
+        }
+
+        private void Awake()
+        {
+            _body = gameObject.AddComponent<SpriteRenderer>();
+            _body.sprite = ArtLib.Spr("fish_idle_0");
+            _body.sortingOrder = 20;
+            transform.localPosition = Vector3.zero;
+
+            _bladeL = MakeBlade("BladeBlue", "blade_blue", new Vector3(-HandOffsetX, HandOffsetY, 0f), 21, out _trailL, new Color(0.35f, 0.90f, 1f, 1f));
+            _bladeR = MakeBlade("BladeRed", "blade_red", new Vector3(HandOffsetX, HandOffsetY, 0f), 22, out _trailR, new Color(1f, 0.32f, 0.44f, 1f));
+            ApplyAngles(RestLeft, RestRight);
+        }
+
+        private SpriteRenderer MakeBlade(string name, string tex, Vector3 pos, int order, out TrailRenderer trail, Color trailColor)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = pos;
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = ArtLib.SprPivot(tex, 0.5f, 0.11f);
+            sr.sortingOrder = order;
+            sr.color = Color.white;
+            float s = 0.30f;
+            go.transform.localScale = Vector3.one * s;
+
+            var tip = new GameObject("Tip");
+            tip.transform.SetParent(go.transform, false);
+            tip.transform.localPosition = new Vector3(0f, 5.05f, 0f);
+            trail = tip.AddComponent<TrailRenderer>();
+            trail.time = 0.18f;
+            trail.startWidth = 0.38f;
+            trail.endWidth = 0.0f;
+            trail.minVertexDistance = 0.035f;
+            trail.alignment = LineAlignment.View;
+            trail.textureMode = LineTextureMode.Stretch;
+            trail.numCapVertices = 4;
+            trail.sharedMaterial = ArtLib.GlowMat("glow_soft");
+            trail.sortingOrder = order - 6;
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            trail.receiveShadows = false;
+            trail.emitting = false;
+            var g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(Color.Lerp(trailColor, Color.white, 0.55f), 0f), new GradientColorKey(trailColor, 0.35f), new GradientColorKey(trailColor, 1f) },
+                new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.55f, 0.4f), new GradientAlphaKey(0f, 1f) });
+            trail.colorGradient = g;
+            return sr;
+        }
+
+        public void BindShadow(SpriteRenderer shadow)
+        {
+            _shadow = shadow;
+            if (_shadow != null)
+            {
+                _shadow.transform.SetParent(transform.parent, false);
+                _shadow.sortingOrder = 4;
+            }
+        }
+
+        public void SetMode(AvatarMode mode)
+        {
+            if (_mode != mode)
+            {
+                _mode = mode;
+                _modeTime = 0f;
+            }
+        }
+
+        public void ResetPose()
+        {
+            _mode = AvatarMode.Idle;
+            _modeTime = 0f;
+            _animTime = 0f;
+            _atkL = -1f;
+            _atkR = -1f;
+            ApplyAngles(RestLeft, RestRight);
+            if (_trailL != null) { _trailL.emitting = false; _trailL.Clear(); }
+            if (_trailR != null) { _trailR.emitting = false; _trailR.Clear(); }
+        }
+
+        public void TriggerHand(int color)
+        {
+            if (_mode == AvatarMode.Fall) return;
+            if (color == 0)
+            {
+                _atkL = 0f;
+                if (_trailL != null) { _trailL.Clear(); _trailL.emitting = true; }
+            }
+            else
+            {
+                _atkR = 0f;
+                if (_trailR != null) { _trailR.Clear(); _trailR.emitting = true; }
+            }
+            // a quick lean sells the impact
+            _sway = color == 0 ? -0.10f : 0.10f;
+        }
+
+        private void ApplyAngles(float left, float right)
+        {
+            if (_bladeL != null) _bladeL.transform.localRotation = Quaternion.Euler(0f, 0f, left);
+            if (_bladeR != null) _bladeR.transform.localRotation = Quaternion.Euler(0f, 0f, right);
+        }
+
+        private void SetBodySprite(string name)
+        {
+            if (_lastBodySprite == name) return;
+            _lastBodySprite = name;
+            _body.sprite = ArtLib.Spr(name);
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            _animTime += dt;
+            _modeTime += dt;
+            _sway = Mathf.Lerp(_sway, 0f, 1f - Mathf.Exp(-dt * 16f));
+
+            if (_atkL >= 0f)
+            {
+                _atkL += dt;
+                if (_atkL >= AttackDuration) { _atkL = -1f; if (_trailL != null) _trailL.emitting = false; }
+            }
+            if (_atkR >= 0f)
+            {
+                _atkR += dt;
+                if (_atkR >= AttackDuration) { _atkR = -1f; if (_trailR != null) _trailR.emitting = false; }
+            }
+
+            float leftAngle = RestLeft + Mathf.Sin(_animTime * 2.2f) * 2.2f;
+            float rightAngle = RestRight - Mathf.Sin(_animTime * 2.2f + 0.8f) * 2.2f;
+            if (_mode == AvatarMode.Jump) { leftAngle = 34f; rightAngle = -34f; }
+            if (_mode == AvatarMode.Fall) { leftAngle = 62f + Mathf.Sin(_animTime * 15f) * 12f; rightAngle = -62f + Mathf.Cos(_animTime * 14f) * 12f; }
+            if (_atkL >= 0f)
+            {
+                float u = Mathf.Clamp01(_atkL / AttackDuration);
+                float p = u < 0.38f ? Mathf.SmoothStep(0f, 1f, u / 0.38f) : 1f - Mathf.SmoothStep(0f, 1f, (u - 0.38f) / 0.62f);
+                leftAngle = Mathf.Lerp(RestLeft, SwingLeft, p);
+            }
+            if (_atkR >= 0f)
+            {
+                float u = Mathf.Clamp01(_atkR / AttackDuration);
+                float p = u < 0.38f ? Mathf.SmoothStep(0f, 1f, u / 0.38f) : 1f - Mathf.SmoothStep(0f, 1f, (u - 0.38f) / 0.62f);
+                rightAngle = Mathf.Lerp(RestRight, SwingRight, p);
+            }
+            ApplyAngles(leftAngle, rightAngle);
+
+            // sprite + procedural bounce
+            float bob = 0f;
+            if (_atkL >= 0f && _atkL < 0.17f)
+            {
+                SetBodySprite("fish_swing_blue");
+            }
+            else if (_atkR >= 0f && _atkR < 0.17f)
+            {
+                SetBodySprite("fish_swing_red");
+            }
+            else
+            {
+                switch (_mode)
+                {
+                    case AvatarMode.Fall:
+                        SetBodySprite("fish_fail");
+                        break;
+                    case AvatarMode.Jump:
+                        SetBodySprite("fish_jump");
+                        break;
+                    case AvatarMode.Run:
+                        SetBodySprite("fish_run_" + (Mathf.FloorToInt(_animTime * 11f) & 3));
+                        bob = Mathf.Abs(Mathf.Sin(_animTime * 17.27f)) * 0.035f;
+                        break;
+                    default:
+                        SetBodySprite(_animTime % 4.1f > 3.92f ? "fish_idle_1" : "fish_idle_0");
+                        bob = Mathf.Sin(_animTime * 2.2f) * 0.028f;
+                        break;
+                }
+            }
+            _bodyBob = Mathf.Lerp(_bodyBob, bob, 1f - Mathf.Exp(-dt * 30f));
+
+            float rotZ = _sway * 32f;
+            if (_mode == AvatarMode.Fall)
+            {
+                rotZ = -32f * Mathf.Clamp01(_modeTime * 1.35f) + Mathf.Sin(_animTime * 13f) * 5f;
+            }
+            else if (_mode == AvatarMode.Jump)
+            {
+                rotZ += 4f;
+            }
+            transform.localRotation = Quaternion.Lerp(transform.localRotation, Quaternion.Euler(0f, 0f, rotZ), 1f - Mathf.Exp(-dt * 16f));
+            transform.localPosition = new Vector3(_sway * 0.55f, _bodyBob, 0f);
+            _body.transform.localPosition = new Vector3(0f, BodyCenterY, 0f);
+            _body.transform.localScale = Vector3.one * BodyScale;
+
+            if (_shadow != null)
+            {
+                float h = Mathf.Max(0f, transform.parent != null ? transform.parent.position.y : 0f);
+                float f = Mathf.Clamp01(1f - h / 5f);
+                var c = _shadow.color;
+                c.a = Mathf.Lerp(0.16f, 0.48f, f);
+                _shadow.color = c;
+                _shadow.transform.localScale = new Vector3(Mathf.Lerp(0.6f, 1.15f, f), Mathf.Lerp(0.22f, 0.46f, f), 1f);
+                _shadow.transform.localPosition = new Vector3((transform.parent != null ? transform.parent.localPosition.x : 0f), 0.035f, 0f);
+            }
+        }
+    }
+}

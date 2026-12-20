@@ -1,0 +1,319 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LumenLeap
+{
+    public enum AppState
+    {
+        Boot,
+        Menu,
+        SongSelect,
+        Playing,
+        Paused,
+        Result,
+        ChartEditor,
+        SettingsOverlay,
+        HowToOverlay
+    }
+
+    public enum Judgement { Perfect, Great, Good, Miss }
+
+    [Serializable]
+    public class RowData
+    {
+        public int mask = 15;
+        public string fx = "SSSS";
+    }
+
+    [Serializable]
+    public class NoteData
+    {
+        public float beat;
+        public int lane;
+        public int color;   // 0 = blue / left hand, 1 = red / right hand
+        public float height; // world height of the crystal center, in meters
+    }
+
+    [Serializable]
+    public class PadData
+    {
+        public float beat;
+        public int lane;
+    }
+
+    [Serializable]
+    public class ChartData
+    {
+        public string id = "custom-chart";
+        public string title = "未命名曲目";
+        public string subtitle = "UNTITLED TRACK";
+        public string artist = "Lumen Leap Studio";
+        public string difficulty = "自定义";
+        public string difficultyKey = "custom";
+        public string colorHex = "#3EDCFF";
+        public string audioName = "";
+        public string description = "在制谱工坊里写下的全新光轨。";
+        public float bpm = 120f;
+        public float sourceBpm = 120f;
+        public float lengthBeats = 64f;
+        public float rowStepBeats = 0.5f;
+        public float jumpAirBeats = 2f;
+        public int stars = 3;
+        public int seed = 1;
+        public int noteCount;
+        public int padCount;
+        public RowData[] rows = new RowData[0];
+        public NoteData[] notes = new NoteData[0];
+        public PadData[] pads = new PadData[0];
+
+        [NonSerialized] public bool isBuiltIn;
+        [NonSerialized] public string filePath;
+
+        public const float LaneWidth = 2f;
+        public const float RowDepth = 2f;
+        public const int LaneCount = 4;
+
+        public void EnsureDefaults()
+        {
+            if (rowStepBeats <= 0.001f) rowStepBeats = 0.5f;
+            if (jumpAirBeats <= 0.01f) jumpAirBeats = 2f;
+            if (bpm <= 1f) bpm = 120f;
+            if (sourceBpm <= 1f) sourceBpm = bpm;
+            if (lengthBeats <= 1f) lengthBeats = 32f;
+            if (rows == null) rows = new RowData[0];
+            if (notes == null) notes = new NoteData[0];
+            if (pads == null) pads = new PadData[0];
+            if (string.IsNullOrEmpty(colorHex)) colorHex = "#3EDCFF";
+            if (string.IsNullOrEmpty(difficulty)) difficulty = "自定义";
+            if (string.IsNullOrEmpty(difficultyKey)) difficultyKey = "custom";
+            EnsureRowBuffer();
+        }
+
+        public void EnsureRowBuffer()
+        {
+            int need = Mathf.CeilToInt(lengthBeats / rowStepBeats) + 12;
+            if (rows == null) rows = new RowData[0];
+            if (rows.Length >= need) return;
+            var old = rows;
+            rows = new RowData[need];
+            for (int i = 0; i < need; i++)
+            {
+                if (i < old.Length && old[i] != null)
+                {
+                    rows[i] = old[i];
+                }
+                else
+                {
+                    rows[i] = new RowData { mask = 15, fx = "SSSS" };
+                }
+            }
+        }
+
+        public ChartData Clone()
+        {
+            var copy = JsonUtility.FromJson<ChartData>(JsonUtility.ToJson(this));
+            copy.isBuiltIn = false;
+            copy.filePath = null;
+            copy.EnsureDefaults();
+            return copy;
+        }
+
+        public float SecondsPerBeat => 60f / Mathf.Max(1f, bpm);
+        public float RunSpeed => RowDepth / (rowStepBeats * SecondsPerBeat);
+        public float ZOfBeat(float beat) => beat * RowDepth / rowStepBeats;
+        public int RowCount => rows != null ? rows.Length : 0;
+        public int RowOfBeat(float beat) => Mathf.FloorToInt(beat / rowStepBeats + 0.0001f);
+        public float BeatOfRow(int row) => row * rowStepBeats;
+
+        public int MaskAtRow(int row)
+        {
+            if (rows == null || row < 0 || row >= rows.Length) return 15;
+            return rows[row].mask;
+        }
+
+        public string FxAt(int row)
+        {
+            if (rows == null || row < 0 || row >= rows.Length || rows[row] == null) return "SSSS";
+            var f = rows[row].fx;
+            if (string.IsNullOrEmpty(f)) return "SSSS";
+            if (f.Length < 4) f = f.PadRight(4, 'S');
+            return f;
+        }
+
+        public bool HasTile(int row, int lane)
+        {
+            if (lane < 0 || lane >= LaneCount) return false;
+            return (MaskAtRow(row) & (1 << lane)) != 0;
+        }
+
+        public List<PadData> PadsAtRow(int row)
+        {
+            var result = new List<PadData>();
+            if (pads == null) return result;
+            float b = BeatOfRow(row);
+            for (int i = 0; i < pads.Length; i++)
+            {
+                if (pads[i] != null && Mathf.Abs(pads[i].beat - b) < 0.001f) result.Add(pads[i]);
+            }
+            return result;
+        }
+
+        public bool PadAt(int row, int lane)
+        {
+            if (pads == null) return false;
+            float b = BeatOfRow(row);
+            for (int i = 0; i < pads.Length; i++)
+            {
+                if (pads[i] != null && pads[i].lane == lane && Mathf.Abs(pads[i].beat - b) < 0.001f) return true;
+            }
+            return false;
+        }
+
+        public List<NoteData> NotesInRow(int row, int lane)
+        {
+            var result = new List<NoteData>();
+            if (notes == null) return result;
+            float lo = BeatOfRow(row) - 0.0001f;
+            float hi = BeatOfRow(row + 1) - 0.0001f;
+            for (int i = 0; i < notes.Length; i++)
+            {
+                var n = notes[i];
+                if (n != null && n.lane == lane && n.beat >= lo && n.beat < hi) result.Add(n);
+            }
+            return result;
+        }
+
+        /// <summary>True when the beat lies inside an active jump arc.</summary>
+        public bool IsAirBeat(float beat)
+        {
+            if (pads == null) return false;
+            for (int i = 0; i < pads.Length; i++)
+            {
+                var p = pads[i];
+                if (p == null) continue;
+                float start = p.beat + rowStepBeats * 0.5f;
+                float end = start + jumpAirBeats;
+                if (beat > start - 0.0001f && beat < end - 0.0001f) return true;
+            }
+            return false;
+        }
+
+        public float NoteHeightForBeat(float beat)
+        {
+            return IsAirBeat(beat) ? 2.45f : 1.32f;
+        }
+
+        public int CountGaps()
+        {
+            int gaps = 0;
+            if (rows == null) return 0;
+            for (int r = 0; r < rows.Length; r++)
+            {
+                int m = rows[r] != null ? rows[r].mask : 0;
+                for (int l = 0; l < 4; l++) if ((m & (1 << l)) == 0) gaps++;
+            }
+            return gaps;
+        }
+
+        public int CountGapRows()
+        {
+            int gaps = 0;
+            if (rows == null) return 0;
+            for (int r = 0; r < rows.Length; r++)
+            {
+                if (rows[r] != null && rows[r].mask != 15) gaps++;
+            }
+            return gaps;
+        }
+    }
+
+    [Serializable]
+    public class SettingsData
+    {
+        public float sensitivity = 1.2f; // 0.5 .. 2.4
+        public float master = 0.88f;     // 0 .. 1
+        public float music = 0.84f;      // 0 .. 1
+        public float sfx = 0.86f;        // 0 .. 1
+        public float offsetMs = 0f;      // -120 .. 120
+        public float shake = 1f;         // 0 or 1
+
+        public float OffsetSec => offsetMs * 0.001f;
+    }
+
+    public class ResultData
+    {
+        public ChartData chart;
+        public bool failed;
+        public bool finished;
+        public bool isTest;
+        public string failReason = "";
+        public int score;
+        public float accuracy; // 0..1
+        public int maxCombo;
+        public int perfect, great, good, miss;
+        public int totalNotes;
+        public int derivedRank; // 0 S, 1 A, 2 B, 3 C, 4 D, 5 F
+        public bool newBest;
+        public bool fullCombo;
+
+        public string RankLetter
+        {
+            get
+            {
+                if (failed) return "F";
+                switch (derivedRank)
+                {
+                    case 0: return "S";
+                    case 1: return "A";
+                    case 2: return "B";
+                    case 3: return "C";
+                    default: return "D";
+                }
+            }
+        }
+
+        public static int RankFromAccuracy(float acc, bool fail)
+        {
+            if (fail) return 5;
+            if (acc >= 0.95f) return 0;
+            if (acc >= 0.88f) return 1;
+            if (acc >= 0.78f) return 2;
+            if (acc >= 0.62f) return 3;
+            return 4;
+        }
+    }
+
+    [Serializable]
+    public class BestRecord
+    {
+        public int score;
+        public float accuracy;
+        public int maxCombo;
+        public string rank = "-";
+        public bool fullCombo;
+        public bool hasRecord;
+    }
+
+    public static class GameConstants
+    {
+        public const string GameTitle = "鲸跃光轨";
+        public const string GameTitleEn = "LUMEN LEAP";
+        public const string Version = "1.0.0";
+        public const float PerfectWindow = 0.060f;
+        public const float GreatWindow = 0.112f;
+        public const float GoodWindow = 0.170f;
+        public const float BaseMoveSpeed = 10f; // units/s at sensitivity 1.0; one lane is 2 units
+        public const int ScorePerfect = 1000;
+        public const int ScoreGreat = 700;
+        public const int ScoreGood = 400;
+        public const float JumpHeight = 2.7f;
+
+        public static Color Hex(string hex)
+        {
+            Color c;
+            if (ColorUtility.TryParseHtmlString(hex, out c)) return c;
+            return Color.white;
+        }
+    }
+}

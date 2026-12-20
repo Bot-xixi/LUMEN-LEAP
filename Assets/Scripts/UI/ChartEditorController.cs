@@ -1,0 +1,1329 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace LumenLeap
+{
+    /// <summary>In-game chart lab: paint notes/pads/tiles on a beat grid, preview with the song or a metronome, and test-play.</summary>
+    public class ChartEditorController : MonoBehaviour
+    {
+        // ---- palette / tools ----
+        private static readonly string[] ToolLabels =
+        {
+            "◆ 蓝块\n左手 · 蓝刃", "◆ 红块\n右手 · 红刃", "◇ 双色和弦\n蓝 + 红",
+            "× 擦除\n清光块/跳板", "▲ 跳板\n腾空 2 拍", "■ 实心砖\n保留地砖",
+            "□ 虚空\n踩空失败", "↓ 掉落砖\n会坠入深渊", "↑ 飞天砖\n会升上星海"
+        };
+        private static readonly string[] ToolNames =
+        {
+            "蓝刃光块", "红刃光块", "双色和弦", "擦除", "跳板", "实心砖", "虚空", "掉落砖", "飞天砖"
+        };
+        private static readonly string[] ToolDescs =
+        {
+            "在格子中放置一枚蓝色光块，用鼠标左键斩击。",
+            "在格子中放置一枚红色光块，用鼠标右键斩击。",
+            "同一格内放置蓝红两枚光块，需要左右键一起挥动。",
+            "左键清除该格的光块与跳板，地砖保持不变。",
+            "放置/移除跳板。会自动把落点（后 4 行）补成实心砖。",
+            "把该格变为实心砖，可正常站立。",
+            "清空该格地砖并移除其上的光块与跳板；踩到即失败。",
+            "变成掉落砖：跑过之后会摇晃并坠入深渊。",
+            "变成飞天砖：跑过之后会旋转升入星海。"
+        };
+        private static readonly Color[] ToolColors =
+        {
+            Palette.Cyan, Palette.Red, Palette.HotPink, Palette.Muted, Palette.Gold,
+            Palette.Cyan, Palette.H("#6C82BC"), Palette.Orange, Palette.Violet
+        };
+
+        private GameApp _app;
+        private ChartData _chart;
+        private bool _active;
+        private bool _isDirty;
+        private int _tool = 0;
+        private float _playheadBeat = 0f;
+        private int _viewRowStart = 0;
+        private int _visibleRows = 14;
+        private float _rowHeight = 62f;
+        private int _zoomIndex = 2;
+        private static readonly float[] RowHeights = { 48f, 54f, 62f, 72f };
+        private const float GridWidth = 1094f;
+        private const float RulerWidth = 70f;
+        private const float LaneColWidth = 256f;
+        private const float GridTop = 56f;
+        private const float GridViewMaxHeight = 868f;
+
+        // ---- UI refs ----
+        private RectTransform _root, _gridPanel, _gridContent, _gridVisuals, _playheadLine, _hoverRect, _leftPanel, _rightPanel;
+        private EditorGridInput _gridInput;
+        private InputField _titleField, _artistField;
+        private Text _navTitle, _bpmText, _diffText, _countsTop, _infoStats, _zoomInfo, _positionInfo, _statusText;
+        private Text _toolInfoTitle, _toolInfoDesc;
+        private Image _diffBg, _diffOutline, _playheadImg;
+        private UiButtonFx _diffFx;
+        private readonly List<Image> _toolBgs = new List<Image>();
+        private readonly List<Image> _toolOutlines = new List<Image>();
+        private readonly List<Text> _toolTexts = new List<Text>();
+        private readonly List<UiButtonFx> _toolFx = new List<UiButtonFx>();
+        private readonly List<string> _undo = new List<string>();
+        private readonly List<string> _toolLabelsRuntime = new List<string>();
+
+        // ---- preview audio ----
+        private AudioSource _previewAudio;
+        private bool _previewing;
+        private bool _previewUseMetro;
+        private float _previewStartBeat;
+        private float _previewStartRealtime;
+        private AudioClip _previewMetroClip;
+        private float _previewMetroBpm;
+        private int _previewMetroBeats;
+
+        private float GridHeight => _visibleRows * _rowHeight;
+        private int MaxViewStart => Mathf.Max(0, _chart.RowCount - _visibleRows);
+
+        // ==================================================================
+        // Lifecycle
+        // ==================================================================
+
+        public void Initialize(GameApp app, ChartData source)
+        {
+            _app = app;
+            _chart = source != null ? source.Clone() : SaveSystem.CreateBlankChart();
+            _chart.EnsureDefaults();
+            _chart.isBuiltIn = source != null && source.isBuiltIn;
+            _isDirty = false;
+            _tool = 0;
+            _playheadBeat = 0f;
+            _viewRowStart = 0;
+            _zoomIndex = 2;
+            _rowHeight = RowHeights[_zoomIndex];
+            _visibleRows = Mathf.Max(6, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
+            _undo.Clear();
+            _previewing = false;
+            _previewAudio = gameObject.AddComponent<AudioSource>();
+            _previewAudio.playOnAwake = false;
+            _previewAudio.spatialBlend = 0f;
+            _previewAudio.loop = false;
+            _previewAudio.priority = 15;
+            RecalculateNoteHeights();
+            EnsureTilesForGroundNotes();
+            _chart.EnsureRowBuffer();
+            _active = true;
+            BuildUi();
+            RefreshEverything();
+            SetStatus("选择笔刷，点击格子开始写谱；右键清除光块或跳板。", Palette.Muted);
+        }
+
+        private void OnDestroy()
+        {
+            StopPreview(false, false);
+            if (_root != null) { _root.gameObject.SetActive(false); Destroy(_root.gameObject); }
+            if (_previewMetroClip != null) Destroy(_previewMetroClip);
+        }
+
+        public void HideForTest()
+        {
+            StopPreview(false, false);
+            _active = false;
+            if (_root != null) _root.gameObject.SetActive(false);
+        }
+
+        public void ShowAfterTest()
+        {
+            _active = true;
+            if (_root != null)
+            {
+                _root.gameObject.SetActive(true);
+                _root.SetAsLastSibling();
+            }
+            RefreshEverything();
+            SetStatus("试玩结束，已回到制谱工坊。", Palette.Muted);
+        }
+
+        // ==================================================================
+        // UI construction helpers
+        // ==================================================================
+
+        private Button Btn(Transform parent, string name, string label, float x, float y, float w, float h, Action click,
+            BtnStyle style = BtnStyle.Secondary, int fontSize = 21)
+        {
+            return UiKit.MakeButton(parent, name, label, 0f, 1f, 0f, 1f, x, -y, w, h, click, style, fontSize);
+        }
+
+        private Text Lbl(Transform parent, string name, string text, float x, float y, float w, float h, int size, Color color,
+            TextAnchor align = TextAnchor.MiddleLeft, FontStyle style = FontStyle.Normal, bool wrap = false, Font font = null)
+        {
+            return UiKit.LabelTL(parent, name, text, x, y, w, h, size, color, align, style, wrap, font);
+        }
+
+        private void BuildUi()
+        {
+            if (_root != null) Destroy(_root.gameObject);
+            _toolBgs.Clear(); _toolOutlines.Clear(); _toolTexts.Clear(); _toolFx.Clear(); _toolLabelsRuntime.Clear();
+            _gridPanel = null; _gridContent = null; _playheadLine = null; _hoverRect = null;
+
+            _root = UiKit.Stretch(_app.Ui.CanvasRoot, "ChartEditorUI");
+            _root.SetAsLastSibling();
+            var bg = UiKit.Stretch(_root, "EditorBg");
+            UiKit.AddImage(bg, new Color(0.022f, 0.034f, 0.095f, 1f), false, true);
+            // subtle top and bottom glows (plain alpha images)
+            var glow1 = UiKit.TL(_root, "BgGlowA", -160, -220, 900, 760);
+            UiKit.AddImage(glow1, new Color(0.15f, 0.24f, 0.7f, 0.10f), false, false, ArtLib.Spr("glow_soft"));
+            var glow2 = UiKit.BR(_root, "BgGlowB", -120, -180, 860, 700);
+            UiKit.AddImage(glow2, new Color(0.65f, 0.16f, 0.42f, 0.08f), false, false, ArtLib.Spr("glow_soft"));
+
+            BuildTopBar();
+            BuildLeftBar();
+            BuildGridPanel();
+            BuildRightBar();
+        }
+
+        private void BuildTopBar()
+        {
+            var bar = UiKit.TL(_root, "TopBar", 0, 0, 1920, 96);
+            UiKit.AddImage(bar, new Color(0.036f, 0.056f, 0.14f, 1f), false, false);
+            var line = UiKit.TL(_root, "TopLine", 0, 94, 1920, 2);
+            UiKit.AddImage(line, new Color(0.25f, 0.55f, 0.95f, 0.35f), false, false);
+            var mark = UiKit.TL(bar, "TitleMark", 24, 22, 6, 52);
+            UiKit.Round(mark, Palette.Cyan, false);
+            Lbl(bar, "AppTitle", "制谱工坊", 40, 12, 190, 44, 34, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Lbl(bar, "AppSub", "C H A R T   L A B", 42, 56, 200, 24, 16, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+
+            Btn(bar, "PrevChart", "‹", 228, 24, 42, 48, () => SwitchChart(-1), BtnStyle.Secondary, 32);
+            _navTitle = Lbl(bar, "NavTitle", _chart.title, 278, 20, 202, 52, 24, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _navTitle.resizeTextForBestFit = true;
+            _navTitle.resizeTextMinSize = 15;
+            _navTitle.resizeTextMaxSize = 24;
+            _navTitle.verticalOverflow = VerticalWrapMode.Truncate;
+            Btn(bar, "NextChart", "›", 488, 24, 42, 48, () => SwitchChart(1), BtnStyle.Secondary, 32);
+
+            Lbl(bar, "BpmCap", "B P M  ·  曲 速", 550, 10, 190, 22, 14, Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            Btn(bar, "BpmMinus5", "−5", 550, 40, 46, 42, () => ChangeBpm(-5), BtnStyle.Ghost, 19);
+            Btn(bar, "BpmMinus1", "−1", 600, 40, 44, 42, () => ChangeBpm(-1), BtnStyle.Ghost, 20);
+            _bpmText = Lbl(bar, "BpmValue", "120", 646, 36, 66, 48, 31, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            Btn(bar, "BpmPlus1", "+1", 714, 40, 44, 42, () => ChangeBpm(1), BtnStyle.Ghost, 20);
+            Btn(bar, "BpmPlus5", "+5", 762, 40, 46, 42, () => ChangeBpm(5), BtnStyle.Ghost, 19);
+
+            var diffRt = UiKit.TL(bar, "DifficultyButton", 838, 26, 136, 46);
+            _diffBg = UiKit.Round(diffRt, Palette.PanelAlt, true);
+            _diffOutline = UiKit.AddOutline(diffRt, new Color(0.36f, 0.45f, 0.74f, 0.8f));
+            _diffText = UiKit.AddText(UiKit.Stretch(diffRt, "Label", 6, 1, 6, 3), _chart.difficulty, 23, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var diffBtn = diffRt.gameObject.AddComponent<Button>();
+            diffBtn.targetGraphic = _diffBg;
+            diffBtn.transition = Selectable.Transition.None;
+            diffBtn.navigation = new Navigation { mode = Navigation.Mode.None };
+            diffBtn.onClick.AddListener(CycleDifficulty);
+            _diffFx = diffRt.gameObject.AddComponent<UiButtonFx>();
+            _diffFx.Bind(diffBtn, _diffBg, Palette.PanelAlt);
+
+            _countsTop = Lbl(bar, "CountsTop", "", 992, 28, 380, 42, 19, Palette.Muted);
+
+            Btn(bar, "BackButton", "返回", 1920 - 24 - 84, 26, 84, 46, BackToMenu, BtnStyle.Ghost, 22);
+            Btn(bar, "TestButton", "▶ 试玩  F5", 1920 - 116 - 138, 24, 138, 48, StartTestPlay, BtnStyle.Primary, 23);
+            Btn(bar, "NewButton", "新建", 1920 - 264 - 80, 26, 80, 46, NewChart, BtnStyle.Secondary, 22);
+            Btn(bar, "SaveButton", "保存", 1920 - 352 - 84, 26, 84, 46, () => SaveChart(false), BtnStyle.Secondary, 22);
+            Btn(bar, "UndoButton", "撤销", 1920 - 444 - 86, 26, 86, 46, Undo, BtnStyle.Secondary, 22);
+        }
+
+        private void BuildLeftBar()
+        {
+            _leftPanel = UiKit.TL(_root, "LeftBar", 24, 112, 320, 944);
+            UiKit.Round(_leftPanel, new Color(0.040f, 0.062f, 0.155f, 0.98f), false);
+            UiKit.AddOutline(_leftPanel, new Color(0.22f, 0.31f, 0.56f, 0.8f));
+
+            Lbl(_leftPanel, "SecInfo", "曲 目 信 息", 20, 14, 220, 28, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Lbl(_leftPanel, "LblTitle", "曲名", 20, 48, 200, 22, 16, Palette.Muted);
+            _titleField = UiKit.MakeInput(_leftPanel, "TitleInput", 0, 1, 0, 1, 20, -72, 280, 48, _chart.title, OnTitleEdited, 24);
+            Lbl(_leftPanel, "LblArtist", "作者 / 谱师", 20, 132, 200, 22, 16, Palette.Muted);
+            _artistField = UiKit.MakeInput(_leftPanel, "ArtistInput", 0, 1, 0, 1, 20, -156, 280, 44, _chart.artist, OnArtistEdited, 19);
+
+            var statsBox = UiKit.TL(_leftPanel, "StatsBox", 16, 216, 288, 132);
+            UiKit.Round(statsBox, new Color(0.026f, 0.044f, 0.115f, 0.85f), false);
+            UiKit.AddOutline(statsBox, new Color(0.22f, 0.31f, 0.56f, 0.6f));
+            _infoStats = Lbl(statsBox, "Stats", "", 12, 12, 264, 110, 19, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            UiKit.Separator(_leftPanel, 18, 366, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+
+            Lbl(_leftPanel, "SecScroll", "滚 动 视 图", 20, 380, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Btn(_leftPanel, "ScrollUp", "▲ 上移 4 行", 20, 412, 134, 42, () => ScrollRows(-4), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "ScrollDown", "▼ 下移 4 行", 166, 412, 134, 42, () => ScrollRows(4), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "ToStartRow", "⏮ 首 拍", 20, 462, 134, 38, () => SetViewRow(0), BtnStyle.Ghost, 20);
+            Btn(_leftPanel, "ToEndRow", "末 拍 ⏭", 166, 462, 134, 38, () => SetViewRow(MaxViewStart), BtnStyle.Ghost, 20);
+            Btn(_leftPanel, "ZoomOut", "− 缩小网格", 20, 510, 134, 42, () => ChangeZoom(-1), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "ZoomIn", "+ 放大网格", 166, 510, 134, 42, () => ChangeZoom(1), BtnStyle.Secondary, 20);
+            _zoomInfo = Lbl(_leftPanel, "ZoomInfo", "", 20, 558, 280, 24, 16, Palette.Dim, TextAnchor.MiddleCenter);
+            UiKit.Separator(_leftPanel, 18, 594, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+
+            Lbl(_leftPanel, "SecListen", "试 听 与 拍 位", 20, 608, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Btn(_leftPanel, "PrevBeat", "◀ 上一拍", 20, 640, 134, 42, () => NudgePlayhead(-0.5f), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "NextBeat", "下一拍 ▶", 166, 640, 134, 42, () => NudgePlayhead(0.5f), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "Preview", "▶ 试听 / 停止  (空格)", 20, 690, 280, 46, TogglePreview, BtnStyle.Cyan, 21);
+            _positionInfo = Lbl(_leftPanel, "PositionInfo", "", 20, 748, 280, 28, 19, Palette.Text, TextAnchor.MiddleCenter);
+            UiKit.Separator(_leftPanel, 18, 786, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+            Lbl(_leftPanel, "SecKeys", "操 作 速 查", 20, 800, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Lbl(_leftPanel, "KeyCheat", "左键落笔  ·  右键清除\n滚轮翻页  ·  空格试听 / 停止\nF5 试玩  ·  Ctrl+S 保存  ·  Ctrl+Z 撤销", 20, 834, 286, 94, 17, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+        }
+
+        private void BuildGridPanel()
+        {
+            _gridPanel = UiKit.TL(_root, "GridPanel", 360, 112, 1120, 944);
+            UiKit.Round(_gridPanel, new Color(0.040f, 0.062f, 0.155f, 0.98f), false);
+            UiKit.AddOutline(_gridPanel, new Color(0.22f, 0.31f, 0.56f, 0.8f));
+            Lbl(_gridPanel, "GridTitle", "节拍网格", 18, 6, 140, 28, 24, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Lbl(_gridPanel, "GridSub", "每格半拍 · 点击编辑 · 右键清除", 142, 10, 420, 24, 16, Palette.Muted);
+            UiKit.LabelTR(_gridPanel, "Legend",
+                "<color=#3EDCFF>◆ 蓝刃</color>   <color=#FF4C70>◆ 红刃</color>   <color=#FFD35C>▲ 跳板</color>   <color=#8896BE>× 虚空</color>   <color=#FF9C4D>↓ 掉落</color>   <color=#9B7BFF>↑ 飞天</color>",
+                18, 10, 760, 24, 16, Palette.Muted, TextAnchor.MiddleRight);
+
+            for (int lane = 0; lane < 4; lane++)
+            {
+                var h = UiKit.TL(_gridPanel, "LaneHeader" + lane, 12 + RulerWidth + lane * LaneColWidth, 34, LaneColWidth, 20);
+                UiKit.AddText(h, "轨道 " + (lane + 1), 16, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+
+            _gridContent = UiKit.TL(_gridPanel, "GridContent", 12, GridTop, GridWidth, GridHeight);
+            var hit = _gridContent.gameObject.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0f);
+            hit.raycastTarget = true;
+            _gridInput = _gridContent.gameObject.AddComponent<EditorGridInput>();
+            _gridInput.controller = this;
+            _gridInput.rect = _gridContent;
+
+            _gridVisuals = UiKit.Stretch(_gridContent, "GridVisuals");
+            _hoverRect = UiKit.TL(_gridContent, "HoverCell", 0, 0, 10, 10);
+            UiKit.Round(_hoverRect, new Color(0.3f, 0.86f, 1f, 0.10f), false);
+            UiKit.AddOutline(_hoverRect, new Color(0.34f, 0.9f, 1f, 0.8f));
+            _hoverRect.gameObject.SetActive(false);
+
+            _playheadLine = UiKit.TL(_gridContent, "Playhead", 0, 0, GridWidth, 3);
+            _playheadImg = UiKit.AddImage(_playheadLine, Palette.Gold, false, false);
+            var phHandle = UiKit.TL(_playheadLine, "Handle", -5, -4, 13, 13);
+            UiKit.AddImage(phHandle, Color.white, false, false, ArtLib.Circle);
+            _playheadLine.gameObject.SetActive(false);
+        }
+
+        private void BuildRightBar()
+        {
+            _rightPanel = UiKit.TL(_root, "RightBar", 1496, 112, 400, 944);
+            UiKit.Round(_rightPanel, new Color(0.040f, 0.062f, 0.155f, 0.98f), false);
+            UiKit.AddOutline(_rightPanel, new Color(0.22f, 0.31f, 0.56f, 0.8f));
+            Lbl(_rightPanel, "ToolsTitle", "笔 刷", 20, 14, 150, 30, 23, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Lbl(_rightPanel, "ToolsSub", "左键落笔 · 右键清除", 158, 18, 224, 24, 16, Palette.Muted, TextAnchor.MiddleRight);
+
+            for (int i = 0; i < ToolLabels.Length; i++)
+            {
+                int col = i % 3;
+                int row = i / 3;
+                float x = 18 + col * 122;
+                float y = 56 + row * 78;
+                var rt = UiKit.TL(_rightPanel, "Tool_" + i, x, y, 112, 68);
+                var bg = UiKit.Round(rt, Palette.PanelAlt, true);
+                var outline = UiKit.AddOutline(rt, new Color(0.24f, 0.33f, 0.58f, 0.8f));
+                var txt = UiKit.AddText(UiKit.Stretch(rt, "Label", 4, 2, 4, 4), ToolLabels[i], 19, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+                txt.lineSpacing = 0.98f;
+                var btn = rt.gameObject.AddComponent<Button>();
+                btn.targetGraphic = bg;
+                btn.transition = Selectable.Transition.None;
+                btn.navigation = new Navigation { mode = Navigation.Mode.None };
+                int captured = i;
+                btn.onClick.AddListener(() => SelectTool(captured, true));
+                var fx = rt.gameObject.AddComponent<UiButtonFx>();
+                fx.Bind(btn, bg, Palette.PanelAlt);
+                _toolBgs.Add(bg);
+                _toolOutlines.Add(outline);
+                _toolTexts.Add(txt);
+                _toolFx.Add(fx);
+                _toolLabelsRuntime.Add(ToolLabels[i]);
+            }
+
+            var infoBox = UiKit.TL(_rightPanel, "ToolInfoBox", 16, 298, 368, 82);
+            UiKit.Round(infoBox, new Color(0.026f, 0.044f, 0.115f, 0.85f), false);
+            UiKit.AddOutline(infoBox, new Color(0.24f, 0.34f, 0.62f, 0.65f));
+            _toolInfoTitle = Lbl(infoBox, "ToolTitle", "", 14, 8, 340, 30, 22, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _toolInfoDesc = Lbl(infoBox, "ToolDesc", "", 14, 38, 340, 38, 17, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            UiKit.Separator(_rightPanel, 18, 394, 364, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+
+            Lbl(_rightPanel, "SecTest", "试 玩 与 测 试", 20, 408, 240, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Btn(_rightPanel, "TestFromHere", "▶ 从当前位置试玩  F5", 18, 442, 364, 60, StartTestPlay, BtnStyle.Primary, 26);
+            Btn(_rightPanel, "TestFromStart", "从头试玩", 18, 514, 174, 46, () => { _playheadBeat = 0f; SetViewToPlayhead(); StartTestPlay(); }, BtnStyle.Secondary, 21);
+            Btn(_rightPanel, "ResetCursor", "回到首拍", 204, 514, 178, 46, () => { _playheadBeat = 0f; StopPreview(false, false); SetViewToPlayhead(); UpdatePlayheadVisual(); }, BtnStyle.Ghost, 21);
+            UiKit.Separator(_rightPanel, 18, 578, 364, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+
+            Lbl(_rightPanel, "SecStatus", "保 存 与 状 态", 20, 592, 260, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            _statusText = Lbl(_rightPanel, "StatusText", "", 18, 624, 364, 130, 20, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            Lbl(_rightPanel, "AutosaveNote", "提示：试玩、切换曲目或返回时会自动保存未保存的修改到自定义谱面。", 18, 764, 364, 44, 16, Palette.Dim, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            UiKit.Separator(_rightPanel, 18, 810, 364, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+            Lbl(_rightPanel, "SecShortcut", "快 捷 键", 20, 822, 240, 24, 18, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Lbl(_rightPanel, "ShortcutInfo", "滚轮 / ▲▼：滚动网格\n空格：试听 · F5：试玩 · Ctrl+S：保存\nCtrl+Z：撤销 · Esc：返回主菜单", 18, 852, 364, 80, 17, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+        }
+
+        // ==================================================================
+        // Header / counters / tools
+        // ==================================================================
+
+        private void RefreshEverything()
+        {
+            RefreshHeaderFields();
+            ApplyToolStyles();
+            RefreshToolInfo();
+            RedrawGrid();
+            UpdatePlayheadVisual();
+        }
+
+        private void RefreshHeaderFields()
+        {
+            if (_chart == null) return;
+            if (_titleField != null) _titleField.SetTextWithoutNotify(_chart.title ?? "");
+            if (_artistField != null) _artistField.SetTextWithoutNotify(_chart.artist ?? "");
+            if (_navTitle != null) _navTitle.text = _chart.title;
+            if (_bpmText != null) _bpmText.text = Mathf.RoundToInt(_chart.bpm).ToString();
+            Color accent = GameConstants.Hex(_chart.colorHex);
+            if (_diffText != null) _diffText.text = _chart.difficulty;
+            if (_diffBg != null)
+            {
+                Color fill = Color.Lerp(accent, Palette.PanelAlt, 0.72f);
+                _diffBg.color = fill;
+                _diffFx.SetBaseColor(fill);
+            }
+            if (_diffOutline != null) _diffOutline.color = new Color(accent.r, accent.g, accent.b, 0.85f);
+            UpdateCounts();
+        }
+
+        private void UpdateCounts()
+        {
+            if (_countsTop == null) return;
+            int notes = _chart.notes != null ? _chart.notes.Length : 0;
+            int pads = _chart.pads != null ? _chart.pads.Length : 0;
+            int bars = Mathf.Max(1, Mathf.RoundToInt(_chart.lengthBeats / 4f));
+            _countsTop.text = "光块 " + notes + "   ·   跳板 " + pads + "   ·   " + bars + " 小节";
+            int drop = 0, fly = 0, gapCells = 0, gapRows = 0;
+            int rows = Mathf.Min(_chart.RowCount, Mathf.CeilToInt(_chart.lengthBeats / _chart.rowStepBeats));
+            for (int r = 0; r < rows; r++)
+            {
+                int m = _chart.MaskAtRow(r);
+                string fx = _chart.FxAt(r);
+                bool hasGap = false;
+                for (int l = 0; l < 4; l++)
+                {
+                    if ((m & (1 << l)) == 0) { gapCells++; hasGap = true; }
+                    else if (fx[l] == 'D') drop++;
+                    else if (fx[l] == 'U') fly++;
+                }
+                if (hasGap) gapRows++;
+            }
+            if (_infoStats != null)
+            {
+                float sec = _chart.lengthBeats * 60f / Mathf.Max(1f, _chart.bpm);
+                _infoStats.text = Mathf.RoundToInt(_chart.bpm) + " BPM  ·  " + _chart.difficulty + "  ·  " + sec.ToString("0.0") + " 秒\n" +
+                    "光块 " + notes + "  ·  跳板 " + pads + "  ·  共 " + rows + " 行\n" +
+                    "空心砖格 " + gapCells + "（" + gapRows + " 行）\n" +
+                    "掉落砖 " + drop + "  ·  飞天砖 " + fly;
+            }
+            if (_zoomInfo != null) _zoomInfo.text = "网格行高 " + Mathf.RoundToInt(_rowHeight) + " px  ·  显示 " + _visibleRows + " 行";
+            UpdatePositionInfo();
+        }
+
+        private void UpdatePositionInfo()
+        {
+            if (_positionInfo == null) return;
+            int row = Mathf.Clamp(Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f), 0, Mathf.Max(0, _chart.RowCount - 1));
+            string state = _previewing ? "  ·  试听中" : "";
+            _positionInfo.text = "当前位置  第 " + (row * _chart.rowStepBeats).ToString("0.0") + " 拍  ·  行 " + row + state;
+        }
+
+        private void SelectTool(int idx, bool announce)
+        {
+            _tool = Mathf.Clamp(idx, 0, ToolLabels.Length - 1);
+            ApplyToolStyles();
+            RefreshToolInfo();
+            if (announce) SetStatus("已选择笔刷：" + ToolNames[_tool] + "。点击节拍格落笔，右键清除光块/跳板。", ToolColors[_tool]);
+        }
+
+        private void ApplyToolStyles()
+        {
+            for (int i = 0; i < _toolBgs.Count; i++)
+            {
+                bool sel = i == _tool;
+                Color accent = ToolColors[i];
+                Color fill = sel ? Color.Lerp(accent, Palette.H("#0B1330"), 0.48f) : Palette.PanelAlt;
+                _toolBgs[i].color = fill;
+                if (_toolFx[i] != null) _toolFx[i].SetBaseColor(fill);
+                _toolOutlines[i].color = sel ? accent : new Color(0.24f, 0.33f, 0.58f, 0.8f);
+                _toolTexts[i].color = sel ? Color.white : new Color(0.88f, 0.92f, 1f);
+            }
+        }
+
+        private void RefreshToolInfo()
+        {
+            if (_toolInfoTitle == null) return;
+            _toolInfoTitle.text = ToolNames[_tool];
+            _toolInfoTitle.color = ToolColors[_tool];
+            _toolInfoDesc.text = ToolDescs[_tool];
+        }
+
+        private void SetStatus(string text, Color? color = null)
+        {
+            if (_statusText == null) return;
+            _statusText.text = text;
+            _statusText.color = color ?? Palette.Muted;
+        }
+
+        // ==================================================================
+        // Grid drawing
+        // ==================================================================
+
+        private void RedrawGrid()
+        {
+            if (_gridContent == null) return;
+            if (_gridVisuals != null) UiKit.DestroyChildren(_gridVisuals);
+            _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
+            _viewRowStart = Mathf.Clamp(_viewRowStart, 0, MaxViewStart);
+            _gridContent.sizeDelta = new Vector2(GridWidth, GridHeight);
+            _gridInput.rect = _gridContent;
+            float rowH = _rowHeight;
+            float gridH = GridHeight;
+
+            // ruler background
+            var rulerBg = UiKit.TL(_gridVisuals, "RulerBg", 0, 0, RulerWidth, gridH);
+            UiKit.AddImage(rulerBg, new Color(0.028f, 0.046f, 0.115f, 0.9f), false, false);
+
+            for (int vr = 0; vr < _visibleRows; vr++)
+            {
+                int row = _viewRowStart + vr;
+                if (row >= _chart.RowCount) break;
+                float y = vr * rowH;
+                bool beatStart = (row % 2) == 0;
+                var bg = UiKit.TL(_gridVisuals, "RowBg", RulerWidth, y, GridWidth - RulerWidth, rowH);
+                UiKit.AddImage(bg, beatStart ? new Color(0.060f, 0.095f, 0.21f, 1f) : new Color(0.043f, 0.070f, 0.16f, 1f), false, false);
+
+                if (beatStart)
+                {
+                    var beatLbl = UiKit.TL(_gridVisuals, "BeatLbl", 4, y, RulerWidth - 12, rowH);
+                    UiKit.AddText(beatLbl, Mathf.RoundToInt(row * _chart.rowStepBeats).ToString(), 18, Palette.Text, TextAnchor.MiddleRight, FontStyle.Bold, false, ArtLib.FontNum);
+                    var line = UiKit.TL(_gridVisuals, "BeatLine", 0, y, GridWidth, 2);
+                    UiKit.AddImage(line, new Color(0.33f, 0.48f, 0.86f, 0.46f), false, false);
+                }
+                else
+                {
+                    var tick = UiKit.TL(_gridVisuals, "HalfTick", RulerWidth - 24, y + rowH * 0.5f - 1, 16, 2);
+                    UiKit.AddImage(tick, new Color(0.36f, 0.46f, 0.72f, 0.5f), false, false);
+                }
+                var rowLine = UiKit.TL(_gridVisuals, "RowLine", RulerWidth, y + rowH - 1, GridWidth - RulerWidth, 1);
+                UiKit.AddImage(rowLine, new Color(0.26f, 0.36f, 0.62f, 0.28f), false, false);
+
+                int mask = _chart.MaskAtRow(row);
+                string fx = _chart.FxAt(row);
+                for (int lane = 0; lane < 4; lane++)
+                {
+                    float cx = RulerWidth + lane * LaneColWidth + 3f;
+                    float cy = y + 2f;
+                    float cw = LaneColWidth - 6f;
+                    float ch = rowH - 4f;
+                    var cell = UiKit.TL(_gridVisuals, "Cell", cx, cy, cw, ch);
+                    bool present = (mask & (1 << lane)) != 0;
+                    char f = fx[lane];
+                    bool hasPad = _chart.PadAt(row, lane);
+                    List<NoteData> cellNotes = _chart.NotesInRow(row, lane);
+                    Color fill, border;
+                    if (!present)
+                    {
+                        fill = new Color(0.025f, 0.032f, 0.078f, 0.98f);
+                        border = new Color(0.64f, 0.25f, 0.38f, 0.55f);
+                    }
+                    else if (f == 'D')
+                    {
+                        fill = new Color(0.22f, 0.125f, 0.075f, 0.96f);
+                        border = new Color(1f, 0.61f, 0.3f, 0.62f);
+                    }
+                    else if (f == 'U')
+                    {
+                        fill = new Color(0.16f, 0.115f, 0.32f, 0.96f);
+                        border = new Color(0.61f, 0.48f, 1f, 0.66f);
+                    }
+                    else if (hasPad)
+                    {
+                        fill = new Color(0.20f, 0.17f, 0.075f, 0.96f);
+                        border = new Color(1f, 0.83f, 0.36f, 0.72f);
+                    }
+                    else
+                    {
+                        fill = new Color(0.075f, 0.115f, 0.25f, 0.95f);
+                        border = new Color(0.28f, 0.4f, 0.7f, 0.6f);
+                    }
+                    UiKit.Round(cell, fill, false);
+                    UiKit.AddOutline(cell, border);
+
+                    if (!present)
+                    {
+                        var voidLbl = UiKit.Stretch(cell, "VoidText", 0, 0, 0, 0);
+                        UiKit.AddText(voidLbl, "×  虚空", 19, new Color(0.82f, 0.48f, 0.58f, 0.62f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    }
+                    else
+                    {
+                        if (f == 'D')
+                        {
+                            var badge = UiKit.TR(cell, "BadgeD", 8, 2, 108, 22);
+                            UiKit.AddText(badge, "↓ 掉落", 15, Palette.Orange, TextAnchor.MiddleRight, FontStyle.Bold);
+                        }
+                        else if (f == 'U')
+                        {
+                            var badge = UiKit.TR(cell, "BadgeU", 8, 2, 108, 22);
+                            UiKit.AddText(badge, "↑ 飞天", 15, Palette.Violet, TextAnchor.MiddleRight, FontStyle.Bold);
+                        }
+                        if (hasPad)
+                        {
+                            var padLbl = UiKit.TL(cell, "PadBadge", 8, 2, 120, 22);
+                            UiKit.AddText(padLbl, "▲ 跳板", 15, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+                        }
+                    }
+
+                    if (cellNotes != null && cellNotes.Count > 0)
+                    {
+                        float sz = Mathf.Clamp(ch - 22f, 26f, 38f);
+                        bool chord = cellNotes.Count >= 2;
+                        for (int ni = 0; ni < cellNotes.Count && ni < 2; ni++)
+                        {
+                            var n = cellNotes[ni];
+                            float ix = cw * 0.5f - sz * 0.5f;
+                            if (chord) ix += ni == 0 ? -21f : 21f;
+                            float iy = ch * 0.54f - sz * 0.5f;
+                            var icon = UiKit.TL(cell, "NoteIcon", ix, iy, sz, sz);
+                            UiKit.AddImage(icon, Color.white, false, false, ArtLib.Spr(n.color == 0 ? "note_blue" : "note_red"));
+                            if (ni == 0 && n.height >= 1.9f)
+                            {
+                                var air = UiKit.BL(cell, "AirLbl", 8, 1, 60, 18);
+                                UiKit.AddText(air, "AIR", 13, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ruler/content separator
+            var vline = UiKit.TL(_gridVisuals, "RulerLine", RulerWidth - 1, 0, 2, gridH);
+            UiKit.AddImage(vline, new Color(0.34f, 0.5f, 0.88f, 0.55f), false, false);
+
+            if (_hoverRect != null) { _hoverRect.SetAsLastSibling(); _hoverRect.gameObject.SetActive(false); }
+            if (_playheadLine != null) _playheadLine.SetAsLastSibling();
+            UpdatePlayheadVisual();
+            UpdateCounts();
+        }
+
+        private Vector2 CellTopLeft(Vector2 local)
+        {
+            // local is relative to the grid's top-left pivot (x right, y down)
+            int vr = Mathf.FloorToInt((-local.y) / _rowHeight);
+            float lx = local.x - RulerWidth;
+            int lane = Mathf.FloorToInt(lx / LaneColWidth);
+            return new Vector2(vr, lane);
+        }
+
+        private bool LocateCell(Vector2 local, out int row, out int lane, out int vr)
+        {
+            row = -1; lane = -1; vr = -1;
+            if (local.x < RulerWidth) return false;
+            vr = Mathf.FloorToInt(-local.y / _rowHeight);
+            lane = Mathf.FloorToInt((local.x - RulerWidth) / LaneColWidth);
+            if (vr < 0 || vr >= _visibleRows || lane < 0 || lane >= 4) return false;
+            row = _viewRowStart + vr;
+            return row >= 0 && row < _chart.RowCount;
+        }
+
+        public void EditorPointerMove(Vector2 local)
+        {
+            int row, lane, vr;
+            if (_hoverRect == null) return;
+            if (!LocateCell(local, out row, out lane, out vr) || _previewing)
+            {
+                _hoverRect.gameObject.SetActive(false);
+                return;
+            }
+            _hoverRect.gameObject.SetActive(true);
+            _hoverRect.sizeDelta = new Vector2(LaneColWidth - 4f, _rowHeight - 4f);
+            _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * LaneColWidth + 2f, -(vr * _rowHeight + 2f));
+        }
+
+        public void EditorPointerExit()
+        {
+            if (_hoverRect != null) _hoverRect.gameObject.SetActive(false);
+        }
+
+        public void EditorScroll(float delta)
+        {
+            if (Mathf.Abs(delta) < 0.01f) return;
+            StopPreview(false, false);
+            int step = delta > 0 ? -3 : 3;
+            SetViewRow(_viewRowStart + step);
+        }
+
+        public void EditorClick(Vector2 local, PointerEventData.InputButton button)
+        {
+            if (_previewing) StopPreview(false, false);
+            int row, lane, vr;
+            if (!LocateCell(local, out row, out lane, out vr)) return;
+            _playheadBeat = _chart.BeatOfRow(row);
+            if (button == PointerEventData.InputButton.Right)
+            {
+                PushUndo();
+                bool changed = RemoveNotesInCell(row, lane);
+                changed |= RemovePadAt(row, lane);
+                if (changed)
+                {
+                    _isDirty = true;
+                    AfterChartEdited("已清除第 " + _playheadBeat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的光块与跳板。", Palette.Muted);
+                }
+                else
+                {
+                    PopUndoIfUnchanged();
+                    SetStatus("该格没有可清除的光块或跳板。", Palette.Dim);
+                }
+                UpdatePlayheadVisual();
+                return;
+            }
+            if (button != PointerEventData.InputButton.Left) return;
+            ApplyToolAt(row, lane);
+            UpdatePlayheadVisual();
+        }
+
+        // ==================================================================
+        // Editing operations
+        // ==================================================================
+
+        private void PushUndo()
+        {
+            _undo.Add(JsonUtility.ToJson(_chart));
+            if (_undo.Count > 60) _undo.RemoveAt(0);
+        }
+
+        private void PopUndoIfUnchanged()
+        {
+            if (_undo.Count > 0) _undo.RemoveAt(_undo.Count - 1);
+        }
+
+        private void Undo()
+        {
+            if (_undo.Count == 0)
+            {
+                SetStatus("没有可撤销的操作。", Palette.Dim);
+                return;
+            }
+            string json = _undo[_undo.Count - 1];
+            _undo.RemoveAt(_undo.Count - 1);
+            StopPreview(false, false);
+            try
+            {
+                var restored = JsonUtility.FromJson<ChartData>(json);
+                if (restored != null)
+                {
+                    bool wasBuiltIn = _chart.isBuiltIn;
+                    string fp = _chart.filePath;
+                    _chart = restored;
+                    _chart.isBuiltIn = wasBuiltIn;
+                    _chart.filePath = fp;
+                    _chart.EnsureDefaults();
+                    _chart.EnsureRowBuffer();
+                    _isDirty = true;
+                    _playheadBeat = Mathf.Clamp(_playheadBeat, 0, Mathf.Max(0, _chart.lengthBeats - _chart.rowStepBeats));
+                    RefreshEverything();
+                    SetStatus("已撤销上一步操作。", Palette.Cyan);
+                }
+            }
+            catch (Exception e)
+            {
+                SetStatus("撤销失败：" + e.Message, Palette.Red);
+            }
+        }
+
+        private void AfterChartEdited(string message, Color color)
+        {
+            StopPreview(false, false);
+            _chart.EnsureRowBuffer();
+            RecalculateNoteHeights();
+            EnsureTilesForGroundNotes();
+            RefreshHeaderFields();
+            RedrawGrid();
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
+            SetStatus(message, color);
+        }
+
+        private void ApplyToolAt(int row, int lane)
+        {
+            PushUndo();
+            string msg = "";
+            Color msgCol = Palette.Muted;
+            float beat = _chart.BeatOfRow(row);
+            if (_tool == 3) // eraser
+            {
+                bool changed = RemoveNotesInCell(row, lane);
+                changed |= RemovePadAt(row, lane);
+                if (!changed)
+                {
+                    PopUndoIfUnchanged();
+                    SetStatus("该格没有光块或跳板可擦除。右键也可以清除。", Palette.Dim);
+                    return;
+                }
+                msg = "已擦除第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的光块与跳板。";
+            }
+            else if (_tool == 0 || _tool == 1 || _tool == 2)
+            {
+                EnsureTileSolid(row, lane);
+                RemoveNotesInCell(row, lane);
+                float h = _chart.NoteHeightForBeat(beat);
+                var list = new List<NoteData>(_chart.notes);
+                if (_tool == 0) list.Add(new NoteData { beat = beat, lane = lane, color = 0, height = h });
+                else if (_tool == 1) list.Add(new NoteData { beat = beat, lane = lane, color = 1, height = h });
+                else
+                {
+                    list.Add(new NoteData { beat = beat, lane = lane, color = 0, height = h });
+                    list.Add(new NoteData { beat = beat, lane = lane, color = 1, height = h });
+                }
+                _chart.notes = list.ToArray();
+                msgCol = _tool == 0 ? Palette.Cyan : (_tool == 1 ? Palette.Red : Palette.HotPink);
+                msg = (_tool == 2 ? "已放置双色和弦" : (_tool == 0 ? "已放置蓝色光块" : "已放置红色光块")) +
+                    " · 第 " + beat.ToString("0.0") + " 拍 · 轨道 " + (lane + 1) + (h > 1.9f ? "（空中）" : "（地面）") + "。";
+            }
+            else if (_tool == 4) // jump pad
+            {
+                if (RemovePadAt(row, lane))
+                {
+                    msg = "已移除第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的跳板。";
+                    msgCol = Palette.Gold;
+                }
+                else
+                {
+                    if (row + 4 >= _chart.RowCount) _chart.EnsureRowBuffer();
+                    EnsureTileSolid(row, lane);
+                    EnsureTileSolid(row + 4, lane);
+                    var list = new List<PadData>(_chart.pads);
+                    list.Add(new PadData { beat = beat, lane = lane });
+                    _chart.pads = list.ToArray();
+                    msg = "已在第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 放置跳板，落点在第 " + (row + 4) + " 行（已自动补实）。";
+                    msgCol = Palette.Gold;
+                }
+            }
+            else if (_tool == 5) // solid
+            {
+                EnsureTileSolid(row, lane);
+                msg = "已把第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 设为实心砖。";
+                msgCol = Palette.Cyan;
+            }
+            else if (_tool == 6) // void
+            {
+                ClearTile(row, lane);
+                SetFx(row, lane, 'S');
+                RemoveNotesInCell(row, lane);
+                RemovePadAt(row, lane);
+                msg = "已把第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 设为虚空（并清除了该格光块/跳板）。";
+                msgCol = Palette.Muted;
+            }
+            else if (_tool == 7) // drop
+            {
+                EnsureTileSolid(row, lane);
+                SetFx(row, lane, 'D');
+                msg = "已设为掉落砖：跑过之后摇晃并坠入深渊。";
+                msgCol = Palette.Orange;
+            }
+            else if (_tool == 8) // fly
+            {
+                EnsureTileSolid(row, lane);
+                SetFx(row, lane, 'U');
+                msg = "已设为飞天砖：跑过之后旋转升入星海。";
+                msgCol = Palette.Violet;
+            }
+            _isDirty = true;
+            AfterChartEdited(msg, msgCol);
+        }
+
+        private bool EnsureTileSolid(int row, int lane)
+        {
+            if (row < 0 || row >= _chart.RowCount) return false;
+            bool wasPresent = _chart.HasTile(row, lane);
+            _chart.rows[row].mask |= (1 << lane);
+            if (!wasPresent) SetFx(row, lane, 'S');
+            return !wasPresent;
+        }
+
+        private void ClearTile(int row, int lane)
+        {
+            if (row < 0 || row >= _chart.RowCount) return;
+            _chart.rows[row].mask &= ~(1 << lane);
+        }
+
+        private void SetFx(int row, int lane, char c)
+        {
+            if (row < 0 || row >= _chart.RowCount) return;
+            char[] chars = _chart.FxAt(row).ToCharArray();
+            chars[lane] = c;
+            _chart.rows[row].fx = new string(chars);
+        }
+
+        private bool RemoveNotesInCell(int row, int lane)
+        {
+            var list = new List<NoteData>();
+            float lo = _chart.BeatOfRow(row) - 0.0001f;
+            float hi = _chart.BeatOfRow(row + 1) - 0.0001f;
+            bool removed = false;
+            for (int i = 0; i < _chart.notes.Length; i++)
+            {
+                var n = _chart.notes[i];
+                if (n.lane == lane && n.beat >= lo && n.beat < hi) { removed = true; continue; }
+                list.Add(n);
+            }
+            if (removed) _chart.notes = list.ToArray();
+            return removed;
+        }
+
+        private bool RemovePadAt(int row, int lane)
+        {
+            float b = _chart.BeatOfRow(row);
+            var list = new List<PadData>();
+            bool removed = false;
+            for (int i = 0; i < _chart.pads.Length; i++)
+            {
+                var p = _chart.pads[i];
+                if (p.lane == lane && Mathf.Abs(p.beat - b) < 0.0001f) { removed = true; continue; }
+                list.Add(p);
+            }
+            if (removed) _chart.pads = list.ToArray();
+            return removed;
+        }
+
+        private void RecalculateNoteHeights()
+        {
+            if (_chart.notes == null) return;
+            for (int i = 0; i < _chart.notes.Length; i++)
+            {
+                var n = _chart.notes[i];
+                if (n == null) continue;
+                n.height = _chart.NoteHeightForBeat(n.beat);
+            }
+        }
+
+        private void EnsureTilesForGroundNotes()
+        {
+            if (_chart.notes == null) return;
+            for (int i = 0; i < _chart.notes.Length; i++)
+            {
+                var n = _chart.notes[i];
+                if (n == null || n.height >= 1.9f) continue;
+                int r = _chart.RowOfBeat(n.beat);
+                if (r >= 0 && r < _chart.RowCount) _chart.rows[r].mask |= (1 << n.lane);
+            }
+        }
+
+        // ==================================================================
+        // Editing operations: metadata / navigation
+        // ==================================================================
+
+        private void OnTitleEdited(string value)
+        {
+            value = (value ?? "").Trim();
+            if (value.Length == 0)
+            {
+                if (_titleField != null) _titleField.SetTextWithoutNotify(_chart.title);
+                return;
+            }
+            if (value == _chart.title) return;
+            PushUndo();
+            _chart.title = value;
+            _isDirty = true;
+            RefreshHeaderFields();
+            SetStatus("曲名已改为「" + value + "」，记得保存。", Palette.Cyan);
+        }
+
+        private void OnArtistEdited(string value)
+        {
+            value = (value ?? "").Trim();
+            if (value.Length == 0) value = "我的原创谱面";
+            if (value == _chart.artist) return;
+            PushUndo();
+            _chart.artist = value;
+            _isDirty = true;
+            SetStatus("作者已改为「" + value + "」。", Palette.Cyan);
+        }
+
+        private void ChangeBpm(int delta)
+        {
+            int newBpm = Mathf.Clamp(Mathf.RoundToInt(_chart.bpm) + delta, 40, 300);
+            if (newBpm == Mathf.RoundToInt(_chart.bpm)) return;
+            PushUndo();
+            _chart.bpm = newBpm;
+            _isDirty = true;
+            StopPreview(false, false);
+            RefreshHeaderFields();
+            RedrawGrid();
+            bool usesSong = Mathf.Abs(_chart.bpm - _chart.sourceBpm) <= 0.01f && !string.IsNullOrEmpty(_chart.audioName);
+            SetStatus("BPM 已设为 " + newBpm + "。" + (usesSong ? "试听/试玩将使用原曲。" : "与原曲速度不同，试听与试玩会改用节拍器。"), Palette.Gold);
+        }
+
+        private static readonly string[] DiffNames = { "轻松", "标准", "困难", "自定义" };
+        private static readonly string[] DiffKeys = { "easy", "normal", "hard", "custom" };
+        private static readonly string[] DiffHex = { "#3EDCFF", "#6F7DFF", "#FF5B8D", "#FFD35C" };
+
+        private void CycleDifficulty()
+        {
+            PushUndo();
+            int idx = 0;
+            for (int i = 0; i < DiffNames.Length; i++) if (DiffNames[i] == _chart.difficulty || DiffKeys[i] == _chart.difficultyKey) { idx = i; break; }
+            idx = (idx + 1) % DiffNames.Length;
+            _chart.difficulty = DiffNames[idx];
+            _chart.difficultyKey = DiffKeys[idx];
+            _chart.colorHex = DiffHex[idx];
+            _isDirty = true;
+            RefreshHeaderFields();
+            RedrawGrid();
+            SetStatus("难度已改为「" + _chart.difficulty + "」，主题色随之更新。", Palette.Cyan);
+        }
+
+        private void SwitchChart(int delta)
+        {
+            if (_isDirty) SaveChart(true);
+            StopPreview(false, false);
+            var all = SaveSystem.LoadAllCharts(true);
+            if (all == null || all.Count == 0) return;
+            int idx = 0;
+            for (int i = 0; i < all.Count; i++) if (all[i].id == _chart.id) { idx = i; break; }
+            idx = (idx + delta + all.Count) % all.Count;
+            var src = all[idx];
+            LoadChartIntoEditor(src.Clone(), src.isBuiltIn, "已打开「" + src.title + "」" + (src.isBuiltIn ? "（内置谱面；保存后会存为你的自定义版本）" : "（自定义谱面）") + "。");
+        }
+
+        private void NewChart()
+        {
+            if (_isDirty) SaveChart(true);
+            StopPreview(false, false);
+            var blank = SaveSystem.CreateBlankChart();
+            LoadChartIntoEditor(blank, false, "已新建空白谱面。默认 120 BPM、64 拍，可用上方按钮调整 BPM 与难度；保存后出现在选曲界面。");
+        }
+
+        private void LoadChartIntoEditor(ChartData chart, bool builtIn, string status)
+        {
+            _chart = chart;
+            _chart.EnsureDefaults();
+            _chart.isBuiltIn = builtIn;
+            _chart.EnsureRowBuffer();
+            _isDirty = false;
+            _undo.Clear();
+            _playheadBeat = 0f;
+            _viewRowStart = 0;
+            RecalculateNoteHeights();
+            EnsureTilesForGroundNotes();
+            BuildUi();
+            RefreshEverything();
+            SetStatus(status, Palette.Muted);
+            _app.Audio.PlaySfx("sfx_click", 0.5f);
+        }
+
+        private void ScrollRows(int delta)
+        {
+            if (_previewing) return;
+            SetViewRow(_viewRowStart + delta);
+        }
+
+        private void SetViewRow(int start)
+        {
+            int clamped = Mathf.Clamp(start, 0, MaxViewStart);
+            if (clamped == _viewRowStart) return;
+            _viewRowStart = clamped;
+            RedrawGrid();
+        }
+
+        private void ChangeZoom(int delta)
+        {
+            if (_previewing) StopPreview(false, false);
+            int newIndex = Mathf.Clamp(_zoomIndex + delta, 0, RowHeights.Length - 1);
+            if (newIndex == _zoomIndex) return;
+            _zoomIndex = newIndex;
+            _rowHeight = RowHeights[_zoomIndex];
+            _visibleRows = Mathf.Max(6, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
+            int playRow = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats);
+            _viewRowStart = Mathf.Clamp(playRow - _visibleRows / 3, 0, MaxViewStart);
+            RedrawGrid();
+            UpdateCounts();
+            UpdatePlayheadVisual();
+        }
+
+        private void NudgePlayhead(float beats)
+        {
+            StopPreview(false, false);
+            float step = _chart.rowStepBeats;
+            _playheadBeat = Mathf.Clamp((Mathf.Round(_playheadBeat / step) + Mathf.Round(beats / step)) * step, 0f, Mathf.Max(0f, _chart.lengthBeats - step));
+            EnsurePlayheadInView();
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
+        }
+
+        private void SetViewToPlayhead()
+        {
+            int row = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
+            int target = Mathf.Clamp(row - _visibleRows / 3, 0, MaxViewStart);
+            bool changed = target != _viewRowStart;
+            _viewRowStart = target;
+            if (changed) RedrawGrid(); else UpdatePlayheadVisual();
+        }
+
+        private void EnsurePlayheadInView()
+        {
+            int row = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
+            if (row < _viewRowStart + 1 || row > _viewRowStart + _visibleRows - 2)
+            {
+                _viewRowStart = Mathf.Clamp(row - _visibleRows / 3, 0, MaxViewStart);
+                RedrawGrid();
+            }
+        }
+
+        private void UpdatePlayheadVisual()
+        {
+            if (_playheadLine == null) return;
+            float y = (_playheadBeat / _chart.rowStepBeats - _viewRowStart) * _rowHeight;
+            bool visible = y >= -2f && y <= GridHeight + 2f;
+            _playheadLine.gameObject.SetActive(visible);
+            if (visible)
+            {
+                _playheadLine.anchoredPosition = new Vector2(0f, -y);
+                Color c = _previewing ? Palette.Gold : Palette.Cyan;
+                if (_playheadImg != null) _playheadImg.color = new Color(c.r, c.g, c.b, 0.95f);
+                _playheadLine.SetAsLastSibling();
+            }
+        }
+
+        // ==================================================================
+        // Save / preview / test
+        // ==================================================================
+
+        private bool SaveChart(bool silent)
+        {
+            try
+            {
+                _chart.EnsureDefaults();
+                _chart.EnsureRowBuffer();
+                RecalculateNoteHeights();
+                _chart.noteCount = _chart.notes.Length;
+                _chart.padCount = _chart.pads.Length;
+                string path = SaveSystem.SaveCustom(_chart);
+                _chart.isBuiltIn = false;
+                _isDirty = false;
+                RefreshHeaderFields();
+                if (!silent) SetStatus("已保存到自定义谱面：" + System.IO.Path.GetFileName(path) + "\n选曲界面会优先使用这份自定义版本。", Palette.Green);
+                return true;
+            }
+            catch (Exception e)
+            {
+                SetStatus("保存失败：" + e.Message, Palette.Red);
+                return false;
+            }
+        }
+
+        private void TogglePreview()
+        {
+            if (_previewing) StopPreview(false, false);
+            else StartPreview();
+        }
+
+        private void StartPreview()
+        {
+            if (_previewing) return;
+            float spb = _chart.SecondsPerBeat;
+            float startBeat = Mathf.Clamp(Mathf.Round(_playheadBeat / _chart.rowStepBeats) * _chart.rowStepBeats, 0f, Mathf.Max(0f, _chart.lengthBeats - _chart.rowStepBeats));
+            _playheadBeat = startBeat;
+            _previewStartBeat = startBeat;
+            AudioClip songClip = null;
+            bool useSong = !string.IsNullOrEmpty(_chart.audioName) && Mathf.Abs(_chart.bpm - _chart.sourceBpm) <= 0.01f;
+            if (useSong) songClip = _app.Audio.Clip(_chart.audioName);
+            if (useSong && songClip != null)
+            {
+                _previewUseMetro = false;
+                _previewAudio.Stop();
+                _previewAudio.clip = songClip;
+                _previewAudio.loop = false;
+                _previewAudio.volume = Mathf.Clamp01(_app.Settings.music) * 0.86f;
+                _previewAudio.Play();
+                float sec = startBeat * spb;
+                if (sec > 0.01f) _previewAudio.time = Mathf.Min(sec, Mathf.Max(0f, songClip.length - 0.15f));
+            }
+            else
+            {
+                _previewUseMetro = true;
+                int metroBeats = 4;
+                if (_previewMetroClip == null || Mathf.Abs(_previewMetroBpm - _chart.bpm) > 0.01f || _previewMetroBeats != metroBeats)
+                {
+                    if (_previewMetroClip != null) Destroy(_previewMetroClip);
+                    _previewMetroBpm = _chart.bpm;
+                    _previewMetroBeats = metroBeats;
+                    _previewMetroClip = AudioManager.CreateClickTrack(_chart.bpm, metroBeats, true, "EditorMetronome");
+                }
+                _previewAudio.Stop();
+                _previewAudio.clip = _previewMetroClip;
+                _previewAudio.loop = true;
+                _previewAudio.volume = Mathf.Clamp01(_app.Settings.sfx) * 0.72f;
+                _previewAudio.Play();
+                _previewStartRealtime = Time.unscaledTime;
+            }
+            _previewing = true;
+            _app.Audio.PlaySfx("sfx_click", 0.4f);
+            EnsurePlayheadInView();
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
+            SetStatus("正在试听 · 第 " + startBeat.ToString("0.0") + " 拍" + (_previewUseMetro ? "（节拍器）" : "（原曲）") + "。滚轮或空格停止。", Palette.Gold);
+        }
+
+        private void StopPreview(bool resetBeatToStart, bool naturalEnd)
+        {
+            if (_previewAudio != null) _previewAudio.Stop();
+            bool was = _previewing;
+            _previewing = false;
+            if (was)
+            {
+                if (resetBeatToStart || naturalEnd) _playheadBeat = _previewStartBeat;
+                UpdatePlayheadVisual();
+                UpdatePositionInfo();
+                if (naturalEnd) SetStatus("试听到达曲目结尾，已回到开始位置。", Palette.Muted);
+            }
+        }
+
+        private void StartTestPlay()
+        {
+            StopPreview(false, false);
+            if (_chart.notes == null || _chart.notes.Length == 0)
+            {
+                SetStatus("谱面里还没有光块。先选择蓝块/红块笔刷，在网格上放置至少一枚光块再试玩。", Palette.Gold);
+                return;
+            }
+            float sb = Mathf.Max(0f, Mathf.Floor(_playheadBeat / _chart.rowStepBeats) * _chart.rowStepBeats);
+            // If we start inside empty/void cells the runner chooses the nearest solid row; the editor cursor stays as-is.
+            if (_isDirty) SaveChart(true);
+            _app.Audio.PlaySfx("sfx_start", 0.6f);
+            _app.StartEditorTest(_chart, sb);
+        }
+
+        // ==================================================================
+        // Frame update & keyboard
+        // ==================================================================
+
+        private void Update()
+        {
+            if (!_active || _app == null || _app.State != AppState.ChartEditor) return;
+            bool typing = EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null &&
+                          EventSystem.current.currentSelectedGameObject.GetComponent<InputField>() != null;
+
+            if (_previewing)
+            {
+                float spb = Mathf.Max(0.05f, _chart.SecondsPerBeat);
+                float beat;
+                bool ended = false;
+                if (_previewUseMetro)
+                {
+                    beat = _previewStartBeat + (Time.unscaledTime - _previewStartRealtime) / spb;
+                    if (beat >= _chart.lengthBeats) ended = true;
+                    if (_previewAudio != null) _previewAudio.volume = Mathf.Clamp01(_app.Settings.sfx) * 0.72f;
+                }
+                else
+                {
+                    if (_previewAudio == null || !_previewAudio.isPlaying)
+                    {
+                        ended = true;
+                        beat = _previewStartBeat;
+                    }
+                    else
+                    {
+                        beat = _previewAudio.time / spb;
+                        if (_previewAudio.volume != Mathf.Clamp01(_app.Settings.music) * 0.86f)
+                            _previewAudio.volume = Mathf.Clamp01(_app.Settings.music) * 0.86f;
+                    }
+                }
+                _playheadBeat = Mathf.Clamp(beat, 0f, _chart.lengthBeats);
+                int playRow = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
+                if (playRow < _viewRowStart + 1 || playRow > _viewRowStart + _visibleRows - 3)
+                {
+                    _viewRowStart = Mathf.Clamp(playRow - 2, 0, MaxViewStart);
+                    RedrawGrid();
+                }
+                UpdatePlayheadVisual();
+                UpdatePositionInfo();
+                if (ended)
+                {
+                    StopPreview(true, true);
+                }
+            }
+
+            bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (typing)
+                {
+                    if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+                }
+                else
+                {
+                    BackToMenu();
+                }
+                return;
+            }
+            if (ctrl && Input.GetKeyDown(KeyCode.S)) { SaveChart(false); return; }
+            if (typing) return;
+            if (ctrl && Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
+            if (Input.GetKeyDown(KeyCode.Space)) { TogglePreview(); return; }
+            if (Input.GetKeyDown(KeyCode.F5)) { StartTestPlay(); return; }
+            if (Input.GetKeyDown(KeyCode.PageUp)) { ScrollRows(-_visibleRows); return; }
+            if (Input.GetKeyDown(KeyCode.PageDown)) { ScrollRows(_visibleRows); return; }
+            if (Input.GetKeyDown(KeyCode.UpArrow)) { NudgePlayhead(_chart.rowStepBeats); return; }
+            if (Input.GetKeyDown(KeyCode.DownArrow)) { NudgePlayhead(-_chart.rowStepBeats); return; }
+            // number keys select brushes quickly (1-9)
+            for (int i = 0; i < 9; i++)
+            {
+                if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i))) { SelectTool(i, true); break; }
+            }
+        }
+
+        private void BackToMenu()
+        {
+            StopPreview(false, false);
+            if (_isDirty) SaveChart(true);
+            _app.DestroyEditorAndEnterMenu(_chart.id);
+        }
+    }
+
+    /// <summary>Pointer bridge for the editor grid (clicks, hover and mouse wheel).</summary>
+    public class EditorGridInput : MonoBehaviour, IPointerClickHandler, IPointerMoveHandler, IPointerExitHandler, IScrollHandler, IPointerDownHandler
+    {
+        public ChartEditorController controller;
+        public RectTransform rect;
+
+        private Vector2 ToLocal(PointerEventData e)
+        {
+            Vector2 local;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, e.position, null, out local);
+            return local;
+        }
+
+        public void OnPointerClick(PointerEventData e)
+        {
+            if (controller == null) return;
+            controller.EditorClick(ToLocal(e), e.button);
+        }
+
+        public void OnPointerMove(PointerEventData e)
+        {
+            if (controller == null) return;
+            controller.EditorPointerMove(ToLocal(e));
+        }
+
+        public void OnPointerExit(PointerEventData e)
+        {
+            if (controller != null) controller.EditorPointerExit();
+        }
+
+        public void OnScroll(PointerEventData e)
+        {
+            if (controller != null) controller.EditorScroll(e.scrollDelta.y);
+        }
+
+        public void OnPointerDown(PointerEventData e)
+        {
+            // Move the hover highlight immediately even if the pointer enters and clicks in the same frame.
+            if (controller != null) controller.EditorPointerMove(ToLocal(e));
+        }
+    }
+}

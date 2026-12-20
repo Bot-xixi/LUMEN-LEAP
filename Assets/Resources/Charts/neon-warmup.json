@@ -1,0 +1,1486 @@
+{
+ "id": "neon-warmup",
+ "title": "霓虹起跑",
+ "subtitle": "NEON WARM-UP",
+ "artist": "Lumen Leap Studio · 原创合成曲",
+ "bpm": 112,
+ "difficulty": "轻松",
+ "difficultyKey": "easy",
+ "colorHex": "#3EDCFF",
+ "lengthBeats": 104,
+ "audioName": "song_easy",
+ "sourceBpm": 112,
+ "stars": 2,
+ "seed": 11,
+ "description": "适应双刃节奏：跟着蓝色与红色的灯光，一步一步跑进星海。",
+ "rowStepBeats": 0.5,
+ "jumpAirBeats": 2.0,
+ "noteCount": 94,
+ "padCount": 4,
+ "rows": [
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDD"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USDU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SUSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "DSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SUSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 12,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 12,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSUS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 15,
+   "fx": "DDSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSU"
+  },
+  {
+   "mask": 15,
+   "fx": "DUSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SDDS"
+  },
+  {
+   "mask": 3,
+   "fx": "DUSS"
+  },
+  {
+   "mask": 3,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 3,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 7,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 7,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDD"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USDU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SUSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SUSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 11,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 11,
+   "fx": "USSS"
+  },
+  {
+   "mask": 11,
+   "fx": "DDSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSU"
+  },
+  {
+   "mask": 14,
+   "fx": "SUSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SDDS"
+  },
+  {
+   "mask": 15,
+   "fx": "DUSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDD"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSDU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SUSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "DSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SUSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSUS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SDSS"
+  },
+  {
+   "mask": 11,
+   "fx": "USSS"
+  },
+  {
+   "mask": 11,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 11,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSU"
+  },
+  {
+   "mask": 14,
+   "fx": "SUSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SDDS"
+  },
+  {
+   "mask": 14,
+   "fx": "SUSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDD"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USDU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDU"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SUSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "DSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SUSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 8,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 8,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 8,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSU"
+  },
+  {
+   "mask": 15,
+   "fx": "DUSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SDDS"
+  },
+  {
+   "mask": 14,
+   "fx": "SUSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSU"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSDD"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 11,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 11,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 11,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USDS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDU"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SUSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "DSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SUSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSD"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 14,
+   "fx": "SSUS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 7,
+   "fx": "DDSS"
+  },
+  {
+   "mask": 7,
+   "fx": "USSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 7,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 7,
+   "fx": "DUSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SDDS"
+  },
+  {
+   "mask": 15,
+   "fx": "DUSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 7,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSDD"
+  },
+  {
+   "mask": 15,
+   "fx": "SDUS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "USDU"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  },
+  {
+   "mask": 15,
+   "fx": "SSSS"
+  }
+ ],
+ "notes": [
+  {
+   "beat": 8.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 10.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 12.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 14.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 16.0,
+   "lane": 0,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 18.0,
+   "lane": 1,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 20.0,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 22.0,
+   "lane": 3,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 24.0,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 26.0,
+   "lane": 1,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 28.0,
+   "lane": 0,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 30.0,
+   "lane": 1,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 32.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 33.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 34.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 35.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 36.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 37.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 38.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 39.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 40.0,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 40.75,
+   "lane": 2,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 41.25,
+   "lane": 2,
+   "color": 0,
+   "height": 2.45
+  },
+  {
+   "beat": 41.75,
+   "lane": 2,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 43.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 44.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 45.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 46.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 47.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 48.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 50.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 52.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 54.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 55.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 56.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 57.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 58.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 59.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 60.0,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 60.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 60.5,
+   "lane": 2,
+   "color": 0,
+   "height": 2.45
+  },
+  {
+   "beat": 61.0,
+   "lane": 2,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 61.5,
+   "lane": 2,
+   "color": 0,
+   "height": 2.45
+  },
+  {
+   "beat": 62.0,
+   "lane": 2,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 62.5,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 63.0,
+   "lane": 1,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 64.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 65.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 66.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 67.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 68.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 69.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 70.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 71.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 72.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 72.0,
+   "lane": 1,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 73.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 74.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 75.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 76.0,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 76.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 76.5,
+   "lane": 2,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 77.0,
+   "lane": 2,
+   "color": 0,
+   "height": 2.45
+  },
+  {
+   "beat": 77.5,
+   "lane": 2,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 78.0,
+   "lane": 2,
+   "color": 0,
+   "height": 2.45
+  },
+  {
+   "beat": 79.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 80.0,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 80.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 81.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 82.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 83.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 84.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 85.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 86.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 87.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 88.0,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 88.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 88.5,
+   "lane": 2,
+   "color": 0,
+   "height": 2.45
+  },
+  {
+   "beat": 89.0,
+   "lane": 2,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 89.5,
+   "lane": 2,
+   "color": 0,
+   "height": 2.45
+  },
+  {
+   "beat": 90.0,
+   "lane": 2,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 91.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 92.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 93.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 94.0,
+   "lane": 2,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 95.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 95.5,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 95.5,
+   "lane": 1,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 96.0,
+   "lane": 1,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 96.0,
+   "lane": 1,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 97.5,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 99.0,
+   "lane": 1,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 100.5,
+   "lane": 2,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 102.0,
+   "lane": 1,
+   "color": 1,
+   "height": 1.32
+  }
+ ],
+ "pads": [
+  {
+   "beat": 40.0,
+   "lane": 2
+  },
+  {
+   "beat": 60.0,
+   "lane": 2
+  },
+  {
+   "beat": 76.0,
+   "lane": 2
+  },
+  {
+   "beat": 88.0,
+   "lane": 2
+  }
+ ]
+}

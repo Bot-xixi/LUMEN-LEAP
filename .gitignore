@@ -1,0 +1,32 @@
+# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+.vs/
+.idea/
+*.csproj
+*.sln
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Unity builds (keep the folder ignored unless explicitly committed)
+[Bb]uild/
+[Bb]uilds/
+
+# Python / local QA
+__pycache__/
+*.pyc
+_logs/
+_tools/
+Logs/
+Preview/QA_Report.json

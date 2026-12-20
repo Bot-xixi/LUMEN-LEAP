@@ -1,0 +1,244 @@
+# 鲸跃光轨 · LUMEN LEAP
+
+> 双刃音游 · 踏光而行  
+> 一款以 **Unity 2022.3 LTS** 为目标的四轨节奏跑酷游戏：Q 版「DeepSeek 大肥鱼」手持蓝、红两柄光剑，在会消失的空中地砖上随 BPM 疾奔。
+
+![主菜单](Screenshots/01_menu.png)
+
+---
+
+## 当前状态（请先读这一段）
+
+| 项目 | 状态 |
+|---|---|
+| Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
+| 运行时 C# 与编辑器构建 C#（共 3 组配置） | ✅ 通过 **Unity 2022.3.56f1 自带 Roslyn** 编译，0 诊断（见 [Docs/compile_check.txt](Docs/compile_check.txt)） |
+| 内置谱面可玩性验证 | ✅ 3 首全部通过机器人全曲验证（见 [Docs/chart_validation.json](Docs/chart_validation.json)） |
+| **Unity 可执行文件 / Play Mode 实机运行** | ⚠️ **未生成**：本机没有已激活的 Unity 许可证，Unity Editor 在启动阶段被官方许可组件拦截（`No valid Unity Editor license found`） |
+| 可立即游玩的浏览器试玩版 | ✅ [Preview/index.html](Preview/index.html)（与 Unity 工程共用同一批原始美术、WAV 与谱面，独立实现了同一套玩法与制谱器） |
+| 自动化玩法验收 | ✅ 在浏览器试玩版上完成：三首曲目全曲 Autoplay 全 Perfect / Full Combo；人工左右键、错手、MISS、坠空、暂停、设置、制谱器闭环均通过（[Docs/QA_REPORT.md](Docs/QA_REPORT.md)） |
+
+> **为什么没有 Unity exe？** 这台机器原先没有 Unity。我安装了官方 Unity 2022.3.56f1（`D:\Unity\2022.3.56f1`），但启动 `Unity.exe -batchmode` 时许可客户端返回：`No valid Unity Editor license found. Please activate your license.`。许可证需要 Unity 账号登录/激活，属于账号凭据范围，不能也不应绕过。  
+> 你只需在 Unity Hub 登录并激活一个免费的 **Unity Personal** 许可证，再双击 `BuildWindows.bat`（或见下文）即可生成播放器。工程本身无需重新配置。
+
+**重要：** 本文档中的截图来自浏览器试玩版，不是 Unity 构建产物。两者共用素材/谱面/规则，但渲染实现不同（Unity 使用 3D 网格 + SpriteRenderer + 自定义 Shader；试玩版使用 Canvas 2D 伪 3D 渲染）。Unity 运行时的最终画面与手感仍需在激活许可证后做一次实机确认。
+
+---
+
+## 立即试玩（无需安装）
+
+1. 双击根目录的 **`StartPreview.bat`**（或直接打开 `Preview/index.html`，推荐 Edge / Chrome）。
+2. 不需要联网、不需要起服务器。第一次点击页面后音乐即可播放。
+3. 菜单：开始演奏 / 选择曲目 / 制谱工坊 / 玩法说明 / 设置。
+
+试玩版支持：
+
+- 三首内置曲目：`霓虹起跑`（112 BPM）、`鲸跃光轨`（128 BPM）、`超频星海`（150 BPM）
+- 键盘 `A / D` 或方向键横移，鼠标左键蓝刃、右键红刃
+- 跳板腾空 2 拍 + 空中光块、双色和弦、MISS 继续、坠空失败
+- 暂停、设置（灵敏度/主音量/音乐/音效/判定偏移/镜头震动）、成绩评级与本地最佳成绩
+- 内置制谱器：画笔、右键清除、撤销、缩放、滚动、BPM/曲名/难度修改、原曲或节拍器试听、F5 试玩、保存到浏览器本地、导出 JSON
+
+---
+
+## 用 Unity 打开与构建
+
+环境：Unity **2022.3.56f1**（其他 2022.3 LTS 补丁版本通常也可），Windows x64，内置渲染管线，旧版 Input Manager。
+
+1. 在 Unity Hub 登录并激活许可证。
+2. Hub → `Add` → 选择本文件夹 `D:\github\鲸跃光轨` → 用 Unity 2022.3 打开。
+3. 首次打开会自动导入素材并编译脚本。场景为 `Assets/Scenes/Main.unity`（引导脚本通过 `RuntimeInitializeOnLoadMethod` 在运行时自行创建全部对象，场景本身可以是空模板场景）。
+4. 直接点 **Play**，或使用菜单：
+   - `LumenLeap > Configure Project`：写入产品名、图标、分辨率、Build Settings，并精修贴图导入设置（无损 RGBA、透明边缘）。
+   - `LumenLeap > Validate Content`：检查 3 张谱面、音频长度、必需美术与 Shader。
+   - `LumenLeap > Build Windows x64`：生成 `Build/Windows/LumenLeap.exe`。
+5. 命令行一键构建（根目录的 `BuildWindows.bat` 等价）：
+
+```powershell
+# 如 Unity 路径不同，先设置：$env:UNITY_EXE = '你的路径\Unity.exe'
+& 'D:\Unity\2022.3.56f1\Editor\Unity.exe' -batchmode -nographics -quit `
+  -projectPath 'D:\github\鲸跃光轨' `
+  -executeMethod LumenLeap.EditorTools.LumenLeapBuild.BuildAll `
+  -logFile 'D:\github\鲸跃光轨\Logs\build.log'
+```
+
+> 如果许可证客户端提示无许可证，请先在 Unity Hub 激活；命令行构建无法代替登录。
+
+---
+
+## 操作
+
+| 操作 | 按键 |
+|---|---|
+| 左右横移 | `A` / `D`（也支持 ← / →） |
+| 挥动左手·蓝刃 | **鼠标左键**（击碎蓝色光块） |
+| 挥动右手·红刃 | **鼠标右键**（击碎红色光块） |
+| 双色和弦 | 同一格蓝红两枚光块：左右键同时按 |
+| 暂停 / 继续 | `Esc` 或 `P` |
+| 暂停时重开 | `R` |
+| 菜单 / 结算 | `Enter` 确认，`Esc` 返回 |
+| 制谱器 | 左键落笔、右键清除、滚轮滚动、`1–9` 选笔刷、`空格` 试听/停止、`F5` 从当前位置试玩、`Ctrl+S` 保存、`Ctrl+Z` 撤销、`Esc` 返回 |
+
+---
+
+## 玩法规则
+
+- **四列地砖**从星海深处不断向前延伸，大肥鱼自动奔跑。可用方向键在 `[-3.16, +3.16]` 间连续横移（每列中心为 -3 / -1 / +1 / +3，列宽 2 m）。
+- **掉落即失败**：脚下所在列没有地砖（一开始就没有，或砖块已经消失）就会跌入虚空，进入失败结算。
+- **光块漏击不会失败**：没有打中的光块只显示 `MISS`、清空连击并计数，大肥鱼继续奔跑。错误颜色的按键不会消耗光块（只会空挥），之后该光块仍可被正确颜色击中。
+- **判定**：Perfect ±60 ms / +1000 分；Great ±112 ms / +700 分；Good ±170 ms / +400 分。`MISS` 0 分。结算按总光块数计算准确率并给出 S / A / B / C / D（失败为 F）评级。
+- **跳板**：黄箭头砖踩到后自动腾空，弧线固定 2 拍（`jumpAirBeats`）。空中的光块只会布置在跳板弧线上；飞行中不检测地面支撑，落点必须踩到实心砖，否则仍会坠空。
+- **地砖会消失**：
+  - `□ 虚空`：一开始就没有砖，踩到即失败；
+  - `↓ 掉落砖`：跑过之后摇晃并坠入深渊；
+  - `↑ 飞天砖`：跑过之后旋转升入星海。
+  三种情况在 Unity 中分别有独立 3D 位移/旋转/缩放动画；在试玩版中由伪 3D 渲染近似呈现。
+- **速度由 BPM 决定**：`速度(单位/秒) = 行深2.0 ÷ (rowStepBeats × 60 ÷ BPM)`。三首内置曲目为 7.47 / 8.53 / 10.0 单位/秒；BPM 改变时，谱面拍点位置不变但通过速度改变。
+- **灵敏度可调**：设置 → 移动灵敏度 0.50–2.40×（默认 1.20×，即 12 单位/秒 ≈ 每秒 6 列）。还可调整主音量、音乐、音效、判定偏移（±120 ms）与镜头震动开关。
+
+### 内置曲目
+
+| 曲目 | 难度 | BPM | 时长 | 光块 | 跳板 | 空中光块 | 双色和弦 | 说明 |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| 霓虹起跑 / NEON WARM-UP | 轻松 ★★ | 112 | 55.7 s | 94 | 4 | 15 | 7 | C 大调，入门适应双刃与跳板 |
+| 鲸跃光轨 / LUMEN LEAP | 标准 ★★★ | 128 | 63.8 s | 166 | 4 | 16 | 17 | D 小调主题曲，标准节奏密度 |
+| 超频星海 / OVERCLOCK NEBULA | 困难 ★★★★★ | 150 | 67.2 s | 329 | 5 | 29 | 27 | E 小调高速曲，十六分连击与连续跳板 |
+
+三首曲目均为本项目的原创合成电子曲，无采样、无外部版权音频。详细统计见 [Docs/chart_validation.json](Docs/chart_validation.json)。
+
+---
+
+## 角色与美术
+
+- **大肥鱼**：原创 Q 版蓝色鲸鱼跑者，白肚皮、大眼睛、腮红、胸前三颗星徽章，带发光耳机与音符水滴。所有姿态（待机 2 帧、奔跑 4 帧、跳跃、蓝刃挥砍、红刃挥砍、失衡）均为程序化绘制的透明 PNG 精灵，位于 `Assets/Resources/Art/`。
+- **双刃**：左手青色蓝刃 `blade_blue.png`，右手红色赤刃 `blade_red.png`；Unity 中为独立 SpriteRenderer + TrailRenderer 拖尾，挥砍角度从 24° 扫到 154°（右手镜像）。
+- 主菜单与结算中使用的角色徽章、Logo、应用图标、天球星云与 UI 圆角贴图全部由 `Tools/generate_art.py` 生成。
+- 未使用任何受版权保护的第三方角色图、音乐或 UI 素材。DeepSeek 名称与大肥鱼形象仅作为粉丝向原创演绎；并非 DeepSeek 官方素材或产品。详见 [Docs/ASSETS_AND_LICENSES.md](Docs/ASSETS_AND_LICENSES.md)。
+
+![角色与主菜单的场景](Screenshots/01_menu.png)
+
+---
+
+## 游戏内制谱工坊
+
+Unity 版：主菜单 →「制谱工坊」，或在选曲界面按「在制谱工坊中编辑」。
+
+界面分为三栏：
+
+- **左侧**：曲名/作者输入、BPM −5/−1/+1/+5、曲速统计、滚动视图、缩放、试听（空格）、拍位微调、快捷键提示。
+- **中间**：4 轨 × 节拍格。每格 0.5 拍；显示蓝/红/双色光块、`AIR` 空中标记、黄色 `▲ 跳板`、`↓ 掉落`、`↑ 飞天`、`× 虚空`、以及高亮当前编辑格与播放头。
+- **右侧**：9 种笔刷（蓝块、红块、双色和弦、擦除、跳板、实心砖、虚空、掉落砖、飞天砖）、当前笔刷说明、从当前位置试玩（F5）、从头试玩、状态区。
+
+写谱流程：
+
+1. 选择曲目，或点「新建」创建空白谱面（默认 120 BPM / 64 拍，可改为 40–300 BPM）。
+2. 点击笔刷后在网格左键落笔；右键随时清除该格光块/跳板。
+3. 放跳板时，编辑器会自动把落点（后 4 行）补成实心砖；放在跳板弧线内的光块会自动变成 `AIR` 空中光块。
+4. 设置虚空时，会同时清除该格的光块与跳板，避免不可玩的格子。
+5. 空格试听：曲速与原曲一致且有原曲音频时播放原曲；否则用对应 BPM 的节拍器。试听时网格会自动跟随播放头。
+6. F5 从当前拍位试玩；试玩结束后可回到制谱器继续编辑。
+7. 「保存」写入用户目录：`Application.persistentDataPath/Charts/<id>.json`；保存过的内置曲目会以自定义版本覆盖选曲界面中的同 id 曲目。切换曲目/试玩/返回时会自动保存未保存的修改。
+8. 内置谱面可以通过切换曲目进入；修改并保存后成为 `isBuiltIn=false` 的自定义覆盖。
+
+制谱器数据格式、判定窗口与更细的设计说明见 [Docs/DESIGN.md](Docs/DESIGN.md) 与 [Docs/CHART_FORMAT.md](Docs/CHART_FORMAT.md)。
+
+![制谱工坊 · 跳板与空中光块](Screenshots/05_chart_editor.png)
+
+![制谱工坊 · 编辑中](Screenshots/09_chart_editor_editing.png)
+
+---
+
+## 界面与反馈
+
+- **启动/HUD**：左上角色头像 + 曲名/BPM；顶部中央分数；连击数随节奏变色（10 连金色、25 连粉色）；右上进度条、时间、实时准确率；底部左右键与 A/D 提示、四项判定计数。
+- **命中反馈**：光块碎裂为青/红粒子与扩散光环；`PERFECT / GREAT / GOOD` 弹出；左右手光刃挥砍带拖尾；镜头轻微震动；音效随判定层级变化。
+- **MISS 反馈**：光块变灰缩小、灰色碎屑、`MISS` 弹字与短暂红色边缘闪烁；连击清零但演奏继续。
+- **跳板**：金色粒子、镜头轻推、空中 `AIR` 光块、落地光环。
+- **暂停**：继续/重开/设置/返回曲目/回主菜单；设置从暂停打开后按 Esc 会回到暂停面板而不是丢弃暂停状态。
+- **结算**：评级大字母、NEW BEST / FULL COMBO 徽章、总分、准确率、最大连击、四项判定与总光块数、评语；失败界面显示「坠入虚空」与失败原因。
+
+![玩法说明](Screenshots/03_how_to_play.png)  
+![设置](Screenshots/04_settings.png)  
+![选曲](Screenshots/02_song_select.png)
+
+---
+
+## 工程结构
+
+```
+鲸跃光轨/
+├─ Assets/
+│  ├─ Scenes/Main.unity                 # 空模板场景（运行时由 GameApp 引导全部内容）
+│  ├─ Editor/LumenLeapBuild.cs          # 导入修正、场景设置、内容校验、Windows 构建
+│  ├─ Resources/
+│  │  ├─ Art/                           # 原创 PNG 素材
+│  │  ├─ Audio/                         # 3 首原创 WAV + 15 个 SFX
+│  │  ├─ Charts/                        # 3 张内置谱面 JSON
+│  │  └─ Shaders/                       # Glow / TileFace / SkyPanorama / AdditiveFace / Flat
+│  ├─ Scripts/
+│  │  ├─ Core/  GameModels, SaveSystem, AudioManager, ArtLib
+│  │  ├─ Game/  GameApp, RunnerGame, PlayerAvatar, MenuStage, FxManager, RunnerViews
+│  │  └─ UI/    UiKit, GameUi, HudUi, ChartEditorController
+│  └─ Icon/GameIcon.png
+├─ Packages/manifest.json               # 仅 ugui + 必要内置模块，离线可解析
+├─ ProjectSettings/                     # 完整 Unity 2022.3 默认设置（已配置产品名等）
+├─ Preview/                             # 浏览器试玩版（charts.js + Canvas 2D 渲染 + 试玩版制谱器）
+├─ Tools/                               # 美术/音频/谱面生成脚本 + 无依赖 CDP QA 工具
+├─ Docs/                                # 设计、资产许可、谱面格式、QA 报告与验证日志
+├─ Screenshots/                         # 浏览器试玩版的实际截图（1920×1080）
+├─ StartPreview.bat                     # 双击立即试玩
+├─ BuildWindows.bat                     # 激活许可证后双击构建 Unity Windows 版
+└─ OpenInUnity.bat
+```
+
+### C# 代码入口
+
+| 文件 | 职责 |
+|---|---|
+| `GameApp.cs` | 单例根：状态机、相机、音频、UI 切换、暂停/结算/设置、试玩路由、自动化参数 |
+| `RunnerGame.cs` | 完整玩法：铺砖、光块、输入、跳板、物理、判定、计时、特效、镜头、自动化演示 |
+| `PlayerAvatar.cs` | 大肥鱼精灵与双刃角度/拖尾/阴影/姿态 |
+| `MenuStage.cs` | 3D 主菜单舞台：跑道、角色、光块、灯柱、镜头漂移 |
+| `ChartEditorController.cs` | 制谱工坊 UI 与所有编辑、试听、保存、试玩逻辑 |
+| `GameUi.cs` / `HudUi.cs` / `UiKit.cs` | 所有非玩法界面、HUD、程序化 UGUI 组件封装 |
+| `SaveSystem.cs` | 谱面加载/保存、内置与自定义覆盖合并、PlayerPrefs 设置/最佳成绩 |
+| `ArtLib.cs` | 运行时贴图/精灵/材质/字体缓存与程序化方块/四边形网格 |
+| `LumenLeapBuild.cs` | 编辑器菜单、导入/工程设置、内容校验、Windows x64 打包 |
+
+---
+
+## 验证摘要
+
+- **谱面可玩性**：`Tools/generate_charts.py` 使用 6.0 列/秒（默认灵敏度 1.20×）的完美时机机器人逐帧模拟；三首曲目 0 MISS、0 掉落、所有跳板均成功触发。  
+  可玩性检查器曾发现原 128 BPM 曲第 31.5→32 拍存在 2 列/半拍 的不可达换轨，已修正并重新生成全部谱面。
+- **浏览器试玩版全曲自动通关**（无音频、固定步长模拟；表格为最终结果）：
+
+| 曲目 | 光块 | 结果 | 准确率 | 评级 | 最大连击 |
+|---|---:|---|---:|---|---:|
+| 霓虹起跑 | 94 | 94 Perfect / 0 Miss / Full Combo | 100.00% | S | 94 |
+| 鲸跃光轨 | 166 | 166 Perfect / 0 Miss / Full Combo | 100.00% | S | 166 |
+| 超频星海 | 329 | 329 Perfect / 0 Miss / Full Combo | 100.00% | S | 329 |
+
+- **手动输入验收**（浏览器试玩版，CDP 真实事件）：左键击碎蓝色（+1000）、`D` 横移后右键击碎红色（+1000）；对蓝色光块按右键不会消耗它；超过 Good 窗口后记 `MISS` 且继续演奏；走到缺口所在列坠入虚空并进入 `failed=true` 的失败结算。
+- **界面流程验收**：菜单→选曲→倒计时→演奏→暂停→设置→Esc 返回暂停→继续→重开→返回选曲；制谱器放蓝块/红块/跳板、右键清除、试听、F5 试玩、返回制谱器、保存、返回菜单，全程无 JS 异常。
+- **Unity 静态编译**：使用 Unity 2022.3.56f1 安装包内 `DotNetSdkRoslyn`，引用其真实 `UnityEngine.*`、`UnityEngine.UI` 与 `UnityEditor.*` 程序集，3 组响应文件均 exit 0、无诊断（[Docs/compile_check.txt](Docs/compile_check.txt)）。
+- **未完成的验证**：Unity Play Mode 与 Unity 生成的 exe 实机运行（受许可证限制）。因此不能把静态编译和浏览器试玩版的结果等同于 Unity 实机验收。获得许可证后首先运行 `LumenLeap > Validate Content`、`LumenLeap > Build Windows x64`，再在游戏内逐项试玩。
+
+完整测试记录、Unity 许可日志摘要见 [Docs/QA_REPORT.md](Docs/QA_REPORT.md)。
+
+---
+
+## 延伸阅读
+
+- [Docs/DESIGN.md](Docs/DESIGN.md)：游戏名、玩法系统、状态机、输入、镜头、数值与视觉设计
+- [Docs/CHART_FORMAT.md](Docs/CHART_FORMAT.md)：谱面 JSON 字段、行/列/拍关系、坐标系与跳板落点公式
+- [Docs/ASSETS_AND_LICENSES.md](Docs/ASSETS_AND_LICENSES.md)：原创资产清单、生成方式、公开参考与许可说明
+- [Docs/QA_REPORT.md](Docs/QA_REPORT.md)：验证方法、数据、截图索引与已知限制
+- [Tools/README.md](Tools/README.md)：重新生成美术/音频/谱面与浏览器 QA 的命令
+
+---
+
+## 名称
+
+正式中文名：**鲸跃光轨**；英文名：**LUMEN LEAP**。  
+「鲸跃」取自大肥鱼的鲸鱼设定，也有“跃过障碍、超越自己”的意思；「光轨」既指发光地砖铺成的轨道，也指双刃划出的光迹。英文名用 Lumen（光通量/光）和 Leap（腾跃），点明跳板与光主题。

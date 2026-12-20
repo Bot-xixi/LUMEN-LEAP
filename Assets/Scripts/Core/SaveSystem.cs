@@ -1,0 +1,258 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+using UnityEngine;
+
+namespace LumenLeap
+{
+    /// <summary>Handles built-in + user charts, settings and best scores.</summary>
+    public static class SaveSystem
+    {
+        public static readonly string[] BuiltInIds = { "neon-warmup", "lumen-leap", "overclock-nebula" };
+        private static List<ChartData> _cachedCharts;
+        private static SettingsData _settings;
+
+        public static string CustomDir
+        {
+            get
+            {
+                var dir = Path.Combine(Application.persistentDataPath, "Charts");
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                return dir;
+            }
+        }
+
+        public static void InvalidateChartCache()
+        {
+            _cachedCharts = null;
+        }
+
+        public static ChartData LoadBuiltIn(string id)
+        {
+            var ta = Resources.Load<TextAsset>("Charts/" + id);
+            if (ta == null)
+            {
+                Debug.LogError("Missing built-in chart: " + id);
+                return null;
+            }
+            var chart = JsonUtility.FromJson<ChartData>(ta.text);
+            if (chart == null) return null;
+            chart.EnsureDefaults();
+            chart.isBuiltIn = true;
+            chart.filePath = null;
+            return chart;
+        }
+
+        public static ChartData LoadFromFile(string path, bool builtIn)
+        {
+            try
+            {
+                var json = File.ReadAllText(path);
+                var chart = JsonUtility.FromJson<ChartData>(json);
+                if (chart == null) return null;
+                chart.EnsureDefaults();
+                chart.isBuiltIn = builtIn;
+                chart.filePath = builtIn ? null : path;
+                return chart;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Could not read chart " + path + ": " + e.Message);
+                return null;
+            }
+        }
+
+        public static List<ChartData> LoadAllCharts(bool refresh = false)
+        {
+            if (_cachedCharts != null && !refresh) return _cachedCharts;
+            var order = new List<string>(BuiltInIds);
+            var map = new Dictionary<string, ChartData>();
+            foreach (var id in BuiltInIds)
+            {
+                var c = LoadBuiltIn(id);
+                if (c != null) map[id] = c;
+            }
+            try
+            {
+                var dir = CustomDir;
+                var files = Directory.GetFiles(dir, "*.json");
+                Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+                foreach (var f in files)
+                {
+                    var c = LoadFromFile(f, false);
+                    if (c == null) continue;
+                    if (map.ContainsKey(c.id))
+                    {
+                        map[c.id] = c; // custom version overrides the built-in chart
+                    }
+                    else
+                    {
+                        map[c.id] = c;
+                        order.Add(c.id);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Custom chart scan failed: " + e.Message);
+            }
+            _cachedCharts = new List<ChartData>();
+            foreach (var id in order)
+            {
+                if (map.ContainsKey(id) && map[id] != null) _cachedCharts.Add(map[id]);
+            }
+            return _cachedCharts;
+        }
+
+        public static ChartData GetChart(string id)
+        {
+            var all = LoadAllCharts();
+            for (int i = 0; i < all.Count; i++) if (all[i].id == id) return all[i];
+            return all.Count > 0 ? all[0] : null;
+        }
+
+        private static string SafeFileName(string id)
+        {
+            var s = string.IsNullOrEmpty(id) ? "chart" : id;
+            foreach (var ch in Path.GetInvalidFileNameChars()) s = s.Replace(ch, '_');
+            s = Regex.Replace(s, @"\s+", "_");
+            return s;
+        }
+
+        public static string SaveCustom(ChartData chart, bool autoRenameIfCollision = false)
+        {
+            chart.EnsureDefaults();
+            if (string.IsNullOrEmpty(chart.id)) chart.id = "custom-" + DateTime.Now.ToString("MMdd-HHmmss");
+            chart.noteCount = chart.notes != null ? chart.notes.Length : 0;
+            chart.padCount = chart.pads != null ? chart.pads.Length : 0;
+            if (string.IsNullOrEmpty(chart.audioName) || Mathf.Abs(chart.bpm - chart.sourceBpm) > 0.01f)
+            {
+                // Metronome-authored charts do not carry a song recording.
+            }
+            string path = Path.Combine(CustomDir, SafeFileName(chart.id) + ".json");
+            File.WriteAllText(path, JsonUtility.ToJson(chart, true));
+            chart.isBuiltIn = false;
+            chart.filePath = path;
+            InvalidateChartCache();
+            return path;
+        }
+
+        public static ChartData CreateBlankChart()
+        {
+            var c = new ChartData
+            {
+                id = "custom-" + DateTime.Now.ToString("MMdd-HHmmss"),
+                title = "未命名曲目",
+                subtitle = "UNTITLED TRACK",
+                artist = "我的原创谱面",
+                difficulty = "自定义",
+                difficultyKey = "custom",
+                colorHex = "#3EDCFF",
+                audioName = "",
+                description = "在制谱工坊里写下的全新光轨。",
+                bpm = 120f,
+                sourceBpm = 120f,
+                lengthBeats = 64f,
+                rowStepBeats = 0.5f,
+                jumpAirBeats = 2f,
+                stars = 3,
+                seed = 1,
+                noteCount = 0,
+                padCount = 0
+            };
+            int rows = Mathf.CeilToInt(c.lengthBeats / c.rowStepBeats) + 12;
+            c.rows = new RowData[rows];
+            for (int r = 0; r < rows; r++) c.rows[r] = new RowData { mask = 15, fx = "SSSS" };
+            c.notes = new NoteData[0];
+            c.pads = new PadData[0];
+            return c;
+        }
+
+        // ------------------------------------------------------------------
+        // Settings
+        // ------------------------------------------------------------------
+
+        public static SettingsData Settings
+        {
+            get
+            {
+                if (_settings == null) LoadSettings();
+                return _settings;
+            }
+        }
+
+        public static SettingsData LoadSettings()
+        {
+            _settings = new SettingsData
+            {
+                sensitivity = PlayerPrefs.GetFloat("ll_sens", 1.2f),
+                master = PlayerPrefs.GetFloat("ll_master", 0.88f),
+                music = PlayerPrefs.GetFloat("ll_music", 0.84f),
+                sfx = PlayerPrefs.GetFloat("ll_sfx", 0.86f),
+                offsetMs = PlayerPrefs.GetFloat("ll_offset", 0f),
+                shake = PlayerPrefs.GetFloat("ll_shake", 1f)
+            };
+            _settings.sensitivity = Mathf.Clamp(_settings.sensitivity, 0.5f, 2.4f);
+            _settings.master = Mathf.Clamp01(_settings.master);
+            _settings.music = Mathf.Clamp01(_settings.music);
+            _settings.sfx = Mathf.Clamp01(_settings.sfx);
+            _settings.offsetMs = Mathf.Clamp(_settings.offsetMs, -120f, 120f);
+            return _settings;
+        }
+
+        public static void SaveSettings()
+        {
+            var s = Settings;
+            PlayerPrefs.SetFloat("ll_sens", s.sensitivity);
+            PlayerPrefs.SetFloat("ll_master", s.master);
+            PlayerPrefs.SetFloat("ll_music", s.music);
+            PlayerPrefs.SetFloat("ll_sfx", s.sfx);
+            PlayerPrefs.SetFloat("ll_offset", s.offsetMs);
+            PlayerPrefs.SetFloat("ll_shake", s.shake);
+            PlayerPrefs.Save();
+        }
+
+        public static string SelectedChartId
+        {
+            get { return PlayerPrefs.GetString("ll_selected_chart", "lumen-leap"); }
+            set { PlayerPrefs.SetString("ll_selected_chart", value); PlayerPrefs.Save(); }
+        }
+
+        // ------------------------------------------------------------------
+        // Best records
+        // ------------------------------------------------------------------
+
+        public static BestRecord GetBest(string chartId)
+        {
+            string p = "ll_best_" + chartId + "_";
+            var r = new BestRecord
+            {
+                score = PlayerPrefs.GetInt(p + "score", 0),
+                accuracy = PlayerPrefs.GetFloat(p + "acc", 0f),
+                maxCombo = PlayerPrefs.GetInt(p + "combo", 0),
+                rank = PlayerPrefs.GetString(p + "rank", "-"),
+                fullCombo = PlayerPrefs.GetInt(p + "fc", 0) == 1,
+                hasRecord = PlayerPrefs.GetInt(p + "has", 0) == 1
+            };
+            return r;
+        }
+
+        public static bool RecordBest(ResultData r)
+        {
+            if (r == null || r.chart == null || r.failed || r.isTest) return false;
+            string p = "ll_best_" + r.chart.id + "_";
+            var old = GetBest(r.chart.id);
+            bool better = !old.hasRecord || r.score > old.score || (r.score == old.score && r.accuracy > old.accuracy);
+            if (!better) return false;
+            PlayerPrefs.SetInt(p + "has", 1);
+            PlayerPrefs.SetInt(p + "score", r.score);
+            PlayerPrefs.SetFloat(p + "acc", r.accuracy);
+            PlayerPrefs.SetInt(p + "combo", r.maxCombo);
+            PlayerPrefs.SetString(p + "rank", r.RankLetter);
+            PlayerPrefs.SetInt(p + "fc", r.fullCombo ? 1 : 0);
+            PlayerPrefs.Save();
+            return true;
+        }
+    }
+}

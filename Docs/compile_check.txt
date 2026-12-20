@@ -1,0 +1,4 @@
+﻿Unity 2022.3.56.12280848 Roslyn static compile check
+runtime_compile.rsp -> exit 0 PASS (no diagnostics)
+runtime_editor_compile.rsp -> exit 0 PASS (no diagnostics)
+editor_compile.rsp -> exit 0 PASS (no diagnostics)

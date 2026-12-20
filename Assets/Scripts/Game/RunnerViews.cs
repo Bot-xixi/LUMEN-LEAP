@@ -1,0 +1,128 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LumenLeap
+{
+    /// <summary>A ground tile plus its drop-into-void / lift-into-sky animation state.</summary>
+    public class TileView
+    {
+        public GameObject go;
+        public Transform tr;
+        public int row;
+        public int lane;
+        public char kind; // S, D, U
+        public Vector3 basePos;
+        public Vector3 baseScale = Vector3.one;
+        public bool triggered;
+        public bool active = true;
+        public int state; // 0 wobble, 1 moving
+        public float timer;
+        public float moveTimer;
+        public Vector3 vel;
+        public Vector3 angular;
+        public float seed;
+
+        public void Trigger()
+        {
+            if (triggered || !active || kind == 'S') return;
+            triggered = true;
+            state = 0;
+            timer = 0f;
+        }
+
+        public void Tick(float dt)
+        {
+            if (!active || !triggered) return;
+            timer += dt;
+            if (state == 0)
+            {
+                if (kind == 'D')
+                {
+                    tr.localPosition = basePos + new Vector3(Mathf.Sin(timer * 78f + seed * 9f) * 0.085f, 0f, 0f);
+                    tr.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(timer * 62f + seed) * 4.5f);
+                    if (timer >= 0.15f)
+                    {
+                        state = 1;
+                        moveTimer = 0f;
+                        tr.localPosition = basePos;
+                        tr.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(seed) * 5f);
+                        float side = lane < 2 ? -1f : 1f;
+                        vel = new Vector3(side * (0.35f + 0.25f * Mathf.Sin(seed * 4f)), 1.05f, -1.4f);
+                        angular = new Vector3(200f + 110f * Mathf.Sin(seed), 80f + 60f * Mathf.Cos(seed * 2f), 260f + 120f * Mathf.Sin(seed * 3f));
+                    }
+                }
+                else
+                {
+                    float p = Mathf.Clamp01(timer / 0.11f);
+                    tr.localPosition = basePos + new Vector3(0f, 0.06f * Mathf.Sin(p * Mathf.PI), 0f);
+                    tr.localScale = baseScale * (1f + 0.035f * Mathf.Sin(p * Mathf.PI));
+                    if (timer >= 0.11f)
+                    {
+                        state = 1;
+                        moveTimer = 0f;
+                        vel = new Vector3(Mathf.Sin(seed * 3f) * 0.55f, 2.4f, 0.25f);
+                        angular = new Vector3(50f + 40f * Mathf.Sin(seed), 90f, 120f + 70f * Mathf.Sin(seed * 2f));
+                    }
+                }
+                return;
+            }
+
+            moveTimer += dt;
+            if (kind == 'D')
+            {
+                vel.y -= 24f * dt;
+                tr.localPosition += vel * dt;
+                tr.Rotate(angular * dt, Space.Self);
+                if (tr.localPosition.y < -12f)
+                {
+                    active = false;
+                    go.SetActive(false);
+                }
+            }
+            else
+            {
+                vel.y += 14.5f * dt;
+                var drift = new Vector3(Mathf.Sin(moveTimer * 4.4f + seed * 2f) * 1.9f, vel.y, 0.55f);
+                tr.localPosition += drift * dt;
+                tr.Rotate(angular * dt, Space.Self);
+                float s = Mathf.Clamp01(1f - (moveTimer - 0.38f) * 1.35f);
+                tr.localScale = baseScale * Mathf.Max(0.02f, s);
+                if (s <= 0.03f || tr.localPosition.y > 18f)
+                {
+                    active = false;
+                    go.SetActive(false);
+                }
+            }
+        }
+    }
+
+    /// <summary>A blue or red light crystal in the world.</summary>
+    public class NoteView
+    {
+        public int index;
+        public NoteData data;
+        public GameObject go;
+        public Transform tr;
+        public Transform cube;
+        public SpriteRenderer halo;
+        public SpriteRenderer core;
+        public int state; // 0 pending, 1 hit, 2 missed
+        public float stateTime;
+        public float baseY;
+        public float phase;
+        public Color mainColor;
+    }
+
+    /// <summary>Pulsing arrows sitting on top of a jump pad tile.</summary>
+    public class PadVisual
+    {
+        public int index;
+        public PadData data;
+        public int row;
+        public int lane;
+        public Transform arrow;
+        public SpriteRenderer halo;
+        public float phase;
+        public float flash;
+    }
+}
