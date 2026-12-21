@@ -13,7 +13,12 @@ namespace LumenLeap.EditorTools
     {
         private const string ScenePath = "Assets/Scenes/Main.unity";
         private const string BuildPath = "Build/Windows/LumenLeap.exe";
-        private static readonly string[] BuiltInChartIds = { "neon-warmup", "lumen-leap", "overclock-nebula" };
+        private static readonly string[] BuiltInChartIds =
+        {
+            "neon-warmup-off", "neon-warmup-low", "neon-warmup",
+            "lumen-leap-off", "lumen-leap-low", "lumen-leap-high", "lumen-leap",
+            "overclock-nebula-off", "overclock-nebula-low", "overclock-nebula-high", "overclock-nebula"
+        };
 
         public static void ConfigureImporters()
         {
@@ -145,7 +150,8 @@ namespace LumenLeap.EditorTools
             foreach (var tex in new[] { "logo", "fish_idle_0", "fish_idle_1", "fish_run_0", "fish_jump", "fish_fail", "fish_swing_blue", "fish_swing_red", "fish_portrait",
                 "fish_back_idle_0", "fish_back_idle_1", "fish_back_run_0", "fish_back_run_1", "fish_back_run_2", "fish_back_run_3", "fish_back_jump", "fish_back_fail", "fish_back_swing_blue", "fish_back_swing_red",
                 "fish_back_run_4", "fish_back_run_5", "fish_back_run_6", "fish_back_run_7",
-                "blade_blue", "blade_red", "note_blue", "note_red", "tile_top", "jump_pad", "glow_soft", "sky_panorama", "mouse_blue", "mouse_red" })
+                "blade_blue", "blade_red", "note_blue", "note_red", "tile_top", "jump_pad", "glow_soft", "sky_panorama", "mouse_blue", "mouse_red",
+                "jacket-neon-warmup", "jacket-lumen-leap", "jacket-overclock-nebula" })
             {
                 if (Resources.Load<Texture2D>("Art/" + tex) == null) { Debug.LogError("[LumenLeap] Missing art: " + tex); ok = false; }
             }

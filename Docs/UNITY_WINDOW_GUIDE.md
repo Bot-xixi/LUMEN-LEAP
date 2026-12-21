@@ -42,7 +42,7 @@ Build\Windows\LumenLeap.exe -screen-width 1536 -screen-height 864 -screen-fullsc
 
 | 开关 | 作用 |
 |---|---|
-| `--selftest` | 纯规则自检（判定窗口/相邻收窄/错色/边缘阈值/分数/实时 ACC/键位解析），退出码 0 = PASS（当前 47/47） |
+| `--selftest` | 纯规则自检（判定窗口/相邻收窄/错色/边缘阈值/分数/实时 ACC/键位解析），退出码 0 = PASS（当前 62/62） |
 | `--shots=<目录>` | 自动实窗截图：menu→songs→editor→settings→countdown→hold→gameplay→result，完成后自动退出 |
 | `--demo=<chartId>` | 直接进入指定曲目的整曲 Autoplay（`neon-warmup` / `lumen-leap` / `overclock-nebula`） |
 | `--diag` | 额外日志：`camPan ... forward=(x,y,z)` 相机平移采样、`modeB slash blue/red key=...` |

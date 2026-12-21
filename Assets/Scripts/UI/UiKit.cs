@@ -99,12 +99,12 @@ namespace LumenLeap
             return rt;
         }
 
-        public static Text AddText(RectTransform rt, string content, int fontSize, Color color, TextAnchor align = TextAnchor.MiddleLeft,
+        public static Text AddText(RectTransform rt, string content, float fontSize, Color color, TextAnchor align = TextAnchor.MiddleLeft,
             FontStyle style = FontStyle.Normal, bool wrap = false, Font font = null)
         {
             var t = rt.gameObject.AddComponent<Text>();
             t.font = font != null ? font : ArtLib.FontBody;
-            t.fontSize = fontSize;
+            t.fontSize = Mathf.RoundToInt(fontSize);
             t.color = color;
             t.alignment = align;
             t.fontStyle = style;
@@ -118,30 +118,30 @@ namespace LumenLeap
         }
 
         public static Text LabelAt(Transform parent, string name, string content, float ax, float ay, float px, float py,
-            float x, float y, float w, float h, int fontSize, Color color, TextAnchor align = TextAnchor.MiddleLeft,
+            float x, float y, float w, float h, float fontSize, Color color, TextAnchor align = TextAnchor.MiddleLeft,
             FontStyle style = FontStyle.Normal, bool wrap = false, Font font = null)
         {
             var rt = Rect(parent, name, ax, ay, px, py, x, y, w, h);
             return AddText(rt, content, fontSize, color, align, style, wrap, font);
         }
 
-        public static Text LabelTL(Transform parent, string name, string content, float x, float y, float w, float h, int fontSize, Color color,
+        public static Text LabelTL(Transform parent, string name, string content, float x, float y, float w, float h, float fontSize, Color color,
             TextAnchor align = TextAnchor.MiddleLeft, FontStyle style = FontStyle.Normal, bool wrap = false, Font font = null)
             => LabelAt(parent, name, content, 0f, 1f, 0f, 1f, x, -y, w, h, fontSize, color, align, style, wrap, font);
 
-        public static Text LabelTR(Transform parent, string name, string content, float x, float y, float w, float h, int fontSize, Color color,
+        public static Text LabelTR(Transform parent, string name, string content, float x, float y, float w, float h, float fontSize, Color color,
             TextAnchor align = TextAnchor.MiddleRight, FontStyle style = FontStyle.Normal, bool wrap = false, Font font = null)
             => LabelAt(parent, name, content, 1f, 1f, 1f, 1f, -x, -y, w, h, fontSize, color, align, style, wrap, font);
 
-        public static Text LabelCenter(Transform parent, string name, string content, float cx, float cy, float w, float h, int fontSize, Color color,
+        public static Text LabelCenter(Transform parent, string name, string content, float cx, float cy, float w, float h, float fontSize, Color color,
             TextAnchor align = TextAnchor.MiddleCenter, FontStyle style = FontStyle.Normal, bool wrap = false, Font font = null)
             => LabelAt(parent, name, content, 0.5f, 0.5f, 0.5f, 0.5f, cx, cy, w, h, fontSize, color, align, style, wrap, font);
 
-        public static Text LabelBL(Transform parent, string name, string content, float x, float y, float w, float h, int fontSize, Color color,
+        public static Text LabelBL(Transform parent, string name, string content, float x, float y, float w, float h, float fontSize, Color color,
             TextAnchor align = TextAnchor.MiddleLeft, FontStyle style = FontStyle.Normal, bool wrap = false, Font font = null)
             => LabelAt(parent, name, content, 0f, 0f, 0f, 0f, x, y, w, h, fontSize, color, align, style, wrap, font);
 
-        public static Text LabelBR(Transform parent, string name, string content, float x, float y, float w, float h, int fontSize, Color color,
+        public static Text LabelBR(Transform parent, string name, string content, float x, float y, float w, float h, float fontSize, Color color,
             TextAnchor align = TextAnchor.MiddleRight, FontStyle style = FontStyle.Normal, bool wrap = false, Font font = null)
             => LabelAt(parent, name, content, 1f, 0f, 1f, 0f, -x, y, w, h, fontSize, color, align, style, wrap, font);
 
@@ -162,7 +162,7 @@ namespace LumenLeap
         }
 
         public static Button MakeButton(Transform parent, string name, string label, float ax, float ay, float px, float py,
-            float x, float y, float w, float h, Action onClick, BtnStyle style = BtnStyle.Secondary, int fontSize = 27)
+            float x, float y, float w, float h, Action onClick, BtnStyle style = BtnStyle.Secondary, float fontSize = 27)
         {
             Color fill, border, txt;
             switch (style)
@@ -178,7 +178,7 @@ namespace LumenLeap
         }
 
         public static Button MakeButtonCustom(Transform parent, string name, string label, float ax, float ay, float px, float py,
-            float x, float y, float w, float h, Action onClick, Color fill, Color border, Color textColor, int fontSize = 27)
+            float x, float y, float w, float h, Action onClick, Color fill, Color border, Color textColor, float fontSize = 27)
         {
             var rt = Rect(parent, name, ax, ay, px, py, x, y, w, h);
             var bg = Round(rt, fill, true);
@@ -196,13 +196,13 @@ namespace LumenLeap
         }
 
         public static Button MakeIconButton(Transform parent, string name, string symbol, float ax, float ay, float px, float py,
-            float x, float y, float w, float h, Action onClick, BtnStyle style = BtnStyle.Secondary, int fontSize = 28)
+            float x, float y, float w, float h, Action onClick, BtnStyle style = BtnStyle.Secondary, float fontSize = 28)
         {
             return MakeButton(parent, name, symbol, ax, ay, px, py, x, y, w, h, onClick, style, fontSize);
         }
 
         public static Image Pill(Transform parent, string name, string text, float ax, float ay, float px, float py,
-            float x, float y, float w, float h, Color accent, int fontSize = 22, Color? textColor = null)
+            float x, float y, float w, float h, Color accent, float fontSize = 22, Color? textColor = null)
         {
             var rt = Rect(parent, name, ax, ay, px, py, x, y, w, h);
             var bg = Round(rt, new Color(accent.r * 0.24f, accent.g * 0.24f, accent.b * 0.24f, 0.9f), false);
@@ -262,7 +262,7 @@ namespace LumenLeap
         }
 
         public static InputField MakeInput(Transform parent, string name, float ax, float ay, float px, float py,
-            float x, float y, float w, float h, string initial, Action<string> onChanged, int fontSize = 26)
+            float x, float y, float w, float h, string initial, Action<string> onChanged, float fontSize = 26)
         {
             var root = Rect(parent, name, ax, ay, px, py, x, y, w, h);
             var bg = Round(root, Palette.H("#0C1430"), true);

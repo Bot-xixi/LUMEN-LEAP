@@ -3,7 +3,33 @@
 > 双刃音游 · 踏光而行  
 > 一款以 **Unity 2022.3 LTS** 构建的 Windows x64 节奏跑酷游戏：Q 版蓝发鲸鱼娘手持蓝、红两柄短光剑，在会消失的空中地砖上随 BPM 疾奔。
 
-![Unity v2 实窗画面：HUD、实时 ACC、歌名左下](Screenshots/unity_v2/shot_08_gameplay_b.png)
+![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
+
+---
+
+## v4 追加（本轮）
+
+- **评级按分数**：`<600000 F` ／ `<680000 D` ／ `<760000 C` ／ `<820000 B` ／ `<900000 A` ／ `<960000 S` ／
+  `960000–999999 V` ／ `1000000 V+`。V+ 为蓝色，其他评级默认白色；**只要 Full Combo，任何评级都显示为紫色**。
+- **四种键位模式**：A 键盘移动+鼠标挥刃；B 鼠标移动+键盘挥刃；C 键盘移动+键盘挥刃；D 鼠标移动+鼠标挥刃。
+  设置页四个模式按钮，键位区按所选模式的条件显示（C 同时显示移动/挥砍键位，D 无需键位）。
+- **主菜单改版**：「选曲 / 开始演奏」合二为一 → 必须先进入选曲界面才能打歌；`PlaySelected()` 也做了状态门槛。
+  「新手教程」入口；右下角鲸鱼娘标签变成按钮 → 可打开「角色皮肤」面板（当前 1 套初始造型）。
+- **新手教程**：4 页（规则 / 四种键位模式 / 长条·跳板·暂停·偏移·评级 / 上手练习）。四个模式各有「用模式 X 练习」按钮，
+  「开始练习」进入真实游玩画面的教程谱「新手教程 · 上手练习」（100 BPM、24 拍、15 光块 + 2 长条 + 1 跳板）。
+- **选曲界面重做**：曲目列表可滚动；按默认顺序 / 难度 / 曲名排序，可切换升序/降序；每首歌 3–4 个难度：
+  霓虹起跑 Off 1.0 / Low 2.5 / High 4.5（3 个），鲸跃光轨 Off 2.0 / Low 4.0 / High 6.5 / Max 9.0（4 个），
+  超频星海 Off 3.0 / Low 5.5 / High 8.0 / Max 11.5（4 个）。详情面板预留曲绘（三首各有独立 512px 封面
+  `Assets/Resources/Art/jacket-*.png`）并显示 BPM/时长/光块数等。
+- **奔跑速度** 0.50–3.00×；速度改变时地砖（及跳板箭头）沿 z 轴拉伸，`1.00×` 时为 `1.94×1.94` 方形地砖。
+- **长条**起手被判定的一瞬间，起点的水晶立即消失（`StartHold` 里 `nv.go.SetActive(false)`），只剩光带。
+- **暂停继续**：按「继续演奏」后先显示 3 → 2 → 1 → GO 倒计时，配 `sfx_count` / `sfx_start` 卡点音再恢复音乐。
+- **跳板**判定宽度 = 地砖宽度 × 1.2（半宽 1.164），不再要求必须是最近列，边缘也能起跳。
+- **地形**：最高难度开局的 6 拍是中心单列「独木桥」；`lumen-leap-high` 与 `overclock-nebula-high` 各加入连续跳板；
+  高难曲目仍可全曲 Autoplay。
+- **光剑修复**：背面视角手心外移到 `HandOffsetXBack=0.88`、休息角度 32°、挥砍向外 72°；剑身加长至 `0.24`，
+  附带 Glow Shader 叠加光晕；背面 gameplay 时剑的 sortingOrder=18/19、身体=20（**被头发/身体部分遮挡**），
+  主菜单正面展示时保持 21/22 在身体前面。
 
 ---
 
@@ -18,7 +44,7 @@
 | Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
 | Unity 版本 | ✅ 本机 **Unity 2022.3.56f1c1**，`BuildWindows.bat` 重建成功（`Logs/build.log`: `Build result: Succeeded \| errors=0`） |
 | 可执行文件 | ✅ `Build\Windows\LumenLeap.exe`（随工程 `Build/Windows/` 一并交付） |
-| 实窗验收 | ✅ 三首内置曲目全曲 Autoplay 全 Perfect / FC / S / 1,000,000；规则自检 `47/47`；真实鼠标键盘操作验收（见「验证摘要」） |
+| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `62/62`；真实鼠标键盘操作验收（见「验证摘要」） |
 | 制谱工坊 | ✅ 动态 5–11 列网格、左右扩列、普通笔刷、蓝/红长条笔刷、试听、F5 试玩、保存/导出 |
 | 自动化玩法验收 | ✅ Unity 实窗 Autoplay、`--selftest`、真实窗口输入测试（日志见 `Logs/player_v2_*.log`） |
 
@@ -103,20 +129,32 @@
 
 ## 验证摘要
 
-- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v2_selftest.log` → `SelfTest PASS 47/47`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算）。
-- **Unity 实窗全曲 Autoplay**（1536×864 窗口）：
+- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v4_selftest.log` → `SelfTest PASS 62/62`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色）。
+- **最终 Build 的 11 张难度谱面实窗 Autoplay**（1536×864 窗口；全部 1,000,000 / 全 Perfect / Full Combo / V+；`Logs/v4_autoplay_summary.txt`）：
 
-| 曲目 | 光块 | 结果 | 得分 | 评级 | 最大连击 |
-|---|---:|---|---:|---|---:|
-| 霓虹起跑 | 96 | 96 Perfect / 0 Miss / Full Combo | 1,000,000 | S | 96 |
-| 鲸跃光轨 | 168 | 168 Perfect / 0 Miss / Full Combo | 1,000,000 | S | 168 |
-| 超频星海 | 331 | 331 Perfect / 0 Miss / Full Combo | 1,000,000 | S | 331 |
+| 谱面 id | 难度 | 难度值 | 光块+长条 | Perfect | 评级 |
+|---|---|---:|---:|---:|---|
+| neon-warmup | High | 4.5 | 94+2 | 96 | V+ |
+| neon-warmup-low | Low | 2.5 | 47+2 | 49 | V+ |
+| neon-warmup-off | Off | 1.0 | 24+2 | 26 | V+ |
+| lumen-leap | Max | 9.0 | 166+2 | 168 | V+ |
+| lumen-leap-high | High | 6.5 | 83+2 | 85 | V+ |
+| lumen-leap-low | Low | 4.0 | 56+2 | 58 | V+ |
+| lumen-leap-off | Off | 2.0 | 42+2 | 44 | V+ |
+| overclock-nebula | Max | 11.5 | 329+2 | 331 | V+ |
+| overclock-nebula-high | High | 8.0 | 165+2 | 167 | V+ |
+| overclock-nebula-low | Low | 5.5 | 110+2 | 112 | V+ |
+| overclock-nebula-off | Off | 3.0 | 83+2 | 85 | V+ |
 
-- **真实窗口输入验收**：Enter 开始 → 按住 D 滑出边缘 → F 结算（`滑出光轨边缘，坠入虚空`）；设置里把键位改成 ADOP 后 D 向左 / O 向右；模式 B 下鼠标相对移动横移、Q/E 挥砍键生效（`Logs/player_v2_modeb.log`）；相机横移采样 `forward.x = 0` 且 `camPosX == camLookX`。
-- **偏移测试实窗验收**：`Logs/player_v2_offsetcal.log` → `offsetProbe rawDelta=-7ms` / `offsetTest measured=-7ms recommend=-5ms` / `offsetTest applied=-5ms`；
-  重启后设置仍为 -5 ms（`offsetcal_relaunch_settings_desktop.png`）。
-- 验证日志：`Logs/player_v2_run.log`、`Logs/player_v2_selftest.log`、`Logs/player_v2_manual.log`、`Logs/player_v2_keybind_*.log`、`Logs/player_v2_modeb.log`、`Logs/player_v2_offsetcal.log`、`Logs/build.log`。
-- 实窗截图：`Screenshots/unity_v2/`（shot_01_menu … shot_09_result，加 keybind / modeb / 手动失败 / offsetcal 等桌面截图）。
+- **v4 实窗 UI 验收**：`player_v4_ui_tour*.log` → 教程翻页、皮肤面板 `skinPicker open`、选曲滚动、难度/曲名/升降序、选难度
+  `selectChart id=neon-warmup-off diff=Off value=1.0`；`player_v4_tutorial_pause.log` → `tutorialPractice mode=2`、
+  `resumeCountdown tick 3/2/1/go`（3 秒倒计时 + `sfx_count` / `sfx_start`）。截图：`Screenshots/unity_v4/tutorial_*.png`、
+  `skin_picker_v4.png`、`songselect_v4b.png`、`songselect_scrolled.png`、`songselect_sort*.png`、`songselect_diff_off.png`、
+  `tutorial_resume_3.png`、`tutorial_practice_paused.png`、`saber_check_idle.png`、`shot_01_menu … shot_09_result.png`。
+- **偏移测试实窗验收**（保留上一轮）：`Logs/player_v2_offsetcal.log` → rawDelta -7ms / recommend -5ms / applied -5ms，重启仍生效。
+- 旧日志（保留）：`Logs/player_v2_run.log`、`player_v2_selftest.log`、`player_v2_manual.log`、`player_v2_keybind_*.log`、`player_v2_modeb.log`、`player_v2_offsetcal.log`；
+  本轮 `Logs/player_v4_*`、`Logs/v4_autoplay_*.log`、`Logs/build.log`。
+- 实窗截图历史目录：`Screenshots/unity_v2/`（v2）；最新 `Screenshots/unity_v4/`。
 - 历史浏览器预览版的证据记录仍保留在 `Docs/QA_REPORT.md` 8.4.x 作为移植过程存档；`Preview/` 已按用户要求删除，当前只有 Unity v2。
 
 ---

@@ -409,6 +409,96 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
     `shot_04_settings.png` 中当前 B 模式只显示挥砍键位（Q/E）一组，灵敏度提示「A/B 模式通用」。
   - 实现备注：测试期间不保留旧的竖条式自绘测试面板；该校准 run 结束后由 GameApp 重建主菜单并叠回偏移测试结果页/设置页。
 
+### 8.9 反馈追加 4：评级 / 四种键位模式 / 选曲重做 / 新手教程 / 手感与光剑修复（v4，2026-12-21 晚）
+
+#### 评级与颜色
+- `ResultData.RankFromScore(score, failed)` 改为纯分数评级：`<600000 F / <680000 D / <760000 C / <820000 B / <900000 A /
+  <960000 S / 960000–999999 V / 1000000 V+`；failed 恒为 F。`RankLetter` 返回 `V+`/`V`/`S`/`A`/`B`/`C`/`D`/`F`。
+- 颜色 helper `GameUi.RankColor(rank, fullCombo)`：`fullCombo` 时一律紫色 (0.72,0.52,1)；否则 `V+` 蓝色，其余（含 F / 旧记录的白字 S）为白色。
+  结果页大评级、主菜单最佳评级、选曲列表/详情的 best rank 均改用该 helper。结算页全屏截图 `Screenshots/unity_v4/shot_09_result.png`。
+- selftest 新增 15 条断言（11 条评级边界/颜色：599999→F、600000→D…1000000→V+、failed→F、V+ 蓝、FC 紫；+4 条四模式 MoveByMouse/SlashByKeyboard 属性）。
+
+#### 四种键位模式
+- `SettingsData.controlMode` 现为 0..3 枚举：A=0 键盘移动+鼠标挥刃（默认）；B=1 鼠标移动+键盘挥刃；C=2 键盘移动+键盘挥刃；D=3 鼠标移动+鼠标挥刃。
+  （**不是**普通独立位掩码：B=1 同时要求「鼠标移动」与「键盘挥刃」。）
+- `SettingsData.MoveByMouse= mode==1||mode==3 (B/D)`，`SlashByKeyboard= mode==1||mode==2 (B/C)`；
+  `RunnerGame` 使用同一映射；横移用 `MouseMoveMode`，手动挥刃/长条按住用 `KeyboardSlashMode`；`SetControlMode` clamp 改为 0..3（4 个按钮均可点）。
+  selftest 新增 4 条模式属性断言。**开发中间曾误用 bit0/bit1（B 没有键刃、键位区在 B 显示“无需键位”），截图检查时发现并修正；最终 shot_04_settings 的 B 模式只显示挥砍键位 Q/E。**
+- 设置页 `操作模式` 变为 4 个按钮 `A 键移·鼠刃 / B 鼠移·键刃 / C 键移·键刃 / D 鼠移·鼠刃`，下方 4 模式摘要。
+  键位区按模式只显示需要的组：C 显示移动键位 4 槽 + 挥砍键位 2 槽；A 仅移动；B 仅挥砍；D 显示「无需配置键位」。
+  移动灵敏度文字改为「四模式通用」；`ResetDefaults` 回 A；`LoadSettings` controlMode 夹取 0..3。
+
+#### 主菜单 / 皮肤 / 新手教程
+- 主菜单去掉「开始演奏」与「选择曲目」两个按钮，合为一个 **「选曲 / 开始演奏 ▶」** → `OpenSongSelect()`；Menu 的 Enter 也改为进入选曲。
+  `PlaySelected()` 首行加 `if (State != AppState.SongSelect) return;` 状态门槛。`shot_01_menu.png`。
+- 右下 `HeroTag` 现在带 Button + UiButtonFx（Round raycastTarget=true 修复了点击被穿透的问题）→ `OpenSkinPicker()` 打开 `ShowSkinPicker()`：
+  初始造型蓝发鲸鱼娘、1/1 套、当前使用中✓；装备写 PlayerPrefs `ll_skin`（`whale_default`），`--diag` 记 `skinPicker open`。截图 `skin_picker_v4.png`。
+- 主菜单新增「新手教程」按钮 → `OpenTutorial()` → `ShowTutorial(page)` 4 页：
+  0 规则与判定窗口；1 四种键位模式 4 张卡（每张有「用模式 A/B/C/D 练习」按钮）；2 长条/跳板/暂停/偏移/评级；3 上手练习。
+  选模式按钮调用 `StartTutorialPractice(mode)`：写回 controlMode 并存档，再 `StartGame(BuildTutorialChart(), false,0,false)`。
+  教程谱 `tutorial-basic`「新手教程 · 上手练习」：100 BPM、24 拍、15 个光块 + 2 长条 + 1 跳板（中央蓝/红、移动左右、长条、空中四连、跳板落点），无虚空。
+  截图 `tutorial_01_goal.png`、`tutorial_02_modes.png`、`tutorial_03_holds.png`、`tutorial_04_ready.png`。
+  实窗点击「用模式 C 练习」→ `--diag` 记 `tutorialPractice mode=2`，进入真实 HUD/song card 教程谱；`tutorial_practice_countdown.png` / `tutorial_practice_playing.png`。
+
+#### 选曲界面重做 / 11 张难度谱面 / 曲绘 / 排序 / 滚动
+- 新增 `ChartData.songId / difficultyValue / jacket / songOrder`。原 3 首曲目 JSON 升级成 v2 format 2 并改写：
+  - 霓虹起跑：Neon Low=Off 1.0 / Low 2.5 / High 4.5（原文件为 High；3 个难度）。
+  - 鲸跃光轨：Lumen Leap Off 2.0 / Low 4.0 / High 6.5 / Max 9.0（原文件为 Max；4 个难度）。
+  - 超频星海：Overclock Off 3.0 / Low 5.5 / High 8.0 / Max 11.5（原文件为 Max；4 个难度）。
+  新文件 `neon-warmup-off/-low`、`lumen-leap-off/-low/-high`、`overclock-nebula-off/-low/-high`（共 11 张，`noteCount/padCount` 已重算）。
+  Low/Off/High 的 note 列表是原曲按 stride 2/3/4 截取的子集，pads 保留，均带 v2 的蓝/红两条教学长条。
+  8 张生成变体的地砖统一为五列全实心（`rows[].mask=248`、`fx=S`）；因为它们减了音符后 autoplay 走位与原始地形轨迹不再一致，
+  原版的缺列/下落特效会造成「踩空」。最高难度（原 base 文件）保留地形难度，High 变体保留额外连续跳板。
+  `SaveSystem.BuiltInIds` 与 `LumenLeapBuild.BuiltInChartIds` 扩为 11 个；Build `Content validation PASSED`。
+- 三张原创曲绘 `Assets/Resources/Art/jacket-neon-warmup.png` / `jacket-lumen-leap.png` / `jacket-overclock-nebula.png`（512×512；
+  由 `Tools/generate_jackets.py` 用 Pillow 合成；构建验证的必需 art 列表已加入）。
+  `ShowSongSelect` 重写：左侧 `RectMask2D` 滚动列表（视口 716×520，行高 214，内容高 642 → maxScroll 122），右侧详情面板
+  含 400×400 曲绘、标题/艺人/BPM/时长/光块/长条/跳板、当前难度、难度数值（如 `High 6.5`）与最佳成绩；
+  左侧行含 128 缩略曲绘和该曲所有难度数值。点行选歌（保留当前难度；新歌默认 High），点难度按钮切谱面。
+- 排序控件：默认顺序 / 按难度（组内最大 difficultyValue）/ 按曲名（Ordinal） + 升序/降序切换；按钮高亮当前排序。
+  鼠标滚轮（`Input.mouseScrollDelta` → `Ui.ScrollSongList`）+ ▲上滚/▼下滚按钮。滚动条说明实时刷新 `滚动位置 x / max px`。
+  实窗证据：`songselect_v4b.png`、`songselect_scrolled.png`、`songselect_sortdiff.png`、`songselect_sortdiff_desc.png`
+  （超频→鲸跃→霓虹）、`songselect_sorttitle.png`（超频→霓虹→鲸跃）、`songselect_diff_off.png`（选 Off 后 24 光块+2 长条+4 跳板，
+  难度值 1.0，最佳成绩空；`--diag` 记 `selectChart id=neon-warmup-off diff=Off value=1.0`）。
+
+#### 手感 / 规则修复
+- **奔跑速度** `LoadSettings` 与 `RunnerGame.Initialize` 同时由 0.6–1.6 改 0.5–3.0；设置滑条 min0.5/max3.0；
+  `Initialize` 的 `_runMul` 也同步新范围。地砖网格间距本来乘 `_runMul`，现把 Body 深度 `1.94*_runMul`、TopFace 深度
+  `1.94*_runMul`、DropMark 深度、跳板箭头 z 也乘 `_runMul`；`1.00×` 时 1.94×1.94 方形；`0.5×` 压扁、`3.0×` 拉长。
+- **长条起手水晶消失**：`StartHold` 设 `nv.state=3` 后立即 `nv.go.SetActive(false)`。`UpdateHoldRibbon` 仍用 `nv.state==3`
+  更新光带；`UpdateNotesVisuals` 对非激活 go 设位置无影响。`shot_06_hold.png` 可对照。
+- **暂停继续 3 秒倒计时**：`ResumeGame` 不立刻 `ResumeAudio()`，改调 `Runner.BeginResumeCountdown()`。
+  `RunnerGame.Update` 在 `_resumeCountdownLeft>0` 时进 `UpdateResumeCountdown(dt)` 后 return（不推进时钟、不判定）：
+  每满 1 秒 `Hud.ShowCountdown("3"/"2"/"1")` + `Audio.PlaySfx("sfx_count",0.62f)`；到 0 显示 `GO!` + `sfx_start 0.7` + `ResumeAudio()`。
+  实窗日志 `player_v4_tutorial_pause.log`：`resumeCountdown start 3.0s` → `tick 3` → `tick 2` → `tick 1` → `go`；
+  截图 `tutorial_resume_3.png`（画面上显示巨大 3）、`tutorial_resume_2.png`、`tutorial_resume_after_go.png`、`tutorial_practice_paused.png`。
+- **跳板宽度**：判定由 `nearest==pv.lane && |dx|<=LaneWidth*0.52` 改为仅 `|dx|<=1.94*1.2*0.5=1.164`（砖宽的 1.2 倍），
+  不再要求是最近列 → 边缘可起跳。仍要求 `!_inAir` 且跨过 `beat+rowStep*0.5` 中心。
+- **地形难度**：最高难度（`neon-warmup` / `lumen-leap` / `overclock-nebula`）开局 rows0..11（0–6 拍）仅中列有地砖 =「独木桥」，
+  row12 起恢复五列；`lumen-leap-high` 在 gaps 内加连续跳板 beat98.25/100.5 lane4，`overclock-nebula-high` 加 beat102.25/104.5 lane6。
+  调试记录：曾把跳板腾空区间内的 note height 改 2.45，但 autoplay 的 autoTargets 只收录 `height<1.9` 的地面音符，
+  导致 `overclock-high` 漏掉 lane4 的 beat106（975150 / V / miss1）。最终把 lumen beat102 与 overclock beat106 的高度恢复 1.32
+  （判定只看拍点与列），重跑后 `overclock-high` 167/167 V+、`lumen-high` 85/85 V+。
+- **光剑修复（`PlayerAvatar.cs`）**：
+  - 手位：背面 `HandOffsetXBack=0.88`（原来 0.40 完全埋在头发里）；正面继续 `HandOffsetX=0.64`。`BladeScale=0.24`（原 0.20）。
+  - 背面待机角度 32°，back swing 目标改为向外 ±72°（正面仍是原 inward SwingLeft/SwingRight），避免挥砍峰值剑身被头发吞没。
+  - 新增加速 Glow 子 SpriteRenderer：同 sprite、Glow Shader (`_Intensity=1.65`)、略放大 1.08–1.10 → 明亮芯线/光晕。
+  - 排序：背面 gameplay `bladeL/R=18/19`、glow 19/20、trail 16/17，身体 sortingOrder=20 → **光剑/光晕被头发和身体遮挡一部分**；
+    主菜单正面 showcase 仍 blade 21/22、glow 22/23，在身体前。`ApplyBladeSorting()` 每帧调（FrontShowcase 是 Set 在 Awake 之后也能及时切换）。
+  - 视觉验证：`Screenshots/unity_v4/saber_check_idle.png`（实际游玩截图，可见双剑分别从身体两侧探出，内缘被头发遮挡且带光晕）；
+    `tutorial_practice_playing.png`、`saber_check_idle.png`。菜单正面 `shot_01_menu.png` 保持原有展示。
+
+#### 本轮验证
+- `Logs/player_v4_selftest.log` → **SelfTest PASS 62/62**（原 47 + 11 条评级/颜色断言 + 4 条四模式属性）。
+- `Logs/player_v4_demo_neon.log`：`--demo=neon-warmup` → 96/96 Perfect、1,000,000、Full Combo、rank **V+**（而且是最新的桥地形数据）；
+  **最终 build 的 11 张难度谱面批量 autoplay 全部 1,000,000 / 全 Perfect / Full Combo / rank V+**，逐条结果见
+  `Logs/v4_autoplay_summary.txt`（行数 11：96,49,26,168,85,58,44,331,167,112,85 个 Perfect）。出现过的问题与修复：
+  ① 子集变体沿用原版缺列地形 → 5 张踩空，改为五列全实心后重跑通过；② `overclock-high` 把 lane4 的 beat106 设为 height2.45
+  → 不在 autoplay autoTargets 内被漏掉；把该 note（及 lumen beat102）恢复 height1.32 后重跑 167/167 / 85/85。
+- 实窗 UI 脚本日志：`player_v4_ui_tour.log`（教程/皮肤/选曲）、`player_v4_ui_tour2.log`（skin picker + scroll + sort + difficulty：
+  `skinPicker open` / `selectChart id=neon-warmup-off diff=Off value=1.0`）、`player_v4_tutorial_pause.log`（mode C 练习 + 倒计时 tick）。
+- 最终 `Build result: Succeeded | errors=0 | warnings=4 | Content validation PASSED`，大小 118.1 MB。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

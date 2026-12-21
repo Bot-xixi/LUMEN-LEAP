@@ -71,6 +71,8 @@ namespace LumenLeap
         private int _lastCountdownPhase = -1;
         private float _countdownLeft;
         private bool _skipCountdown;
+        private float _resumeCountdownLeft;
+        private int _resumeCountPhase = -1;
         private float _fallTime;
         private float _fallVelocity;
         private float _fallVx;
@@ -154,7 +156,8 @@ namespace LumenLeap
         private KeyCode _keyR1 = KeyCode.D, _keyR2 = KeyCode.RightArrow;
         private int _controlMode = 0;
         private KeyCode _slashBlue = KeyCode.Q, _slashRed = KeyCode.E;
-        private bool MouseMoveMode => _controlMode == 1;
+        private bool MouseMoveMode => _controlMode == 1 || _controlMode == 3;       // B / D
+        private bool KeyboardSlashMode => _controlMode == 1 || _controlMode == 2;   // B / C
         // ---- offset calibration probe: first manual hand action records its raw timing against one beat ----
         private bool _offsetProbeActive;
         private bool _offsetProbeHit;
@@ -214,7 +217,7 @@ namespace LumenLeap
             _rowStep = Chart.rowStepBeats;
             _jumpAir = Chart.jumpAirBeats;
             _spb = Chart.SecondsPerBeat;
-            _runMul = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.6f, 1.6f);
+            _runMul = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.5f, 3.0f);
             _speed = Chart.RunSpeed * _runMul;
             _totalNotes = 0;
 
@@ -346,7 +349,7 @@ namespace LumenLeap
             _keyL2 = MoveKeys.Parse(_settings.leftKey2, KeyCode.LeftArrow);
             _keyR1 = MoveKeys.Parse(_settings.rightKey1, KeyCode.D);
             _keyR2 = MoveKeys.Parse(_settings.rightKey2, KeyCode.RightArrow);
-            _controlMode = Mathf.Clamp(_settings.controlMode, 0, 1);
+            _controlMode = Mathf.Clamp(_settings.controlMode, 0, 3);
             _slashBlue = MoveKeys.Parse(_settings.slashBlue, KeyCode.Q);
             _slashRed = MoveKeys.Parse(_settings.slashRed, KeyCode.E);
         }
@@ -485,10 +488,10 @@ namespace LumenLeap
                     Vector3 basePos = new Vector3(LaneCenterX(lane), 0f, (r * ChartData.RowDepth + ChartData.RowDepth * 0.5f) * _runMul);
                     root.transform.localPosition = basePos;
                     ArtLib.Cube(root.transform, "Body", ArtLib.TileCube(kind.ToString()), new Vector3(0f, -0.29f, 0f),
-                        new Vector3(1.94f, 0.58f, 1.94f), Quaternion.identity);
+                        new Vector3(1.94f, 0.58f, 1.94f * _runMul), Quaternion.identity);
                     ArtLib.TopQuad(root.transform, "TopFace", ArtLib.TileFace(isPad ? "PAD" : kind.ToString()), new Vector3(0f, 0.013f, 0f),
-                        new Vector2(1.94f, 1.94f));
-                    if (kind == 'D') ArtLib.TopQuad(root.transform, "DropMark", ArtLib.TileFace("D"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f));
+                        new Vector2(1.94f, 1.94f * _runMul));
+                    if (kind == 'D') ArtLib.TopQuad(root.transform, "DropMark", ArtLib.TileFace("D"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
                     var tv = new TileView
                     {
                         go = root, tr = root.transform, row = r, lane = lane, kind = kind, basePos = basePos,
@@ -507,7 +510,7 @@ namespace LumenLeap
                         var arrow = new GameObject("PadArrow");
                         arrow.transform.SetParent(root.transform, false);
                         arrow.transform.localPosition = new Vector3(0f, 0.030f, 0f);
-                        arrow.transform.localScale = new Vector3(1.72f, 1f, 1.72f);
+                        arrow.transform.localScale = new Vector3(1.72f, 1f, 1.72f * _runMul);
                         arrow.AddComponent<MeshFilter>().sharedMesh = ArtLib.QuadMesh;
                         var mr = arrow.AddComponent<MeshRenderer>();
                         mr.sharedMaterial = _padArrowMat;
@@ -537,8 +540,8 @@ namespace LumenLeap
                         deck.transform.SetParent(_tileRoot, false);
                         deck.transform.localPosition = new Vector3(LaneCenterX(lane), 0f, (r * ChartData.RowDepth + ChartData.RowDepth * 0.5f) * _runMul);
                         ArtLib.Cube(deck.transform, "Body", ArtLib.TileCube("S"), new Vector3(0f, -0.29f, 0f),
-                            new Vector3(1.94f, 0.58f, 1.94f), Quaternion.identity);
-                        ArtLib.TopQuad(deck.transform, "TopFace", ArtLib.TileFace("S"), new Vector3(0f, 0.013f, 0f), new Vector2(1.94f, 1.94f));
+                            new Vector3(1.94f, 0.58f, 1.94f * _runMul), Quaternion.identity);
+                        ArtLib.TopQuad(deck.transform, "TopFace", ArtLib.TileFace("S"), new Vector3(0f, 0.013f, 0f), new Vector2(1.94f, 1.94f * _runMul));
                     }
                 }
                 var startGlow = ArtLib.AddSpriteChild(_tileRoot, "StartGlow", "glow_soft", new Color(0.36f, 0.72f, 1f, 0.30f),
@@ -743,6 +746,13 @@ namespace LumenLeap
             if (dt <= 0f) return;
             dt = Mathf.Min(dt, 0.08f);
 
+            // v4: after unpausing, a 3 second countdown with beat ticks before the music resumes.
+            if (_resumeCountdownLeft > 0f)
+            {
+                UpdateResumeCountdown(dt);
+                return;
+            }
+
             // v2 static countdown: no beat advance, no camera motion, no stage-time advance, no avatar animation.
             // The only thing that changes is the countdown number.
             if (!_running)
@@ -833,7 +843,8 @@ namespace LumenLeap
                     var pv = _padVisuals[i];
                     float center = pv.data.beat + _rowStep * 0.5f;
                     if (_triggeredPads.Contains(i)) continue;
-                    if (_padPrevBeat < center - 0.0001f && _beat >= center - 0.0001f && nearest == pv.lane && Mathf.Abs(_playerX - LaneCenterX(pv.lane)) <= ChartData.LaneWidth * 0.52f)
+                    // v4: pad judgement width is 1.2x the tile width (1.94 * 1.2 / 2 = 1.164), so tapping near the tile edge still jumps
+                    if (_padPrevBeat < center - 0.0001f && _beat >= center - 0.0001f && Mathf.Abs(_playerX - LaneCenterX(pv.lane)) <= 1.94f * 1.2f * 0.5f)
                     {
                         _triggeredPads.Add(i);
                         StartJump(center);
@@ -900,7 +911,7 @@ namespace LumenLeap
             // ---- manual hands ----
             if (!IsAutoplay && !_falling)
             {
-                if (MouseMoveMode)
+                if (KeyboardSlashMode)
                 {
                     // mode B: two keyboard keys slash the blue / red sabers
                     if (KeyDown(_slashBlue))
@@ -925,7 +936,7 @@ namespace LumenLeap
             if (_holdNote != null)
             {
                 var hv = _holdNote;
-                bool down = IsAutoplay || (MouseMoveMode
+                bool down = IsAutoplay || (KeyboardSlashMode
                     ? KeyHeld(_holdSide == 0 ? _slashBlue : _slashRed)
                     : Input.GetMouseButton(_holdSide));
                 float dxh = Mathf.Abs(_playerX - LaneCenterX(hv.data.lane));
@@ -1042,6 +1053,39 @@ namespace LumenLeap
                 _avatar.SetMode(AvatarMode.Run);
                 StartMusicNow();
             }
+        }
+
+        /// <summary>Called by GameApp.ResumeGame(): show 3-2-1 + GO countdown with ticks, then unpause the song.</summary>
+        public void BeginResumeCountdown()
+        {
+            _resumeCountdownLeft = 3f;
+            _resumeCountPhase = -1;
+            if (GameApp.DevDiag) Debug.Log("[LumenLeap] resumeCountdown start 3.0s");
+        }
+
+        private void UpdateResumeCountdown(float dt)
+        {
+            _resumeCountdownLeft -= dt;
+            int phase = Mathf.CeilToInt(Mathf.Max(0f, _resumeCountdownLeft));
+            if (phase != _resumeCountPhase)
+            {
+                _resumeCountPhase = phase;
+                if (phase > 0)
+                {
+                    if (_app.Hud != null) _app.Hud.ShowCountdown(phase.ToString());
+                    _app.Audio.PlaySfx("sfx_count", 0.62f);
+                    if (GameApp.DevDiag) Debug.Log("[LumenLeap] resumeCountdown tick " + phase);
+                }
+            }
+            if (_resumeCountdownLeft <= 0f)
+            {
+                _resumeCountdownLeft = 0f;
+                if (_app.Hud != null) _app.Hud.ShowCountdown("GO!");
+                _app.Audio.PlaySfx("sfx_start", 0.7f);
+                if (GameApp.DevDiag) Debug.Log("[LumenLeap] resumeCountdown go");
+                ResumeAudio();
+            }
+            PushHud();
         }
 
         private void StartJump(float centerBeat)
@@ -1165,6 +1209,8 @@ namespace LumenLeap
             nv.holdSide = color;
             nv.holdKind = (int)kind;
             nv.stateTime = 0f;
+            // v4: once the hold head is judged (hold started) its crystal disappears; only the ribbon remains.
+            if (nv.go != null) nv.go.SetActive(false);
             _holdNote = nv;
             _holdSide = color;
             _holdKind = kind;
@@ -1288,13 +1334,14 @@ namespace LumenLeap
         private ResultData BuildResult(bool finished, bool failed, string reason)
         {
             float acc = AccuracyFinal;
+            int score = V2Score();
             var res = new ResultData
             {
                 chart = Chart, finished = finished, failed = failed, failReason = reason, isTest = IsTestMode,
-                score = V2Score(), accuracy = acc, maxCombo = _maxCombo, perfect = _perfect, great = _great,
+                score = score, accuracy = acc, maxCombo = _maxCombo, perfect = _perfect, great = _great,
                 good = _good, bad = _bad, miss = _miss, totalNotes = _totalNotes,
                 fullCombo = finished && _maxCombo == _totalNotes && _miss == 0 && _bad == 0,
-                derivedRank = ResultData.RankFromAccuracy(acc, failed)
+                derivedRank = ResultData.RankFromScore(score, failed)
             };
             return res;
         }

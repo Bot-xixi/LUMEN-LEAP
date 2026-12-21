@@ -80,6 +80,11 @@ namespace LumenLeap
         public int format = 0;
         public int leftExtra = 0;
         public int rightExtra = 0;
+        // v4 song-select metadata (generated difficulty variants share a songId)
+        public string songId = "";
+        public float difficultyValue = 0f;
+        public string jacket = "";
+        public int songOrder = 0;
 
         [NonSerialized] public bool isBuiltIn;
         [NonSerialized] public string filePath;
@@ -137,6 +142,8 @@ namespace LumenLeap
                 format = 2;
             }
             leftExtra = Mathf.Clamp(leftExtra, 0, 3); rightExtra = Mathf.Clamp(rightExtra, 0, 3);
+            if (string.IsNullOrEmpty(songId)) songId = id;
+            if (difficultyValue <= 0.01f) difficultyValue = Mathf.Max(1, stars);
             for (int i = 0; i < holds.Length; i++)
             {
                 if (holds[i] == null) continue;
@@ -304,12 +311,16 @@ namespace LumenLeap
         public string leftKey2 = "LeftArrow";
         public string rightKey1 = "D";
         public string rightKey2 = "RightArrow";
-        // v3 control scheme: 0 = keyboard move + mouse slash (default), 1 = mouse move + keyboard slash.
+        // 4 control schemes (not a plain bitmask):
+        // 0 = keyboard move + mouse slash (A, default), 1 = mouse move + keyboard slash (B),
+        // 2 = keyboard move + keyboard slash (C), 3 = mouse move + mouse slash (D).
         public int controlMode = 0;
         public string slashBlue = "Q";
         public string slashRed = "E";
 
         public float OffsetSec => offsetMs * 0.001f;
+        public bool MoveByMouse => controlMode == 1 || controlMode == 3;       // B / D
+        public bool SlashByKeyboard => controlMode == 1 || controlMode == 2;   // B / C
     }
 
     public class ResultData
@@ -324,7 +335,7 @@ namespace LumenLeap
         public int maxCombo;
         public int perfect, great, good, bad, miss;
         public int totalNotes;
-        public int derivedRank; // 0 S, 1 A, 2 B, 3 C, 4 D, 5 F
+        public int derivedRank; // 0 V+, 1 V, 2 S, 3 A, 4 B, 5 C, 6 D, 7 F (score based)
         public bool newBest;
         public bool fullCombo;
 
@@ -335,23 +346,30 @@ namespace LumenLeap
                 if (failed) return "F";
                 switch (derivedRank)
                 {
-                    case 0: return "S";
-                    case 1: return "A";
-                    case 2: return "B";
-                    case 3: return "C";
-                    default: return "D";
+                    case 0: return "V+";
+                    case 1: return "V";
+                    case 2: return "S";
+                    case 3: return "A";
+                    case 4: return "B";
+                    case 5: return "C";
+                    case 6: return "D";
+                    default: return "F";
                 }
             }
         }
 
-        public static int RankFromAccuracy(float acc, bool fail)
+        /// <summary>Score based grading: &lt;600k F, &lt;680k D, &lt;760k C, &lt;820k B, &lt;900k A, &lt;960k S, &lt;1M V, 1M V+.</summary>
+        public static int RankFromScore(int score, bool fail)
         {
-            if (fail) return 5;
-            if (acc >= 0.95f) return 0;
-            if (acc >= 0.88f) return 1;
-            if (acc >= 0.78f) return 2;
-            if (acc >= 0.62f) return 3;
-            return 4;
+            if (fail) return 7;
+            if (score >= 1000000) return 0;
+            if (score >= 960000) return 1;
+            if (score >= 900000) return 2;
+            if (score >= 820000) return 3;
+            if (score >= 760000) return 4;
+            if (score >= 680000) return 5;
+            if (score >= 600000) return 6;
+            return 7;
         }
     }
 

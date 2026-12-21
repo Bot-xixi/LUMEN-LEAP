@@ -15,7 +15,8 @@ namespace LumenLeap
         public const float BodyScale = 0.52f;
         public const float BodyCenterY = 1.20f;
         // Re-measured for the cutout whale-girl sprite (hands rest higher and closer to the body).
-        public const float HandOffsetX = 0.40f;
+        public const float HandOffsetX = 0.64f;
+        public const float HandOffsetXBack = 0.88f;   // back-view hands sit outside the hair silhouette
         public const float HandOffsetY = 0.735f;
         public const float HandOffsetYBack = 0.631f;  // rear cutout is lowered by BackBodyDrop
         public const float BackBodyDrop = -0.104f;    // 20 sprite px in world units
@@ -27,6 +28,9 @@ namespace LumenLeap
         public float FallRotSign = 1f;
         private const float RestLeft = 24f;
         private const float RestRight = -24f;
+        private const float BackRest = 32f;           // wider idle angle so the blades peek out from behind the hair
+        private const float BackSwing = 72f;
+        private const float BladeScale = 0.24f;       // slightly longer + brighter than the old 0.20
         // Forward/depth slash: blades sweep INWARD toward the front and are foreshortened,
         // instead of flinging down/behind the runner.
         private const float SwingLeft = -34f;
@@ -35,6 +39,7 @@ namespace LumenLeap
 
         private SpriteRenderer _body;
         private SpriteRenderer _bladeL, _bladeR;
+        private SpriteRenderer _glowL, _glowR;
         private TrailRenderer _trailL, _trailR;
         private SpriteRenderer _shadow;
         private AvatarMode _mode = AvatarMode.Idle;
@@ -60,12 +65,12 @@ namespace LumenLeap
             _body.sortingOrder = 20;
             transform.localPosition = Vector3.zero;
 
-            _bladeL = MakeBlade("BladeBlue", "blade_blue", new Vector3(-HandOffsetX, HandOffsetY, 0f), 21, out _trailL, new Color(0.35f, 0.90f, 1f, 1f));
-            _bladeR = MakeBlade("BladeRed", "blade_red", new Vector3(HandOffsetX, HandOffsetY, 0f), 22, out _trailR, new Color(1f, 0.32f, 0.44f, 1f));
+            _bladeL = MakeBlade("BladeBlue", "blade_blue", new Vector3(-HandOffsetX, HandOffsetY, 0f), 21, out _trailL, new Color(0.35f, 0.90f, 1f, 1f), out _glowL);
+            _bladeR = MakeBlade("BladeRed", "blade_red", new Vector3(HandOffsetX, HandOffsetY, 0f), 22, out _trailR, new Color(1f, 0.32f, 0.44f, 1f), out _glowR);
             ApplyAngles(RestLeft, RestRight);
         }
 
-        private SpriteRenderer MakeBlade(string name, string tex, Vector3 pos, int order, out TrailRenderer trail, Color trailColor)
+        private SpriteRenderer MakeBlade(string name, string tex, Vector3 pos, int order, out TrailRenderer trail, Color trailColor, out SpriteRenderer glow)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
@@ -80,8 +85,28 @@ namespace LumenLeap
                 sr.sprite = ArtLib.SprPivot(tex, 0.5f, 0.11f);
             sr.sortingOrder = order;
             sr.color = Color.white;
-            float s = 0.20f;   // shortened sabers (was 0.30 -> ~1.28 world units including the hilt)
-            go.transform.localScale = Vector3.one * s;
+            go.transform.localScale = Vector3.one * BladeScale;
+
+            // v4: additive bright core + halo so the blades are clearly luminous against the dark track.
+            // (It lives on a child so it follows every swing and foreshortening scale.)
+            var glowGo = new GameObject("Glow");
+            glowGo.transform.SetParent(go.transform, false);
+            glowGo.transform.localPosition = new Vector3(0f, 0f, 0f);
+            glowGo.transform.localScale = new Vector3(1.10f, 1.08f, 1f);
+            glow = glowGo.AddComponent<SpriteRenderer>();
+            glow.sprite = sr.sprite;
+            var glowShader = Resources.Load<Shader>("Shaders/Glow");
+            if (glowShader != null)
+            {
+                var gm = new Material(glowShader);
+                gm.mainTexture = texture;
+                gm.SetColor("_Color", trailColor);
+                gm.SetFloat("_Intensity", 1.65f);
+                gm.renderQueue = 3008;
+                glow.sharedMaterial = gm;
+            }
+            glow.color = new Color(0.80f, 0.92f, 1f, 0.80f);
+            glow.sortingOrder = order + 1;
 
             var tip = new GameObject("Tip");
             tip.transform.SetParent(go.transform, false);
@@ -105,6 +130,24 @@ namespace LumenLeap
                 new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.55f, 0.4f), new GradientAlphaKey(0f, 1f) });
             trail.colorGradient = g;
             return sr;
+        }
+
+        /// <summary>
+        /// Gameplay camera is behind the whale girl, so the sabers are held by hands that sit
+        /// mostly behind her hair/dress: draw them BELOW the body (partially occluded).
+        /// The menu showcase faces the player instead, where blades sit in front of the body.
+        /// </summary>
+        private void ApplyBladeSorting()
+        {
+            bool front = FrontShowcase;
+            int lo = front ? 21 : 18;
+            int ro = front ? 22 : 19;
+            if (_bladeL != null) _bladeL.sortingOrder = lo;
+            if (_bladeR != null) _bladeR.sortingOrder = ro;
+            if (_glowL != null) _glowL.sortingOrder = lo + 1;
+            if (_glowR != null) _glowR.sortingOrder = ro + 1;
+            if (_trailL != null) _trailL.sortingOrder = front ? 24 : 16;
+            if (_trailR != null) _trailR.sortingOrder = front ? 25 : 17;
         }
 
         public void BindShadow(SpriteRenderer shadow)
@@ -133,7 +176,7 @@ namespace LumenLeap
             _animTime = 0f;
             _atkL = -1f;
             _atkR = -1f;
-            ApplyAngles(RestLeft, RestRight);
+            ApplyAngles(FrontShowcase ? RestLeft : BackRest, FrontShowcase ? RestRight : -BackRest);
             if (_trailL != null) { _trailL.emitting = false; _trailL.Clear(); }
             if (_trailR != null) { _trailR.emitting = false; _trailR.Clear(); }
         }
@@ -186,8 +229,10 @@ namespace LumenLeap
                 if (_atkR >= AttackDuration) { _atkR = -1f; if (_trailR != null) _trailR.emitting = false; }
             }
 
-            float leftAngle = RestLeft + Mathf.Sin(_animTime * 2.2f) * 2.2f;
-            float rightAngle = RestRight - Mathf.Sin(_animTime * 2.2f + 0.8f) * 2.2f;
+            float restL = FrontShowcase ? RestLeft : BackRest;
+            float restR = FrontShowcase ? RestRight : -BackRest;
+            float leftAngle = restL + Mathf.Sin(_animTime * 2.2f) * 2.2f;
+            float rightAngle = restR - Mathf.Sin(_animTime * 2.2f + 0.8f) * 2.2f;
             if (_mode == AvatarMode.Jump) { leftAngle = 34f; rightAngle = -34f; }
             if (_mode == AvatarMode.Fall) { leftAngle = 62f + Mathf.Sin(_animTime * 15f) * 12f; rightAngle = -62f + Mathf.Cos(_animTime * 14f) * 12f; }
             float pulseL = 0f, pulseR = 0f;
@@ -195,23 +240,26 @@ namespace LumenLeap
             {
                 float u = Mathf.Clamp01(_atkL / AttackDuration);
                 float p = u < 0.38f ? Mathf.SmoothStep(0f, 1f, u / 0.38f) : 1f - Mathf.SmoothStep(0f, 1f, (u - 0.38f) / 0.62f);
-                leftAngle = Mathf.Lerp(RestLeft, SwingLeft, p);
+                // back view: swing outward (towards the audience) so the blade is not hidden behind the body at the peak
+                leftAngle = Mathf.Lerp(restL, FrontShowcase ? SwingLeft : BackSwing, p);
                 pulseL = p;
             }
             if (_atkR >= 0f)
             {
                 float u = Mathf.Clamp01(_atkR / AttackDuration);
                 float p = u < 0.38f ? Mathf.SmoothStep(0f, 1f, u / 0.38f) : 1f - Mathf.SmoothStep(0f, 1f, (u - 0.38f) / 0.62f);
-                rightAngle = Mathf.Lerp(RestRight, SwingRight, p);
+                rightAngle = Mathf.Lerp(restR, FrontShowcase ? SwingRight : -BackSwing, p);
                 pulseR = p;
             }
             ApplyAngles(leftAngle, rightAngle);
+            ApplyBladeSorting();
             // 朝 +Z 前方送出时的透视压缩：在 2D Sprite 上用 Y 向缩短（X 不变）近似。
-            if (_bladeL != null) _bladeL.transform.localScale = new Vector3(0.20f, 0.20f * Mathf.Lerp(1f, 0.62f, pulseL), 1f);
-            if (_bladeR != null) _bladeR.transform.localScale = new Vector3(0.20f, 0.20f * Mathf.Lerp(1f, 0.62f, pulseR), 1f);
+            if (_bladeL != null) _bladeL.transform.localScale = new Vector3(BladeScale, BladeScale * Mathf.Lerp(1f, 0.62f, pulseL), 1f);
+            if (_bladeR != null) _bladeR.transform.localScale = new Vector3(BladeScale, BladeScale * Mathf.Lerp(1f, 0.62f, pulseR), 1f);
             float handY = FrontShowcase ? HandOffsetY : HandOffsetYBack;
-            if (_bladeL != null) _bladeL.transform.localPosition = new Vector3(-HandOffsetX, handY, 0f);
-            if (_bladeR != null) _bladeR.transform.localPosition = new Vector3(HandOffsetX, handY, 0f);
+            float handX = FrontShowcase ? HandOffsetX : HandOffsetXBack;
+            if (_bladeL != null) _bladeL.transform.localPosition = new Vector3(-handX, handY, 0f);
+            if (_bladeR != null) _bladeR.transform.localPosition = new Vector3(handX, handY, 0f);
 
             // sprite + procedural bounce
             float bob = 0f;

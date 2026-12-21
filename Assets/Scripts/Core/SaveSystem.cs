@@ -9,7 +9,12 @@ namespace LumenLeap
     /// <summary>Handles built-in + user charts, settings and best scores.</summary>
     public static class SaveSystem
     {
-        public static readonly string[] BuiltInIds = { "neon-warmup", "lumen-leap", "overclock-nebula" };
+        public static readonly string[] BuiltInIds =
+        {
+            "neon-warmup-off", "neon-warmup-low", "neon-warmup",
+            "lumen-leap-off", "lumen-leap-low", "lumen-leap-high", "lumen-leap",
+            "overclock-nebula-off", "overclock-nebula-low", "overclock-nebula-high", "overclock-nebula"
+        };
         private static List<ChartData> _cachedCharts;
         private static SettingsData _settings;
 
@@ -209,12 +214,12 @@ namespace LumenLeap
             _settings.music = Mathf.Clamp01(_settings.music);
             _settings.sfx = Mathf.Clamp01(_settings.sfx);
             _settings.offsetMs = Mathf.Clamp(_settings.offsetMs, -120f, 120f);
-            _settings.runSpeed = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.6f, 1.6f);
+            _settings.runSpeed = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.5f, 3.0f);
             _settings.leftKey1 = MoveKeys.Parse(_settings.leftKey1, KeyCode.A).ToString();
             _settings.leftKey2 = MoveKeys.Parse(_settings.leftKey2, KeyCode.LeftArrow).ToString();
             _settings.rightKey1 = MoveKeys.Parse(_settings.rightKey1, KeyCode.D).ToString();
             _settings.rightKey2 = MoveKeys.Parse(_settings.rightKey2, KeyCode.RightArrow).ToString();
-            _settings.controlMode = Mathf.Clamp(_settings.controlMode, 0, 1);
+            _settings.controlMode = Mathf.Clamp(_settings.controlMode, 0, 3);
             _settings.slashBlue = MoveKeys.Parse(_settings.slashBlue, KeyCode.Q).ToString();
             _settings.slashRed = MoveKeys.Parse(_settings.slashRed, KeyCode.E).ToString();
             return _settings;

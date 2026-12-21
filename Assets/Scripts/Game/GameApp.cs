@@ -200,6 +200,7 @@ namespace LumenLeap
             if (chart == null) return;
             SelectedChart = SaveSystem.GetChart(chart.id) ?? chart;
             SaveSystem.SelectedChartId = SelectedChart.id;
+            if (DevDiag) Debug.Log("[LumenLeap] selectChart id=" + SelectedChart.id + " diff=" + SelectedChart.difficulty + " value=" + SelectedChart.difficultyValue.ToString("0.0"));
             Audio.PlayPreview(SelectedChart, true);
             if (State == AppState.SongSelect)
             {
@@ -213,6 +214,7 @@ namespace LumenLeap
 
         public void PlaySelected()
         {
+            if (State != AppState.SongSelect) return; // v4: a chart can only be started from the song-select screen
             if (SelectedChart == null) return;
             StartGame(SelectedChart, false, 0f, _autoPlay);
         }
@@ -317,7 +319,7 @@ namespace LumenLeap
             Ui.ClearOverlay();
             Cursor.visible = false;
             Cursor.lockState = CursorLockMode.Confined;
-            Runner.ResumeAudio();
+            Runner.BeginResumeCountdown();
         }
 
         public void RetryRun()
@@ -424,6 +426,96 @@ namespace LumenLeap
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             Ui.ShowHowTo();
+        }
+
+        // ==================================================================
+        // Tutorial, skins and the 4 control mode practice flow
+        // ==================================================================
+
+        public string SkinId { get { return PlayerPrefs.GetString("ll_skin", "whale_default"); } }
+
+        public void EquipSkin(string id)
+        {
+            PlayerPrefs.SetString("ll_skin", string.IsNullOrEmpty(id) ? "whale_default" : id);
+            PlayerPrefs.Save();
+            if (DevDiag) Debug.Log("[LumenLeap] equipSkin " + SkinId);
+        }
+
+        public void OpenSkinPicker()
+        {
+            if (State == AppState.SettingsOverlay || State == AppState.HowToOverlay) return;
+            _overlayReturn = State;
+            State = AppState.HowToOverlay;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            if (DevDiag) Debug.Log("[LumenLeap] skinPicker open");
+            Ui.ShowSkinPicker();
+        }
+
+        public void OpenTutorial()
+        {
+            if (State == AppState.SettingsOverlay || State == AppState.HowToOverlay) return;
+            _overlayReturn = State;
+            State = AppState.HowToOverlay;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            if (DevDiag) Debug.Log("[LumenLeap] tutorial open");
+            Ui.ShowTutorial(0);
+        }
+
+        public void StartTutorialPractice(int mode)
+        {
+            if (mode >= 0 && mode <= 3)
+            {
+                Settings.controlMode = mode;
+                SaveSystem.SaveSettings();
+            }
+            if (DevDiag) Debug.Log("[LumenLeap] tutorialPractice mode=" + Settings.controlMode);
+            Audio.StopPreview();
+            StartGame(BuildTutorialChart(), false, 0f, false);
+        }
+
+        private ChartData BuildTutorialChart()
+        {
+            var c = new ChartData
+            {
+                id = "tutorial-basic", title = "新手教程 · 上手练习", subtitle = "BEGINNER PRACTICE", artist = "Lumen Leap Academy",
+                difficulty = "教程", difficultyKey = "tutorial", colorHex = "#3EDCFF", audioName = "",
+                description = "新手教程练习曲：蓝红块交替、两个长条、一个跳板。",
+                bpm = 100f, sourceBpm = 100f, lengthBeats = 24f, rowStepBeats = 0.5f, jumpAirBeats = 2f,
+                stars = 1, seed = 1, format = 2, leftExtra = 0, rightExtra = 0
+            };
+            int rows = Mathf.CeilToInt(c.lengthBeats / c.rowStepBeats) + 12;
+            c.rows = new RowData[rows];
+            string fx = c.DefaultFx();
+            for (int r = 0; r < rows; r++) c.rows[r] = new RowData { mask = c.ActiveMask(), fx = fx };
+            c.notes = new[]
+            {
+                new NoteData { beat = 2f, lane = 5, color = 0, height = 1.32f },
+                new NoteData { beat = 3f, lane = 5, color = 1, height = 1.32f },
+                new NoteData { beat = 4f, lane = 4, color = 0, height = 1.32f },
+                new NoteData { beat = 5f, lane = 6, color = 1, height = 1.32f },
+                new NoteData { beat = 6f, lane = 5, color = 0, height = 1.32f },
+                new NoteData { beat = 7f, lane = 5, color = 1, height = 1.32f },
+                new NoteData { beat = 16.5f, lane = 5, color = 0, height = 2.45f },
+                new NoteData { beat = 17f, lane = 5, color = 1, height = 2.45f },
+                new NoteData { beat = 17.5f, lane = 5, color = 0, height = 2.45f },
+                new NoteData { beat = 18f, lane = 5, color = 1, height = 2.45f },
+                new NoteData { beat = 19f, lane = 5, color = 0, height = 1.32f },
+                new NoteData { beat = 20f, lane = 4, color = 1, height = 1.32f },
+                new NoteData { beat = 21f, lane = 5, color = 0, height = 1.32f },
+                new NoteData { beat = 22f, lane = 6, color = 1, height = 1.32f },
+                new NoteData { beat = 23f, lane = 5, color = 0, height = 1.32f }
+            };
+            c.holds = new[]
+            {
+                new HoldData { beat = 9f, lane = 5, color = 0, lengthBeats = 1.5f, height = 1.32f },
+                new HoldData { beat = 12f, lane = 5, color = 1, lengthBeats = 1.5f, height = 1.32f }
+            };
+            c.pads = new[] { new PadData { beat = 16f, lane = 5 } };
+            c.noteCount = c.notes.Length + c.holds.Length;
+            c.padCount = c.pads.Length;
+            return c;
         }
 
         public void CloseOverlay()
@@ -552,9 +644,10 @@ namespace LumenLeap
             switch (State)
             {
                 case AppState.Menu:
-                    if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) PlaySelected();
+                    if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) OpenSongSelect();
                     break;
                 case AppState.SongSelect:
+                    if (Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f) Ui.ScrollSongList(-Mathf.Sign(Input.mouseScrollDelta.y) * 70f);
                     if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) PlaySelected();
                     else if (Input.GetKeyDown(KeyCode.Escape)) { Audio.PlayBack(); ReturnToMenu(); }
                     break;
@@ -664,6 +757,24 @@ namespace LumenLeap
             check(GameUi.RecommendOffsetMs(23) == 25, "offset recommendation rounds to 5ms");
             check(GameUi.RecommendOffsetMs(-18) == -20, "offset recommendation early -20ms");
             check(GameUi.RecommendOffsetMs(135) == 120, "offset recommendation clamps to +120ms");
+
+            // v4: score-based grading boundaries + full-combo / V+ colours
+            Func<int, string> grade = sc => new ResultData { score = sc, derivedRank = ResultData.RankFromScore(sc, false) }.RankLetter;
+            check(grade(599999) == "F", "grade below 600000 = F");
+            check(grade(600000) == "D" && grade(679999) == "D", "grade 600000-679999 = D");
+            check(grade(680000) == "C" && grade(759999) == "C", "grade 680000-759999 = C");
+            check(grade(760000) == "B" && grade(819999) == "B", "grade 760000-819999 = B");
+            check(grade(820000) == "A" && grade(899999) == "A", "grade 820000-899999 = A");
+            check(grade(900000) == "S" && grade(959999) == "S", "grade 900000-959999 = S");
+            check(grade(960000) == "V" && grade(999999) == "V", "grade 960000-999999 = V");
+            check(grade(1000000) == "V+", "grade 1000000 = V+");
+            check(new ResultData { derivedRank = ResultData.RankFromScore(1000000, true) }.RankLetter == "F", "failed run = F");
+            check(GameUi.RankColor("V+", false).r < GameUi.RankColor("S", false).r - 0.2f, "V+ is blue, other grades white");
+            check(GameUi.RankColor("S", true) == GameUi.RankColor("V+", true), "full combo grades are all purple");
+            check(!new SettingsData { controlMode = 0 }.MoveByMouse && !new SettingsData { controlMode = 0 }.SlashByKeyboard, "mode A: keyboard move + mouse slash");
+            check(new SettingsData { controlMode = 1 }.MoveByMouse && new SettingsData { controlMode = 1 }.SlashByKeyboard, "mode B: mouse move + keyboard slash");
+            check(!new SettingsData { controlMode = 2 }.MoveByMouse && new SettingsData { controlMode = 2 }.SlashByKeyboard, "mode C: keyboard move + keyboard slash");
+            check(new SettingsData { controlMode = 3 }.MoveByMouse && !new SettingsData { controlMode = 3 }.SlashByKeyboard, "mode D: mouse move + mouse slash");
 
             Debug.Log("[LumenLeap] SelfTest " + (fail == 0 ? "PASS" : "FAIL") + " " + pass + "/" + (pass + fail));
             Application.Quit(fail == 0 ? 0 : 1);

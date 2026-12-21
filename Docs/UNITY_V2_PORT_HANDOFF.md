@@ -86,6 +86,51 @@
     `shot_04_settings.png` 中 B 模式仅显示挥砍键位一组。
   - 注意：旧的「自绘竖条轨道」偏移测试 UI 已删除；现在测试画面 = 正式游玩画面（仅临时 HUD 曲名/单音符/中心锁位不同）。
 
+## 追加改动 4（v4 · 用户 21:35 的大清单）
+
+### 数据 / UI
+- `GameModels.cs`: `ChartData` 新增 `songId,difficultyValue,jacket,songOrder`（`EnsureDefaults` 补 songId/difficultyValue）；
+  `SettingsData` 四模式 bit 语义 + `MoveByMouse/SlashByKeyboard`；`ResultData.RankFromScore`（分数评级，替换 RankFromAccuracy）。
+- `ResultData.RankLetter`: V+ / V / S / A / B / C / D / F。`GameUi.RankColor(rank,fullCombo)`：FC=紫；否则 V+=蓝，其余白。
+  所有 rank 显示（主菜单/选曲卡/详情/结算）已改用该 helper。
+- `controlMode` 0..3 枚举：A=0（键移+鼠刃）、B=1（鼠移+键刃）、C=2（键移+键刃）、D=3（鼠移+鼠刃）。`RunnerGame`：
+  `MouseMoveMode = mode==1||mode==3`，`KeyboardSlashMode = mode==1||mode==2`；手动挥刃/长条按住用 KeyboardSlashMode；设置页 4 个模式按钮（SetControlMode clamp 0..3）；
+  `ShowSettings` 键位区按 `!MoveByMouse`、`SlashByKeyboard` 条件显示（C 两组都显示，D 显示无需键位）。
+- **菜单**：主按钮合并「选曲 / 开始演奏 ▶」→ OpenSongSelect；Menu Enter → OpenSongSelect；`PlaySelected()` 必须 State==SongSelect。
+  新增主菜单「新手教程」；HeroTag 改成 Button（Round raycastTarget=true，否则点不到）→ OpenSkinPicker。
+  `ShowSkinPicker`（1/1 套 whale_default，PlayerPrefs `ll_skin`）；`ShowTutorial(page)` 4 页 + `StartTutorialPractice(mode)`；
+  教程谱 `BuildTutorialChart()`（100 BPM/24 拍/15 notes/2 holds/1 pad，安全无虚空）。文字与截图见 QA_REPORT 8.9。
+- **选曲** `ShowSongSelect` 重写：`RectMask2D` viewport + content 滚动（maxScroll 122）；`ScrollSongList`（滚轮在 GameApp.Update SongSelect case），
+  `_songSortMode` 0 顺序/1 难度/2 曲名 + `_songSortDesc` 升降序，`SetSongSortMode/ToggleSongSortDir`；行含 128px 曲绘缩略图；
+  右侧详情 400px 曲绘、数值、最佳成绩；难度按钮为当前歌曲的各变体。`ResetSongSelectPage` 只把 `_songScroll=0`。
+- **难度谱**：原 3 个 JSON 都升级到 v2 format2 并成为最高难度：neon-warmup=High（3: Off/Low/High），lumen-leap=Max（4: Off/Low/High/Max），
+  overclock-nebula=Max（4）。新增 8 个 JSON：neon-warmup-off/-low、lumen-leap-off/-low/-high、overclock-nebula-off/-low/-high。
+  `SaveSystem.BuiltInIds` & `LumenLeapBuild.BuiltInChartIds` 扩为 11。数值：neon 1.0/2.5/4.5；lumen 2.0/4.0/6.5/9.0；overclock 3.0/5.5/8.0/11.5。
+  子集通过按 index stride 2/3/4 取 notes，pads 保留，holds 保留；`LumenLeapBuild.ValidateContent` 已通过（118.1MB）。
+  **重要**：8 张生成变体（除 3 张 base 最高难度外）地砖全部 `mask=248`(3..7 五列) 且 `fx='S'*11` 全实心——初始子集沿用 base 的缺列/fx 后
+  多张 autoplay 踩空（overclock-high / lumen-low / overclock-low / lumen-off / overclock-off 实测失败），改成全实心后重跑 11 张；
+  最高难度保留独木桥，high 保留额外连续跳板。
+- **曲绘**：`Tools/generate_jackets.py`（Pillow，原创合成）→ `Assets/Resources/Art/jacket-neon-warmup.png`、`jacket-lumen-leap.png`、
+  `jacket-overclock-nebula.png`（512²）；`LumenLeapBuild` 必需 art 列表已加 3 个名字。
+- **地形**：3 张最高难度（原 base id 文件）rows 0..11 改成仅 `1<<5` 中列地砖（桥）；rows 12..15 恢复全五列（否则自动跑者在 hold 结尾提前去 lane4 会踩空）。
+  `lumen-leap-high` pads + (98.25,4),(100.5,4)；`overclock-nebula-high` pads + (102.25,6),(104.5,6)。
+  （曾把腾空区 note height 改2.45，但 autoplay 的 autoTargets 只收录 height<1.9 的音符 → overclock-high 会漏 lane4 beat106；
+  最终把 lumen beat102 / overclock beat106 的 height 恢复 1.32，重跑分别 85/85 与167/167 V+。）
+- **手感**：runSpeed 范围 0.5–3.0（LoadSettings + RunnerGame.Initialize）；地砖/顶面/落点标记/跳板箭头 z 尺寸 × `_runMul`（1.0×=1.94 方形）；
+  StartHold 立即 `nv.go.SetActive(false)`；ResumeGame→`Runner.BeginResumeCountdown()` 3秒→3/2/1（sfx_count）+GO（sfx_start）→ResumeAudio；
+  跳板宽度改为 `|dx| <= 1.94*1.2*0.5=1.164`（去掉 nearest==lane 限制）。
+- **光剑** PlayerAvatar：背面 HandOffsetXBack=0.88（正面仍0.64），BladeScale 0.24（原0.20），BackRest=32，背面 swing 目标 ±72（正面 -34/34 不变）；
+  每把剑子物体 Glow（Glow shader 新 Material，_Intensity=1.65，scale1.08–1.10）；背面 blade order18/19、glow19/20、trail16/17 < body20；
+  FrontShowcase 时 blade21/22/glow22/23/trail24/25。`ApplyBladeSorting()` 每帧。`saber_check_idle.png` 为实窗证据。
+
+### 验证（v4）
+- `Logs/player_v4_selftest.log`: SelfTest PASS **62/62**；`Logs/player_v4_demo_neon.log`: neon-warmup 96/96 FC 1,000,000 rank V+；
+  `Logs/v4_autoplay_summary.txt` 11 张难度批量 autoplay 结果（见最终交接/QA）。
+- `Logs/player_v4_ui_tour*.log`（教程页/皮肤/选曲滚动排序/选难度）、`player_v4_tutorial_pause.log`（modeC 教程 + resumeCountdown tick 3/2/1/go）。
+- 截图新目录 `Screenshots/unity_v4/`（最终 shots 另行重拍，shot_01…shot_09 覆盖 v2 旧名；tutorial_*、skin_picker_v4、songselect_*、saber_check_idle、tutorial_resume_*）。
+- 测试时曾把 controlMode 改 2（教程模式 C）、SelectedChart 改 neon-warmup-off、ll_skin 写 whale_default；**最终收尾需恢复用户原 controlMode=1 / SelectedChart=neon-warmup（或用户最后设定）**，
+  并在 `ll_skin` 留有 whale_default（仅占位无害）。
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
