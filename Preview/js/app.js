@@ -238,7 +238,7 @@
         <div class="ab artist">${esc(c.artist)}</div>
         <div class="ab sep"></div>${bestHtml}
       </div>
-      <div class="hero-tag"><span class="dot" style="background:${COL.cyan};box-shadow:0 0 10px ${COL.cyan}"></span><span class="dot" style="background:${COL.red};box-shadow:0 0 10px ${COL.red}"></span><span style="margin-left:6px">大肥鱼 · 左手蓝刃 / 右手红刃</span></div>
+      <div class="hero-tag"><span class="dot" style="background:${COL.cyan};box-shadow:0 0 10px ${COL.cyan}"></span><span class="dot" style="background:${COL.red};box-shadow:0 0 10px ${COL.red}"></span><span style="margin-left:6px">鲸鱼娘 · 左手蓝刃 / 右手红刃</span></div>
       <div class="footer-tip">鼠标左键 / 右键挥刃&nbsp; · &nbsp;键盘 A / D 横移</div>
     </div>`;
     app.menuTime = performance.now() / 1000;
@@ -349,18 +349,18 @@
     app.state = 'howto';
     overlayEl.innerHTML = `<div class="backdrop" data-action="closeOverlay"></div>
       <div class="modal" style="width:1320px;height:912px">
-        <div class="m-accent"></div><div class="m-title">玩法说明</div><div class="m-sub">HOW TO PLAY&nbsp;&nbsp; / &nbsp;&nbsp;握住蓝红双刃，成为光轨上的大肥鱼</div>
+        <div class="m-accent"></div><div class="m-title">玩法说明</div><div class="m-sub">HOW TO PLAY&nbsp;&nbsp; / &nbsp;&nbsp;握住蓝红双刃，成为光轨上的鲸鱼娘</div>
         <button class="x-btn" data-action="closeOverlay">×</button>
         <div class="info-card" style="left:48px;top:122px;width:1224px;height:118px;border:1.5px solid rgba(66,94,171,.7)">
           <img src="${ART}fish_portrait.png" style="position:absolute;left:18px;top:11px;width:96px;height:96px;border-radius:50%">
-          <div class="ab bold" style="left:132px;top:12px;width:1040px;height:42px;font-size:31px;line-height:42px">你是「大肥鱼」，一位手持双刃的光轨跑者</div>
+          <div class="ab bold" style="left:132px;top:12px;width:1040px;height:42px;font-size:31px;line-height:42px">你是「鲸鱼娘」，一位手持双刃的光轨跑者</div>
           <div class="ab muted" style="left:132px;top:56px;width:1050px;height:52px;font-size:22px;line-height:26px">自动向前奔跑，用键盘左右闪避。踩进虚空会失败；光块没有打中只显示 MISS，不会中断演奏。</div>
         </div>
         <div class="ctrl-card" style="left:48px;top:256px;border:1.5px solid ${hexA(COL.cyan, .55)}"><div class="keycap ab" style="left:24px;top:24px;width:54px;height:54px;font-size:30px">A</div><div class="keycap ab" style="left:86px;top:24px;width:54px;height:54px;font-size:30px">D</div><div class="ct">左右移动</div><div class="cs cyan">键盘 A / D 或方向键</div><div class="cd">横向奔跑在四列地砖上，\n可在设置里调整横移灵敏度。</div></div>
         <div class="ctrl-card" style="left:464px;top:256px;border:1.5px solid ${hexA(COL.cyan, .55)}"><img src="${ART}mouse_blue.png" style="position:absolute;left:24px;top:20px;width:50px;height:66px"><div class="ct cyan">鼠标左键</div><div class="cs" style="left:90px;top:62px;font-size:21px">挥动左手 · 蓝刃</div><div class="cd">当光块临近时点击左键。\n蓝色晶石只认左手的蓝刃。</div></div>
         <div class="ctrl-card" style="left:880px;top:256px;width:392px;border:1.5px solid ${hexA(COL.red, .55)}"><img src="${ART}mouse_red.png" style="position:absolute;left:24px;top:20px;width:50px;height:66px"><div class="ct red">鼠标右键</div><div class="cs" style="left:90px;top:62px;font-size:21px">挥动右手 · 红刃</div><div class="cd">红色晶石用右键斩击。\n双色和弦时，左右键一起上！</div></div>
         ${howtoInfoCard(48, 442, '光块 · 看准颜色', COL.cyan, `<img src="${ART}note_blue.png" style="position:absolute;left:22px;top:62px;width:64px;height:64px"><img src="${ART}note_red.png" style="position:absolute;left:92px;top:62px;width:64px;height:64px">`, '在光块抵达的瞬间按对应鼠标键。Perfect ±60ms、Great ±112ms、Good ±170ms；超时未打记 MISS 并中断连击，但游戏继续。')}
-        ${howtoInfoCard(360, 442, '跳板 · 空中斩击', COL.gold, `<img src="${ART}jump_pad.png" style="position:absolute;left:22px;top:64px;width:76px;height:76px"><div class="ab" style="left:108px;top:86px;font-size:22px;color:${COL.gold}">2 拍腾空</div>`, '黄色箭头砖会自动把大肥鱼抛向空中，弧线固定 2 拍。空中光块只会出现在跳板的弧线上，落点必须踩到实心砖。')}
+        ${howtoInfoCard(360, 442, '跳板 · 空中斩击', COL.gold, `<img src="${ART}jump_pad.png" style="position:absolute;left:22px;top:64px;width:76px;height:76px"><div class="ab" style="left:108px;top:86px;font-size:22px;color:${COL.gold}">2 拍腾空</div>`, '黄色箭头砖会自动把鲸鱼娘抛向空中，弧线固定 2 拍。空中光块只会出现在跳板的弧线上，落点必须踩到实心砖。')}
         ${howtoInfoCard(672, 442, '地砖 · 留意脚下', COL.violet, `<img src="${ART}tile_top.png" style="position:absolute;left:22px;top:64px;width:76px;height:76px"><div class="ab bold" style="left:110px;top:66px;font-size:21px;color:${COL.orange}">↓ 掉落砖</div><div class="ab bold" style="left:110px;top:103px;font-size:21px;color:${COL.violet}">↑ 飞天砖</div>`, '没有砖的格子就是虚空，踩到就会失败。掉落砖会坠入深渊，飞天砖会升上星海——它们都是跑过之后才会告别的舞台。')}
         ${howtoInfoCard(984, 442, '制谱工坊 · 写下节拍', COL.hotpink, `<div class="ab bold mono" style="left:22px;top:56px;font-size:80px;line-height:86px;color:${COL.hotpink}">♪</div><div class="ab bold" style="left:104px;top:82px;font-size:22px;color:${COL.hotpink}">菜单 → 制谱工坊</div>`, '内置制谱器：选择笔刷，点击节拍格放置蓝/红块、双色和弦、跳板与四种地砖状态。滚轮翻页、空格试听、F5 试玩、Ctrl+S 保存，也可修改 BPM 与曲名。')}
         ${btnHtml('知道了，出发！', 500, 832, 320, 58, 'closeOverlay', null, 'primary', 26)}

@@ -1,0 +1,267 @@
+"""Turn the supplied Q-style whale girl three-view sheet into game sprites.
+
+The user-provided reference (Tools/Reference/whale_girl_three_views.jpg) is
+allowed to be cut out and used directly in the game. This script:
+
+1. crops the front view and extracts it from the white sheet with a
+   border-connected background flood (the two other views and the labels are
+   not connected to the character and are ignored);
+2. clears the few white background pockets enclosed by hair curls;
+3. centres the front view on the 512x512 gameplay canvas and places the shoes
+   on the same ground line as the previous runner;
+4. derives the idle / 4-frame run / jump / left-right swing / fail frames and
+   the portrait badge from that clean cutout.
+
+The game's hand anchors were re-measured for this cutout (HandOffsetX=0.40,
+HandOffsetY=0.735 in Unity, matching the formulas in Preview/js/world.js).
+Run `python Tools/prepare_whale_sprites.py` to rebuild all fish_*.png files.
+"""
+from __future__ import annotations
+
+import math
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "Assets" / "Resources" / "Art"
+REF = ROOT / "Tools" / "Reference" / "whale_girl_three_views.jpg"
+
+# Region of the front view on the 1920x1080 three-view sheet
+ROI = (50, 100, 850, 1045)
+FRONT_SEED_GLOBAL = (360, 540)
+
+# Front-view cutout (582x834) placement: visible height 474px, feet at y~486
+TARGET_H = 474
+TOP = 12
+AXIS_RAW = 277.3          # face symmetry axis inside the cutout
+
+# White pockets enclosed by hair curls in the 512 canvas (front view)
+# top ahoge loop, right hair gaps (upper/lower), left hair gap
+HOLE_SEEDS = [(215, 41), (404, 247), (408, 302), (146, 263)]
+
+# leg rectangles on the final 512 canvas (below the petticoat hem)
+LEG_L = (201, 254, 440, 512)
+LEG_R = (257, 311, 440, 512)
+
+
+def extract_front_view() -> Image.Image:
+    """Cut the front-view character out of the sheet at native resolution."""
+    ref = Image.open(REF).convert("RGB")
+    arr = np.asarray(ref).astype(np.int16)
+    rx0, ry0, rx1, ry1 = ROI
+    roi = arr[ry0:ry1, rx0:rx1]
+    h, w = roi.shape[:2]
+    mx, mn = roi.max(2), roi.min(2)
+    chroma = mx - mn
+    bg_like = ((mn > 172) & (chroma < 46)) | ((mn > 140) & (chroma < 28) & (mx > 195))
+
+    # border-connected background (also removes the dashed guide lines)
+    bg = np.zeros((h, w), bool)
+    q = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if bg_like[y, x] and not bg[y, x]:
+                bg[y, x] = True
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if bg_like[y, x] and not bg[y, x]:
+                bg[y, x] = True
+                q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < w and 0 <= ny < h and bg_like[ny, nx] and not bg[ny, nx]:
+                bg[ny, nx] = True
+                q.append((nx, ny))
+
+    fg = ~bg
+    sx, sy = FRONT_SEED_GLOBAL[0] - rx0, FRONT_SEED_GLOBAL[1] - ry0
+    if not fg[sy, sx]:
+        raise RuntimeError("front-view seed is not on the character")
+    seen = np.zeros((h, w), bool)
+    seen[sy, sx] = True
+    q = deque([(sx, sy)])
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < w and 0 <= ny < h and fg[ny, nx] and not seen[ny, nx]:
+                seen[ny, nx] = True
+                q.append((nx, ny))
+    ys, xs = np.where(seen)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    rgba = np.zeros((y1 - y0, x1 - x0, 4), np.uint8)
+    rgba[..., :3] = roi[y0:y1, x0:x1]
+    rgba[..., 3] = seen[y0:y1, x0:x1].astype(np.uint8) * 255
+    print(f"  extracted front view from ({x0 + rx0},{y0 + ry0}) to ({x1 + rx0},{y1 + ry0}); {x1 - x0}x{y1 - y0}px")
+    return Image.fromarray(rgba, "RGBA")
+
+
+def clear_enclosed_holes(base: Image.Image) -> Image.Image:
+    """Remove white pockets inside hair curls without touching clothing whites."""
+    arr = np.asarray(base).copy()
+    rgb = arr[..., :3].astype(np.int16)
+    mn = rgb.min(2)
+    ch = rgb.max(2) - mn
+    white = (arr[..., 3] > 80) & (mn > 150) & (ch < 60)
+    for sx, sy in HOLE_SEEDS:
+        if not white[sy, sx]:
+            found = None
+            for r in range(1, 9):
+                for yy in range(sy - r, sy + r + 1):
+                    for xx in range(sx - r, sx + r + 1):
+                        if 0 <= xx < 512 and 0 <= yy < 512 and white[yy, xx]:
+                            found = (xx, yy)
+                            break
+                    if found:
+                        break
+                if found:
+                    break
+            if not found:
+                raise RuntimeError(f"hole seed near {(sx, sy)} is not white")
+            sx, sy = found
+        seen = {(sx, sy)}
+        q = deque([(sx, sy)])
+        while q:
+            x, y = q.popleft()
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= nx < 512 and 0 <= ny < 512 and white[ny, nx] and (nx, ny) not in seen:
+                    seen.add((nx, ny))
+                    q.append((nx, ny))
+        for x, y in seen:
+            arr[y, x] = (0, 0, 0, 0)
+        print(f"  cleared background pocket at {(sx, sy)}: {len(seen)}px")
+    return Image.fromarray(arr, "RGBA")
+
+
+def make_base() -> Image.Image:
+    cut = extract_front_view()
+    scale = TARGET_H / cut.height
+    tw = int(round(cut.width * scale))
+    small = cut.resize((tw, TARGET_H), Image.Resampling.LANCZOS)
+    base = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    left = int(round(256 - AXIS_RAW * scale))
+    base.alpha_composite(small, (left, TOP))
+    base = clear_enclosed_holes(base)
+    # make sure the silhouette is centred on the face axis
+    alpha = np.asarray(base)[..., 3]
+    print(f"  base sprite: {int((alpha > 20).sum())}px opaque; placed at left={left}, top={TOP}, scale={scale:.4f}")
+    return base
+
+
+def shift_rgba(im: Image.Image, dx: int, dy: int) -> Image.Image:
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.alpha_composite(im, (max(0, dx), max(0, dy)))
+    return out
+
+
+def lift_legs(base: Image.Image, lift_l: int, lift_r: int) -> Image.Image:
+    """Shorten one/both legs by moving the lower part up under the skirt."""
+    im = base.copy()
+    for box, lift in ((LEG_L, lift_l), (LEG_R, lift_r)):
+        if lift <= 0:
+            continue
+        x0, y0, x1 = box[0], box[2], box[1]
+        leg = im.crop((x0, y0, x1, 512))
+        im.paste((0, 0, 0, 0), (x0, y0, x1, 512))
+        moved = Image.new("RGBA", leg.size, (0, 0, 0, 0))
+        moved.alpha_composite(leg.crop((0, lift, leg.width, leg.height)), (0, 0))
+        im.alpha_composite(moved, (x0, y0))
+    return im
+
+
+def make_fail(base: Image.Image) -> Image.Image:
+    """Dizzy X eyes, open mouth and a sweat drop over the cutout face."""
+    out = base.copy()
+    S = 2
+    lay = Image.new("RGBA", (512 * S, 512 * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    NAVY = (14, 19, 49, 255)
+    PALE = (238, 246, 255, 255)
+    for ex, ey in ((215.7, 219.9), (295.5, 219.9)):
+        for (sxa, sya, sxb, syb) in ((ex - 20, ey - 16, ex + 20, ey + 16), (ex + 20, ey - 16, ex - 20, ey + 16)):
+            d.line((sxa * S, sya * S, sxb * S, syb * S), fill=NAVY, width=int(15 * S))
+            for px, py in ((sxa, sya), (sxb, syb)):
+                r = 7.5 * S
+                d.ellipse((px * S - r, py * S - r, px * S + r, py * S + r), fill=NAVY)
+        for (sxa, sya, sxb, syb) in ((ex - 17, ey - 13.5, ex + 17, ey + 13.5), (ex + 17, ey - 13.5, ex - 17, ey + 13.5)):
+            d.line((sxa * S, sya * S, sxb * S, syb * S), fill=PALE, width=int(6.5 * S))
+            for px, py in ((sxa, sya), (sxb, syb)):
+                r = 3.25 * S
+                d.ellipse((px * S - r, py * S - r, px * S + r, py * S + r), fill=PALE)
+    # surprised open mouth
+    d.ellipse((244 * S, 231 * S, 266 * S, 249 * S), fill=NAVY)
+    d.ellipse((248 * S, 235 * S, 262 * S, 248 * S), fill=(105, 54, 78, 255))
+    d.ellipse((252 * S, 240 * S, 260 * S, 247 * S), fill=(255, 133, 154, 255))
+    lay = lay.resize((512, 512), Image.Resampling.LANCZOS)
+    out.alpha_composite(lay)
+    # light-blue sweat / flying tear at the right temple
+    lay2 = Image.new("RGBA", (512 * S, 512 * S), (0, 0, 0, 0))
+    d2 = ImageDraw.Draw(lay2)
+    drop = Image.new("RGBA", (100 * S, 130 * S), (0, 0, 0, 0))
+    dd = ImageDraw.Draw(drop)
+    dd.polygon([(52 * S, 6 * S), (74 * S, 48 * S), (84 * S, 74 * S), (80 * S, 96 * S), (64 * S, 110 * S), (42 * S, 110 * S), (24 * S, 96 * S), (20 * S, 74 * S), (32 * S, 46 * S)], fill=(175, 239, 255, 245))
+    dd.line([(52 * S, 12 * S), (34 * S, 52 * S), (24 * S, 76 * S)], fill=(242, 253, 255, 255), width=int(5 * S))
+    dd.line([(84 * S, 76 * S), (80 * S, 96 * S), (64 * S, 110 * S), (42 * S, 110 * S), (24 * S, 96 * S), (20 * S, 76 * S)], fill=NAVY, width=int(4 * S), joint="curve")
+    dd.line([(52 * S, 10 * S), (72 * S, 48 * S), (84 * S, 74 * S)], fill=NAVY, width=int(4 * S), joint="curve")
+    # keep the sweat drop small and at the temple so both X eyes stay readable
+    drop = drop.resize((28 * S, 40 * S), Image.Resampling.LANCZOS)
+    lay2.alpha_composite(drop, ((339 - 14) * S, (169 - 20) * S))
+    lay2 = lay2.resize((512, 512), Image.Resampling.LANCZOS)
+    out.alpha_composite(lay2)
+    return out
+
+
+def make_portrait(base: Image.Image) -> None:
+    """Badge used in menu cards, HUD, how-to and the application icon."""
+    import generate_art as g
+
+    S = 2
+    sz = 512 * S
+    badge = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+    glow = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse((24 * S, 24 * S, 488 * S, 488 * S), fill=g.rgba(g.CYAN, 110))
+    g.add_soft_glow(badge, glow, 18 * S, 0.9)
+    d = ImageDraw.Draw(badge)
+    d.ellipse((18 * S, 18 * S, 494 * S, 494 * S), fill=g.NAVY)
+    d.arc((27 * S, 27 * S, 485 * S, 485 * S), 90, 270, fill=g.CYAN, width=12 * S)
+    d.arc((27 * S, 27 * S, 485 * S, 485 * S), 270, 450, fill=g.RED, width=12 * S)
+    d.ellipse((46 * S, 46 * S, 466 * S, 466 * S), fill=(20, 32, 90))
+    grad = g.linear_gradient(420 * S, 420 * S, (33, 50, 132), (11, 19, 61))
+    mask = Image.new("L", (420 * S, 420 * S), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 420 * S - 1, 420 * S - 1), fill=255)
+    badge.paste(grad, (46 * S, 46 * S), mask)
+    figure = base.resize((478 * S, 478 * S), Image.Resampling.LANCZOS)
+    badge.alpha_composite(figure, (17 * S, 8 * S))
+    font = ImageFont.truetype(g.FONT_CN, 30 * S)
+    d = ImageDraw.Draw(badge)
+    text = "鲸鱼娘 · 双刃"
+    tw = d.textlength(text, font=font)
+    d.rounded_rectangle(((sz - tw) / 2 - 28 * S, 420 * S, (sz + tw) / 2 + 28 * S, 480 * S), radius=28 * S, fill=(8, 15, 46, 235), outline=(77, 107, 254, 255), width=3 * S)
+    d.text(((sz - tw) / 2, 427 * S), text, font=font, fill=g.WHITE)
+    g.downsample(badge, 512).save(OUT / "fish_portrait.png")
+    print("  wrote fish_portrait.png (512x512)")
+
+
+def build_all() -> None:
+    print("Preparing whale girl sprites from the user-provided three-view sheet...")
+    base = make_base()
+    OUT.mkdir(parents=True, exist_ok=True)
+    base.save(OUT / "fish_idle_0.png")
+    shift_rgba(base, 0, 2).save(OUT / "fish_idle_1.png")
+    for i, (ll, lr) in enumerate(((7, 0), (2, 6), (0, 7), (6, 2))):
+        lift_legs(base, ll, lr).save(OUT / f"fish_run_{i}.png")
+    lift_legs(base, 12, 12).save(OUT / "fish_jump.png")
+    base.save(OUT / "fish_swing_blue.png")
+    base.save(OUT / "fish_swing_red.png")
+    make_fail(base).save(OUT / "fish_fail.png")
+    make_portrait(base)
+    print("  wrote fish_idle_0/1, fish_run_0..3, fish_jump, fish_swing_blue/red, fish_fail")
+    print("  next: python Tools/generate_art.py (logo/icon) or call make_logo_and_icon()")
+
+
+if __name__ == "__main__":
+    build_all()

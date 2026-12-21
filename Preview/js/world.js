@@ -214,11 +214,11 @@
     }
     angL = attackAngle(angL, attackL, restL, 154);
     angR = attackAngle(angR, attackR, restR, -154);
-    const bladeLen = 1.86 * scaleXY;
+    const bladeLen = 1.14 * scaleXY;   // hand -> glowing tip; matches Unity's shortened blade (was drawn ~6 units long before)
     function drawBlade(side, ang, timer) {
       const sign = side === 0 ? -1 : 1;
-      const handW = [x + sign * 0.65 * scaleXY, centerY - 0.72 * scaleXY + 0.0, z];
-      // hand anchor: body centre 1.20 above feet, hand is 0.72 below centre => y+0.48
+      const handW = [x + sign * 0.40 * scaleXY, centerY - 0.465 * scaleXY, z];
+      // hand anchor for the whale-girl cutout: body centre 1.20 above feet, hands at root+0.735
       const hand = project(cam, handW);
       if (!hand) return;
       const rad = ang * Math.PI / 180;
@@ -250,10 +250,14 @@
       ctx.translate(hand.x, hand.y);
       ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2);
       const imgName = side === 0 ? 'blade_blue' : 'blade_red';
-      const bh = lenPx * 1.07 + 12 * hand.s * 0.35;
+      // Same proportions as Unity PlayerAvatar: 6.4px-unit sprite at scale 0.20
+      // (1.28 world units tall; hand at the 0.11 pivot, tip 1.14 above hand).
+      // The old formula added 12*hand.s*0.35, which made the preview sabers far
+      // longer than the Unity ones; this directly ties the drawn height to world scale.
+      const bh = 6.4 * 0.20 * hand.s;
       const bw = bh * 0.20;
       ctx.shadowColor = col; ctx.shadowBlur = 22;
-      ctx.drawImage(IMG[imgName], -bw / 2, -bh, bw, bh);
+      ctx.drawImage(IMG[imgName], -bw / 2, -bh * 0.89, bw, bh);
       ctx.restore();
     }
     drawBlade(0, angL, attackL);
@@ -308,7 +312,7 @@
       drawNote(ctx, cam, n[0], n[1] + Math.sin(t * 2.1 + i * 0.97) * 0.13, n[2], n[3], 1 + 0.04 * Math.sin(t * 3 + i), 1);
     }
     // hero
-    drawHero(ctx, cam, 1.0, 0, 2.0, 1.08, 'run', -1, -1, t, 0, 0, null);
+    drawHero(ctx, cam, 1.0, 0, 2.0, 1.16, 'run', -1, -1, t, 0, 0, null);
 
     // warm hero spotlight ring
     const sp = project(cam, [1.0, 0.035, 2.0]);

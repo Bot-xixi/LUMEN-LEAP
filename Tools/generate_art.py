@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Original art generator for 鲸跃光轨 / LUMEN LEAP.
 
-Everything in this file is drawn procedurally with Pillow: the Q-style
-"DeepSeek big fat fish" runner, sabers, notes, tiles, UI parts, sky and logo.
-No third-party art assets are required.
+Everything here is drawn procedurally with Pillow: sabers, notes, tiles, UI
+parts, sky, logo and icon. The final whale-girl gameplay sprites are cut out
+from the user-provided three-view sheet by Tools/prepare_whale_sprites.py
+(make_fish_sprites() delegates to that script); the old procedural character
+painters remain in this file only as an unused art-direction fallback.
 """
 from __future__ import annotations
 
@@ -394,44 +396,545 @@ def draw_fish(pose="idle", bob=0.0, swing=0.0, blink=False):
     return downsample(img, C)
 
 
-def make_fish_sprites():
-    print("Drawing Q-style whale runner...")
-    save(draw_fish("idle", blink=False), "fish_idle_0.png")
-    save(draw_fish("idle", blink=True, bob=3), "fish_idle_1.png")
-    for i in range(4):
-        save(draw_fish(f"run{i}"), f"fish_run_{i}.png")
-    save(draw_fish("jump"), "fish_jump.png")
-    save(draw_fish("swing_blue"), "fish_swing_blue.png")
-    save(draw_fish("swing_red"), "fish_swing_red.png")
-    save(draw_fish("fail"), "fish_fail.png")
+# ---------------------------------------------------------------------------
+# Q-style whale girl (redesigned from the user's front/side/back reference)
+# ---------------------------------------------------------------------------
 
-    # Portrait badge used in menus and result screens
-    S = 2
-    sz = 512 * S
-    badge = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
-    # outer glow circle
-    glow = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((24 * S, 24 * S, 488 * S, 488 * S), fill=rgba(CYAN, 110))
-    add_soft_glow(badge, glow, 18 * S, 0.9)
-    d = ImageDraw.Draw(badge)
-    d.ellipse((18 * S, 18 * S, 494 * S, 494 * S), fill=NAVY)
-    # split ring blue and red
-    d.arc((27 * S, 27 * S, 485 * S, 485 * S), 90, 270, fill=CYAN, width=12 * S)
-    d.arc((27 * S, 27 * S, 485 * S, 485 * S), 270, 450, fill=RED, width=12 * S)
-    d.ellipse((46 * S, 46 * S, 466 * S, 466 * S), fill=(20, 32, 90))
-    grad = linear_gradient(420 * S, 420 * S, (33, 50, 132), (11, 19, 61))
-    mask = Image.new("L", (420 * S, 420 * S), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, 420 * S - 1, 420 * S - 1), fill=255)
-    badge.paste(grad, (46 * S, 46 * S), mask)
-    fish = draw_fish("idle").resize((430 * S // 2 * 2, 430 * S // 2 * 2), Image.Resampling.LANCZOS)
-    badge.alpha_composite(fish, (41 * S, 38 * S))
-    # little title tag
-    font = ImageFont.truetype(FONT_CN, 32 * S)
-    d = ImageDraw.Draw(badge)
-    tw = d.textlength("大肥鱼 · 双刃", font=font)
-    d.rounded_rectangle(((sz - tw) / 2 - 28 * S, 420 * S, (sz + tw) / 2 + 28 * S, 480 * S), radius=28 * S, fill=(8, 15, 46, 235), outline=(77, 107, 254, 255), width=3 * S)
-    d.text(((sz - tw) / 2, 425 * S), "大肥鱼 · 双刃", font=font, fill=WHITE)
-    save(downsample(badge, 512), "fish_portrait.png")
+
+def draw_whale_girl(pose="idle", blink=False):
+    """Draw the chibi blue-haired whale girl runner at 3x and return 512px RGBA.
+
+    Reference traits kept from the supplied three-view sheet:
+    - deep blue long wavy hair with a curled ahoge, blue gradient eyes
+    - white ruffled maid headdress, light-blue ribbon bow on her left side
+    - navy maid dress with white frilled apron, gold trim and bow ornaments
+    - little blue whale emblem on the apron, whale-fin ears and a whale tail
+    - white lace socks and navy Mary Jane shoes
+    Hands sit at the same sprite anchors as the previous runner so the
+    separately rendered sabers still line up with the hands.
+    """
+    S, C = 3, 512
+    W = C * S
+    img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+
+    # ---- palette -----------------------------------------------------------
+    SKIN_T, SKIN_B = (255, 239, 234), (255, 218, 216)
+    HAIR_HI = (176, 207, 255)
+    HAIR_SHINE = (126, 160, 247)
+    HAIR_TOP = (91, 122, 217)
+    HAIR_MID = (73, 102, 196)
+    HAIR_BOT = (52, 76, 164)
+    HAIR_DEEP = (40, 58, 131)
+    LASH = (16, 21, 50)
+    WHITE_T, WHITE_B = (252, 253, 255), (215, 225, 247)
+    LAV = (184, 197, 235)
+    DRESS_T, DRESS_B = (36, 55, 116), (19, 30, 70)
+    DRESS_L, DRESS_M = (47, 71, 143), (27, 43, 94)
+    BOW_L, BOW_M, BOW_D = (117, 207, 255), (63, 151, 234), (32, 94, 186)
+    GOLD, GOLD_D = (236, 197, 108), (150, 108, 48)
+    SKIRT_T, SKIRT_B = (38, 58, 124), (17, 29, 71)
+    TAIL_T, TAIL_B = (91, 139, 235), (45, 78, 176)
+
+    # ---- pose parameters ---------------------------------------------------
+    is_run = pose.startswith("run")
+    run_i = int(pose[-1]) if is_run else 0
+    flying = pose == "jump"
+    failing = pose == "fail"
+    swinging = 1 if pose == "swing_red" else (-1 if pose == "swing_blue" else 0)
+    closed_eyes = blink and pose == "idle"
+    x_eyes = failing
+    smile = pose == "idle" and not blink
+    mouth_open = flying or failing or swinging != 0 or (is_run and run_i in (1, 3))
+    sway = [0, -4, 0, 4][run_i] if is_run else (4 if swinging < 0 else (-4 if swinging > 0 else 0))
+    body_bob = [0, 5, 0, 5][run_i] if is_run else (2 if blink else 0)
+    body_bob = -body_bob if is_run else body_bob
+    # foot offsets (from hip centre) and lift amounts
+    if is_run:
+        feet = {0: ((-11, 8), (10, 0)), 1: ((-4, 1), (5, 7)), 2: ((9, 0), (-12, 8)), 3: ((4, 7), (-4, 1))}[run_i]
+    elif flying:
+        feet = ((-5, 11), (5, 10))
+    elif failing:
+        feet = ((-16, 1), (16, 3))
+    elif swinging < 0:
+        feet = ((-7, 3), (7, 0))
+    elif swinging > 0:
+        feet = ((-7, 0), (7, 3))
+    else:
+        feet = ((-1, 0), (1, 0))
+
+    def E(x0, y0, x1, y1, top, bottom=None, outline=NAVY, width=7.0, alpha=255):
+        put_ellipse(img, (x0 * S, y0 * S, x1 * S, y1 * S), top, bottom if bottom is not None else top, outline, int(round(width * S)), alpha)
+
+    def RR(x0, y0, x1, y1, radius, top, bottom=None, outline=NAVY, width=6.0, alpha=255):
+        put_round_rect(img, (x0 * S, y0 * S, x1 * S, y1 * S), int(radius * S), top, bottom if bottom is not None else top, outline, int(round(width * S)), alpha)
+
+    def sc(pts):
+        return [(p[0] * S, p[1] * S) for p in pts]
+
+    def smooth_pts(pts, closed=False, steps=9):
+        pts = [tuple(map(float, p)) for p in pts]
+        if len(pts) < 3:
+            return pts
+        out = []
+        n = len(pts)
+        segs = n if closed else n - 1
+        for i in range(segs):
+            p0 = pts[(i - 1) % n] if closed else pts[max(i - 1, 0)]
+            p1 = pts[i % n]
+            p2 = pts[(i + 1) % n]
+            p3 = pts[(i + 2) % n] if closed else pts[min(i + 2, n - 1)]
+            for k in range(steps):
+                t = k / steps
+                t2, t3 = t * t, t * t * t
+                x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
+                y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+                out.append((x, y))
+        if not closed:
+            out.append(pts[-1])
+        return out
+
+    def comp_gradient(mask, top, bottom, alpha=255):
+        grad = linear_gradient(W, W, top, bottom)
+        if alpha < 255:
+            mask = mask.point(lambda v: int(v * alpha / 255))
+        img.paste(grad, (0, 0), mask)
+
+    def shape(pts, top, bottom=None, outline=NAVY, ow=7.0, smooth_it=True, closed=True, steps=9):
+        sp = smooth_pts(pts, closed, steps) if smooth_it else list(pts)
+        if outline and ow > 0:
+            q = sc(sp)
+            ImageDraw.Draw(img).line(q + ([q[0]] if closed else []), fill=outline, width=int(round(ow * 2 * S)), joint="curve")
+        mask = Image.new("L", (W, W), 0)
+        ImageDraw.Draw(mask).polygon(sc(sp), fill=255)
+        comp_gradient(mask, top, bottom if bottom is not None else top)
+        return sp
+
+    def stroke(pts, width, top, bottom=None, outline=NAVY, ow=7.0, smooth_it=True, cap=True, steps=10, closed=False):
+        sp = smooth_pts(pts, closed, steps) if smooth_it else list(pts)
+        q = sc(sp)
+        if outline and ow > 0:
+            d0 = ImageDraw.Draw(img)
+            d0.line(q, fill=outline, width=int(round((width + 2 * ow) * S)), joint="curve")
+            if cap:
+                for pp in (q[0], q[-1]):
+                    rr = (width / 2 + ow) * S
+                    d0.ellipse((pp[0] - rr, pp[1] - rr, pp[0] + rr, pp[1] + rr), fill=outline)
+        mask = Image.new("L", (W, W), 0)
+        dm = ImageDraw.Draw(mask)
+        dm.line(q, fill=255, width=int(round(width * S)), joint="curve")
+        if cap:
+            for pp in (q[0], q[-1]):
+                rr = width * 0.5 * S
+                dm.ellipse((pp[0] - rr, pp[1] - rr, pp[0] + rr, pp[1] + rr), fill=255)
+        comp_gradient(mask, top, bottom if bottom is not None else top)
+        return sp
+
+    def overlay_line(pts, color, width, alpha=150, smooth_it=True, steps=10, closed=False):
+        sp = smooth_pts(pts, closed, steps) if smooth_it else list(pts)
+        lay = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(lay)
+        ld.line(sc(sp), fill=rgba(color, alpha), width=max(1, int(round(width * S))), joint="curve")
+        img.alpha_composite(lay)
+
+    def overlay_ellipse(box, color, alpha=120):
+        lay = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+        ImageDraw.Draw(lay).ellipse((box[0] * S, box[1] * S, box[2] * S, box[3] * S), fill=rgba(color, alpha))
+        img.alpha_composite(lay)
+
+    def overlay_poly(pts, color, alpha=220, outline=None, ow=4.0, smooth_it=False):
+        sp = smooth_pts(pts, True, 8) if smooth_it else list(pts)
+        lay = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(lay)
+        ld.polygon(sc(sp), fill=rgba(color, alpha))
+        if outline:
+            q = sc(sp)
+            ld.line(q + [q[0]], fill=outline, width=max(1, int(round(ow * S))), joint="curve")
+        img.alpha_composite(lay)
+
+    def arc(cx, cy, rx, ry, a0, a1, n=28):
+        return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * k / n)), cy + ry * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+
+    def wind(pts, factor=1.0):
+        out = [list(p) for p in pts]
+        for j in range(max(1, len(out) - 3), len(out)):
+            out[j][0] += sway * factor
+        return [tuple(p) for p in out]
+
+    def mirror(pts):
+        return [(512 - x, y) for x, y in pts]
+
+    def rot(pts, cx, cy, deg):
+        a = math.radians(deg)
+        ca, sa = math.cos(a), math.sin(a)
+        return [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in pts]
+
+    def bow(cx, cy, bw, bh, ang, light, mid, dark, gold_gem=True, ow=3.8, tails=True):
+        def R(pts):
+            return rot([(x, y) for x, y in pts], cx, cy, ang)
+        if tails:
+            shape(R([(-bw * 0.13, bh * 0.10), (-bw * 0.26, bh * 0.74), (-bw * 0.08, bh * 0.58), (0, bh * 0.18)]), mid, dark, NAVY, ow, steps=4)
+            shape(R([(bw * 0.13, bh * 0.10), (bw * 0.26, bh * 0.74), (bw * 0.08, bh * 0.58), (0, bh * 0.18)]), mid, dark, NAVY, ow, steps=4)
+        for sg in (-1, 1):
+            loop = [(sg * bw * 0.07, -bh * 0.14), (sg * bw * 0.30, -bh * 0.55), (sg * bw * 0.57, -bh * 0.38),
+                    (sg * bw * 0.60, bh * 0.15), (sg * bw * 0.36, bh * 0.50), (sg * bw * 0.08, bh * 0.16)]
+            shape(R(loop), light, mid, NAVY, ow, steps=6)
+            overlay_line(R([(sg * bw * 0.19, -bh * 0.20), (sg * bw * 0.34, -bh * 0.32), (sg * bw * 0.45, -bh * 0.20)]), (210, 241, 255), max(1.5, bw * 0.035), 180, steps=5)
+        k = max(4.0, bw * 0.15)
+        # gold knot (use polygons so tiny bows don't rely on ellipse outlines)
+        shape(R([(-k, -k * 0.9), (k, -k * 0.9), (k * 1.05, k * 0.9), (-k, k * 0.9)]), GOLD, GOLD_D, NAVY, ow * 0.72, smooth_it=False)
+        if gold_gem:
+            E(cx - k * 0.52, cy - k * 0.52, cx + k * 0.52, cy + k * 0.52, (172, 242, 255), (53, 168, 237), NAVY, ow * 0.5)
+            overlay_ellipse((cx - k * 0.3, cy - k * 0.35, cx - k * 0.05, cy - k * 0.08), (255, 255, 255), 220)
+
+    # ======================================================================
+    # 1. BACK HAIR + WHALE TAIL
+    # ======================================================================
+    E(124, 102, 388, 382, (93, 123, 218), (48, 70, 151), NAVY, 8.5)
+    # outer wavy locks behind the body
+    lb1 = wind([(150, 244), (128, 292), (102, 344), (81, 393), (65, 435), (49, 461), (61, 478), (80, 469)], 1.0)
+    lb2 = wind([(169, 298), (142, 352), (123, 402), (111, 443), (88, 472), (98, 485)], 0.8)
+    rb1 = wind([(362, 244), (384, 292), (410, 344), (431, 393), (447, 435), (463, 461), (451, 478), (432, 469)], 0.9)
+    rb2 = wind([(343, 298), (370, 352), (389, 402), (401, 443), (424, 472), (414, 485)], 0.8)
+    stroke(lb1, 45, HAIR_TOP, HAIR_DEEP, NAVY, 8.0)
+    stroke(lb2, 29, HAIR_MID, HAIR_BOT, NAVY, 7.0)
+    stroke(rb1, 45, HAIR_TOP, HAIR_DEEP, NAVY, 8.0)
+    stroke(rb2, 29, HAIR_MID, HAIR_BOT, NAVY, 7.0)
+    # light ribbons on the outer locks
+    overlay_line(wind([(137, 268), (112, 321), (89, 374), (72, 420), (58, 449)], 1.0), HAIR_HI, 5.0, 120)
+    overlay_line(wind([(374, 268), (399, 321), (421, 374), (438, 420), (452, 449)], 1.0), HAIR_HI, 5.0, 120)
+    overlay_line(wind([(158, 320), (134, 371), (117, 418), (100, 453)], 0.8), HAIR_SHINE, 3.0, 110)
+    overlay_line(wind([(354, 320), (378, 371), (395, 418), (412, 453)], 0.8), HAIR_SHINE, 3.0, 110)
+
+    # whale tail peeking out behind the skirt on the viewer's right
+    tx = 4 if is_run else 0
+    tail_path = [(368, 428), (408, 420), (441, 399), (459 + tx, 368), (465 + tx, 345)]
+    stroke(tail_path, 30, TAIL_T, TAIL_B, NAVY, 7.0)
+    fluke_pts = [(460 + tx, 360), (447 + tx, 340), (438 + tx, 317), (454 + tx, 331), (466 + tx, 351),
+                 (478 + tx, 343), (490 + tx, 316), (499 + tx, 329), (497 + tx, 352), (482 + tx, 373), (466 + tx, 376)]
+    shape(fluke_pts, (106, 161, 246), (48, 84, 183), NAVY, 7.0, steps=7)
+    overlay_line([(464 + tx, 348), (480 + tx, 333), (490 + tx, 323)], HAIR_HI, 4.0, 140)
+    overlay_line([(463 + tx, 352), (450 + tx, 335), (443 + tx, 324)], HAIR_SHINE, 3.2, 120)
+    overlay_line([(384, 423), (417, 413), (442, 396)], HAIR_SHINE, 3.2, 110)
+
+    # ======================================================================
+    # 2. LEGS, LACE SOCKS, MARY JANE SHOES
+    # ======================================================================
+    def draw_leg(bx, dx, lift, left_side):
+        ax = bx + dx * 0.80
+        ay = 453 - lift
+        stroke([(bx, 423), (bx + dx * 0.42, 438 - lift * 0.5), (ax, ay)], 25, SKIN_T, SKIN_B, NAVY, 6.5, smooth_it=True, steps=7)
+        # sock body
+        sx = ax
+        top = 438 - lift
+        bot = 470 - lift
+        for cxx in (sx - 11, sx, sx + 11):
+            E(cxx - 9, top - 5, cxx + 9, top + 12, (252, 252, 255), (213, 224, 247), NAVY, 4.3)
+        RR(sx - 18, top + 2, sx + 18, bot, 7, (252, 252, 255), (211, 223, 247), NAVY, 6.2)
+        d = ImageDraw.Draw(img)
+        d.line(sc([(sx - 15, top + 17), (sx - 5, top + 14), (sx + 6, top + 17), (sx + 15, top + 14)]), fill=(169, 188, 230, 255), width=int(3.2 * S), joint="curve")
+        d.line(sc([(sx - 15, bot - 10), (sx, bot - 6), (sx + 15, bot - 10)]), fill=(169, 188, 230, 255), width=int(2.6 * S), joint="curve")
+        # shoe
+        E(sx - 25, bot - 8, sx + 25, bot + 17, (43, 61, 128), (16, 28, 72), NAVY, 7.0)
+        RR(sx - 22, bot + 8, sx + 23, bot + 18, 6, (24, 38, 86), (10, 18, 48), NAVY, 5.2)
+        RR(sx - 20, bot - 5, sx + 20, bot + 4, 5, (65, 89, 167), (25, 42, 102), NAVY, 4.5)
+        ec = sx + (5 if not left_side else -5)
+        E(ec - 4.2, bot - 1, ec + 4.2, bot + 5.6, GOLD, GOLD_D, NAVY, 2.6)
+        overlay_ellipse((sx - 16, bot - 4, sx - 3, bot + 2), (156, 191, 255), 150)
+
+    draw_leg(208, feet[0][0], feet[0][1], True)
+    draw_leg(304, feet[1][0], feet[1][1], False)
+
+    # ======================================================================
+    # 3. WHITE RUFFLED PETTICOAT + NAVY BELL SKIRT + GOLD / BOWS
+    # ======================================================================
+    # petticoat scallops (drawn first so the skirt hem overlaps its top)
+    under_pts = [(112, 434), (398, 434), (401, 447)]
+    x = 401.0
+    k = 0
+    while x > 112.0:
+        cx = x - 8.6
+        drop = 18.0 if k % 2 == 0 else 14.0
+        under_pts += [(cx + 8.0, 446 + drop * 0.55), (cx + 3.2, 446 + drop), (cx - 3.2, 446 + drop), (cx - 8.0, 446 + drop * 0.55), (cx - 8.6, 445)]
+        x -= 17.2
+        k += 1
+    shape(under_pts, WHITE_T, (213, 223, 246), NAVY, 7.2, smooth_it=False)
+    # subtle ruffle fold lines and gold hem stitch
+    for fx in range(142, 391, 23):
+        overlay_line([(fx, 447), (fx + 2, 455), (fx, 460)], LAV, 2.2, 140, smooth_it=False)
+    overlay_line([(126, 449), (190, 454), (256, 456), (322, 454), (386, 449)], GOLD, 2.6, 190)
+
+    skirt_pts = [(207, 343), (193, 364), (163, 391), (128, 422), (119, 436), (145, 443), (256, 447), (367, 443), (393, 436), (384, 422), (349, 391), (319, 364), (305, 343)]
+    shape(skirt_pts, SKIRT_T, SKIRT_B, NAVY, 8.2, steps=9)
+    # skirt panel shading and gold hem ornaments
+    overlay_line([(137, 425), (157, 431), (187, 436), (256, 439), (325, 436), (355, 431), (375, 425)], (101, 133, 215), 4.5, 95)
+    overlay_line([(139, 430), (172, 435), (256, 441), (340, 435), (373, 430)], GOLD, 2.8, 205)
+    dsk = ImageDraw.Draw(img)
+    for xc in (170, 342):
+        # curly gold embroidery
+        dsk.arc(((xc - 26) * S, 399 * S, (xc + 14) * S, 424 * S), 170, 350, fill=GOLD, width=int(3.2 * S))
+        dsk.arc(((xc - 12) * S, 405 * S, (xc + 28) * S, 430 * S), 90, 270, fill=GOLD, width=int(3.2 * S))
+        overlay_ellipse((xc - 5, 398, xc + 6, 409), GOLD, 190)
+    # gold little bows on the skirt
+    bow(171, 411, 32, 26, -13, GOLD, (207, 163, 81), GOLD_D, gold_gem=False, ow=3.2, tails=True)
+    bow(341, 411, 32, 26, 13, GOLD, (207, 163, 81), GOLD_D, gold_gem=False, ow=3.2, tails=True)
+    # small blue accents beside those bows
+    overlay_poly([(161, 419), (155, 435), (166, 429), (171, 418)], (85, 184, 239), 245, NAVY, 2.6)
+    overlay_poly([(351, 419), (357, 435), (346, 429), (341, 418)], (85, 184, 239), 245, NAVY, 2.6)
+    # centre gold pendant
+    E(248, 418, 264, 434, GOLD, GOLD_D, NAVY, 3.2)
+    overlay_ellipse((251, 421, 257, 427), (255, 244, 200), 230)
+    for sgn in (-1, 1):
+        overlay_line([(256 + sgn * 11, 426), (256 + sgn * 22, 429), (256 + sgn * 28, 423)], GOLD, 2.6, 190)
+
+    # ======================================================================
+    # 4. BODICE, WHITE APRON, WHALE EMBLEM, COLLAR & BOW
+    # ======================================================================
+    torso = [(204, 326), (192, 342), (199, 359), (313, 359), (320, 342), (308, 326)]
+    shape(torso, DRESS_L, DRESS_B, NAVY, 7.5, smooth_it=False)
+    overlay_line([(199, 350), (256, 353), (313, 350)], (105, 138, 220), 3.0, 95, smooth_it=False)
+    # apron straps (over the shoulders, tucked under the collar)
+    stroke([(222, 327), (217, 315), (212, 307)], 12, WHITE_T, WHITE_B, NAVY, 5.0, smooth_it=False)
+    stroke([(290, 327), (295, 315), (300, 307)], 12, WHITE_T, WHITE_B, NAVY, 5.0, smooth_it=False)
+    # apron upper bib
+    bib = [(222, 325), (217, 341), (224, 360), (288, 360), (295, 341), (290, 325)]
+    shape(bib, WHITE_T, (225, 235, 250), NAVY, 6.2, steps=7)
+    # lace edging beside the bib
+    for yy in range(333, 356, 8):
+        E(204, yy, 214, yy + 10, WHITE_T, LAV, NAVY, 3.2)
+        E(298, yy, 308, yy + 10, WHITE_T, LAV, NAVY, 3.2)
+    # apron lower frill + main panel + waistband
+    outer_apron = [(214, 360), (188, 384), (179, 406), (185, 427), (204, 442), (229, 449), (256, 452), (283, 449), (308, 442), (327, 427), (333, 406), (324, 384), (298, 360)]
+    shape(outer_apron, WHITE_T, (207, 219, 245), NAVY, 7.2, steps=9)
+    inner_apron = [(218, 362), (198, 386), (191, 405), (197, 422), (214, 434), (235, 440), (256, 443), (277, 440), (298, 434), (315, 422), (321, 405), (314, 386), (294, 362)]
+    shape(inner_apron, (254, 255, 255), (228, 236, 252), NAVY, 5.6, steps=9)
+    # small ruffle fold lines on the apron border
+    for ang in range(20, 161, 20):
+        xx = 256 + 74 * math.cos(math.radians(ang))
+        yy = 409 + 40 * math.sin(math.radians(ang))
+        overlay_line([(xx, yy), (256 + (xx - 256) * 0.93, 409 + (yy - 409) * 0.90)], LAV, 2.2, 160, smooth_it=False)
+    # apron waistband
+    RR(205, 354, 307, 368, 7, WHITE_T, (216, 226, 248), NAVY, 6.0)
+    for bx in range(220, 298, 12):
+        overlay_ellipse((bx - 2.2, 359.6, bx + 2.2, 364.0), (166, 184, 226), 210)
+    # little blue whale emblem printed on the apron
+    E(230, 393, 278, 419, (112, 185, 250), (36, 111, 215), (27, 51, 116), 3.6)
+    E(235, 407, 267, 421, (240, 249, 255), (204, 226, 251), None, 0)
+    overlay_poly([(274, 405), (287, 394), (289, 404), (282, 411), (294, 413), (286, 421), (274, 415)], (74, 151, 238), 255, (27, 51, 116), 3.0, True)
+    E(263, 398, 268, 403.5, (16, 31, 78), (16, 31, 78), None, 0)
+    overlay_ellipse((264.2, 399, 266.0, 400.8), (255, 255, 255), 240)
+    overlay_line([(260, 410), (267, 413), (272, 411)], (28, 57, 125), 2.0, 210, steps=5)
+    # water spout droplets above the emblem whale
+    for (wx, wy, wr) in [(246, 388, 4.0), (238, 392, 2.6), (255, 392, 2.6)]:
+        E(wx - wr, wy - wr, wx + wr, wy + wr, (143, 227, 255), (57, 163, 238), (27, 51, 116), 1.8)
+    overlay_line([(249, 396), (247, 391)], (27, 51, 116), 2.0, 210, smooth_it=False)
+    # ======================================================================
+    # 5. HEAD, FACE, HAIR CAP, BANGS, FRONT LOCKS, FIN EARS & HEADDRESS
+    # ======================================================================
+    # hair cap / crown behind the face
+    E(118, 102, 394, 322, (94, 126, 223), (57, 83, 177), NAVY, 8.5)
+    # face
+    E(164, 180, 348, 340, (255, 241, 236), (255, 220, 218), NAVY, 8.6)
+    # soft cheek blush
+    overlay_ellipse((168, 294, 204, 311), (255, 138, 161), 115)
+    overlay_ellipse((308, 294, 344, 311), (255, 138, 161), 115)
+    # tiny nose and mouth
+    overlay_ellipse((252.5, 300, 259.5, 305.5), (201, 131, 143), 160)
+    if failing:
+        # wobbly open mouth
+        E(239, 311, 273, 333, (86, 34, 64), (55, 23, 54), NAVY, 4.8)
+        E(248, 323, 266, 333, (255, 125, 148), (255, 125, 148), None, 0)
+    elif mouth_open:
+        hgt = 20 if flying else 15
+        E(256 - 11, 312, 256 + 11, 312 + hgt, (83, 32, 62), (56, 23, 52), NAVY, 4.5)
+        E(256 - 7, 312 + hgt - 8, 256 + 7, 312 + hgt - 1, (255, 128, 148), (255, 128, 148), None, 0)
+    elif smile:
+        d = ImageDraw.Draw(img)
+        d.arc((243 * S, 306 * S, 269 * S, 325 * S), 22, 158, fill=NAVY, width=int(4.2 * S))
+    else:
+        # small neutral mouth (like the reference sheet)
+        overlay_line([(249, 317), (256, 319), (263, 317)], (59, 38, 65), 3.3, 245, steps=6)
+    # eyes
+    eye_centres = [(208, 270), (304, 270)]
+    for idx, (ex, ey) in enumerate(eye_centres):
+        outer_x = -1 if idx == 0 else 1   # outer corner direction
+        if x_eyes:
+            stroke([(ex - 19, ey - 20), (ex + 19, ey + 20)], 5.0, LASH, LASH, None, 0, smooth_it=False, cap=True)
+            stroke([(ex + 19, ey - 20), (ex - 19, ey + 20)], 5.0, LASH, LASH, None, 0, smooth_it=False, cap=True)
+            continue
+        if closed_eyes:
+            stroke(arc(ex, ey - 2, 25, 13, 16, 164), 5.6, LASH, LASH, None, 0, smooth_it=True, steps=8)
+            # lash flicks
+            overlay_line([(ex + outer_x * 22, ey + 5), (ex + outer_x * 31, ey - 1), (ex + outer_x * 35, ey - 8)], LASH, 4.0, 255, steps=5)
+            continue
+        # dark eye contour / lashes
+        E(ex - 30, ey - 35, ex + 30, ey + 36, LASH, LASH, None, 0)
+        # warm white sclera
+        E(ex - 25.5, ey - 29, ex + 25.5, ey + 32, (255, 255, 255), (222, 235, 253), None, 0)
+        # iris: navy above, bright sea-cyan below
+        E(ex - 22, ey - 25, ex + 22, ey + 32, (22, 46, 132), (70, 189, 255), (19, 37, 96), 2.8)
+        E(ex - 20, ey + 3, ex + 20, ey + 29, (70, 173, 249), (112, 233, 255), None, 0, 215)
+        # pupil
+        E(ex - 10.5, ey - 19, ex + 10.5, ey + 5, (7, 14, 46), (12, 24, 66), None, 0)
+        # crescent glow at the bottom of the iris
+        overlay_ellipse((ex - 13, ey + 13, ex + 13, ey + 25), (177, 247, 255), 170)
+        # glossy catchlights
+        E(ex - 16, ey - 18, ex - 4.5, ey - 5.5, (255, 255, 255), (255, 255, 255), None, 0)
+        E(ex + 7, ey + 6, ex + 14, ey + 13, (255, 255, 255), (238, 253, 255), None, 0)
+        E(ex + 11, ey - 15, ex + 15.5, ey - 10, (255, 255, 255), (255, 255, 255), None, 0)
+        if flying:
+            overlay_ellipse((ex + 13, ey + 16, ex + 18, ey + 21), (255, 255, 255), 220)
+            overlay_ellipse((ex - 22, ey + 18, ex - 17, ey + 23), (255, 255, 255), 190)
+        # thick upper lash line with an outer wing
+        lash = arc(ex, ey - 7, 29, 25, 203, 337, 22)
+        stroke(lash, 4.2, LASH, LASH, None, 0, smooth_it=True, steps=4)
+        overlay_line([(ex + outer_x * 27, ey - 15), (ex + outer_x * 37, ey - 10), (ex + outer_x * 41, ey - 18)], LASH, 4.8, 255, steps=5)
+        overlay_line([(ex + outer_x * 35, ey - 13), (ex + outer_x * 42, ey - 8)], LASH, 3.4, 255, smooth_it=False)
+        # light lower lash accent
+        overlay_line(arc(ex, ey + 1, 23, 29, 52, 128, 12), (92, 49, 74), 2.0, 125, steps=2)
+
+    if failing:
+        # sweat drop / flying tear
+        shape([(331, 214), (339, 229), (332, 240), (322, 232)], (190, 240, 255), (64, 180, 243), NAVY, 4.2, steps=6)
+        overlay_ellipse((326, 225, 331, 231), (255, 255, 255), 200)
+    # eyebrows very subtle (mostly hidden under bangs)
+    overlay_line([(187, 228), (201, 224), (215, 226)], (61, 72, 120), 3.2, 120, steps=5)
+    overlay_line([(297, 226), (311, 224), (325, 228)], (61, 72, 120), 3.2, 120, steps=5)
+
+    # front hair locks along the cheeks and shoulders (drawn before arms/hands)
+    lf1 = wind([(151, 202), (131, 252), (116, 310), (106, 363), (93, 410), (74, 443), (52, 463), (65, 477)], 0.55)
+    lf2 = wind([(175, 244), (157, 287), (147, 330), (140, 368), (128, 400), (113, 432), (119, 447)], 0.35)
+    rf1 = wind([(361, 202), (381, 252), (396, 310), (406, 363), (419, 410), (438, 443), (460, 463), (447, 477)], 0.50)
+    rf2 = wind([(337, 244), (355, 287), (365, 330), (372, 368), (384, 400), (399, 432), (393, 447)], 0.35)
+    stroke(lf1, 29, (87, 117, 212), (57, 83, 178), NAVY, 7.0, steps=10)
+    stroke(lf2, 19, (98, 132, 228), (66, 95, 191), NAVY, 6.2, steps=10)
+    stroke(rf1, 29, (87, 117, 212), (57, 83, 178), NAVY, 7.0, steps=10)
+    stroke(rf2, 19, (98, 132, 228), (66, 95, 191), NAVY, 6.2, steps=10)
+    overlay_line(wind([(143, 226), (124, 274), (110, 326), (101, 370)], 1.0)[:4] if False else [(139, 224), (122, 268), (109, 318), (101, 361)], HAIR_HI, 4.2, 140)
+    overlay_line([(373, 224), (390, 268), (403, 318), (411, 361)], HAIR_HI, 4.2, 140)
+    overlay_line([(168, 270), (153, 312), (148, 347), (140, 378)], HAIR_SHINE, 3.0, 120)
+    overlay_line([(344, 270), (359, 312), (364, 347), (372, 378)], HAIR_SHINE, 3.0, 120)
+
+    # layered bangs
+    left_bang = [(151, 186), (159, 154), (185, 130), (222, 121), (242, 122), (247, 151), (232, 180), (224, 204), (209, 225), (196, 213), (180, 216), (159, 205)]
+    mid_bang = [(232, 121), (271, 120), (286, 145), (285, 169), (272, 192), (263, 212), (256, 238), (246, 214), (229, 196), (222, 169), (223, 145)]
+    right_bang = [(273, 121), (318, 125), (351, 151), (362, 185), (356, 204), (338, 217), (321, 215), (308, 231), (298, 208), (282, 185), (275, 160)]
+    shape(left_bang, (92, 125, 223), (60, 86, 181), NAVY, 7.2, steps=8)
+    shape(mid_bang, (99, 131, 228), (66, 94, 190), NAVY, 7.2, steps=8)
+    shape(right_bang, (91, 124, 222), (60, 86, 181), NAVY, 7.2, steps=7)
+    # a little overlapping strand in the centre
+    shape([(244, 127), (258, 133), (266, 159), (261, 185), (251, 207), (241, 193), (236, 169), (237, 145)], (115, 149, 239), (74, 104, 203), NAVY, 5.6, steps=7)
+    # glossy highlights on the crown and bangs
+    overlay_line([(179, 161), (201, 143), (223, 138)], HAIR_HI, 7.0, 150, steps=8)
+    overlay_line([(286, 136), (310, 144), (328, 160)], HAIR_HI, 7.0, 150, steps=8)
+    overlay_line([(253, 137), (259, 154), (258, 171)], (190, 219, 255), 5.0, 170, steps=7)
+    overlay_line([(234, 144), (230, 160), (231, 175)], (173, 204, 255), 3.8, 150, steps=6)
+    overlay_ellipse((196, 147, 207, 167), (191, 219, 255), 130)
+    overlay_ellipse((294, 147, 304, 165), (191, 219, 255), 130)
+    overlay_ellipse((247, 141, 257, 156), (188, 217, 255), 125)
+    # rounded shadow at the bangs' tips
+    overlay_line([(176, 200), (191, 208), (207, 212)], (37, 57, 129), 3.0, 100, steps=6)
+    overlay_line([(336, 200), (321, 208), (307, 212)], (37, 57, 129), 3.0, 100, steps=6)
+
+    # whale-fin ears
+    lfin = [(144, 210), (121, 207), (91, 217), (66, 235), (82, 246), (104, 252), (134, 249), (150, 232)]
+    rfin = mirror(lfin)
+    shape(lfin, (101, 136, 231), (55, 82, 177), NAVY, 7.4, steps=8)
+    shape(rfin, (101, 136, 231), (55, 82, 177), NAVY, 7.4, steps=8)
+    lwhite = [(68, 236), (85, 228), (108, 232), (132, 238), (143, 246), (122, 253), (100, 255), (80, 248)]
+    rwhite = mirror(lwhite)
+    shape(lwhite, (252, 253, 255), (209, 223, 248), NAVY, 5.2, steps=7)
+    shape(rwhite, (252, 253, 255), (209, 223, 248), NAVY, 5.2, steps=7)
+    overlay_line([(88, 236), (103, 240), (118, 242)], LAV, 2.2, 170, steps=5)
+    overlay_line([(424, 236), (409, 240), (394, 242)], LAV, 2.2, 170, steps=5)
+    overlay_line([(102, 222), (118, 216), (132, 216)], HAIR_HI, 4.0, 150, steps=5)
+    overlay_line([(410, 222), (394, 216), (380, 216)], HAIR_HI, 4.0, 150, steps=5)
+
+    # ahoge (curled hair antenna) behind the headdress
+    stroke([(253, 107), (250, 83), (238, 62), (219, 45), (201, 45), (188, 55), (183, 69), (191, 77)], 10.5, (101, 132, 228), (63, 91, 186), NAVY, 6.4, steps=10)
+    overlay_line([(244, 76), (230, 56), (211, 46)], HAIR_HI, 3.4, 160, steps=8)
+
+    # ruffled maid headdress: outer scallops then continuous white band
+    hcx, hcy, hrx, hry = 256, 205, 150, 122
+    n_sc = 17
+    for k in range(n_sc):
+        ang = 188 + k * (164.0 / (n_sc - 1))
+        px = hcx + (hrx + 10.5) * math.cos(math.radians(ang))
+        py = hcy + (hry + 10.5) * math.sin(math.radians(ang))
+        E(px - 16.5, py - 16.5, px + 16.5, py + 16.5, (252, 253, 255), (211, 222, 247), NAVY, 5.2)
+        overlay_ellipse((px - 7, py + 1, px + 3, py + 8), LAV, 120)
+    band_pts = []
+    for ang in range(186, 357, 3):
+        band_pts.append((hcx + hrx * math.cos(math.radians(ang)), hcy + hry * math.sin(math.radians(ang))))
+    stroke(band_pts, 23, (253, 253, 255), (222, 230, 249), NAVY, 6.8, smooth_it=False, steps=1)
+    # inner frill line and tiny pearls
+    for ang in range(196, 349, 8):
+        px = hcx + (hrx - 2) * math.cos(math.radians(ang))
+        py = hcy + (hry - 2) * math.sin(math.radians(ang))
+        overlay_ellipse((px - 2.0, py - 2.0, px + 2.0, py + 2.0), (178, 194, 237), 230)
+    overlay_line(arc(hcx, hcy, hrx + 4, hry + 4, 190, 352, 40), (164, 184, 232), 2.4, 170, smooth_it=False)
+
+    # small light-blue ribbon on the left fin + larger bow on her left side
+    bow(125, 220, 23, 18, -10, BOW_L, BOW_M, BOW_D, gold_gem=True, ow=2.8, tails=False)
+    bow(357, 211, 47, 37, -12, BOW_L, BOW_M, BOW_D, gold_gem=True, ow=4.2, tails=True)
+
+    # white peter-pan collar and navy jewel bow sit just below the chin,
+    # in front of the hair cap so they stay readable under the face
+    E(219, 332, 258, 355, WHITE_T, (220, 230, 250), NAVY, 6.0)
+    E(254, 332, 293, 355, WHITE_T, (220, 230, 250), NAVY, 6.0)
+    overlay_line([(237, 342), (249, 351), (256, 352)], LAV, 2.6, 180, steps=5)
+    overlay_line([(275, 342), (263, 351), (256, 352)], LAV, 2.6, 180, steps=5)
+    bow(256, 350, 76, 36, 0, (72, 106, 199), (37, 63, 144), (17, 31, 78), gold_gem=True, ow=4.0, tails=True)
+
+    # ======================================================================
+    # 6. ARMS, PUFF SLEEVES, LACE CUFFS, HANDS (drawn over hair & torso)
+    # ======================================================================
+    hand_y = 392 - (3 if flying else 0)
+    elbow_y = 361 - (3 if flying else 0)
+    lw = (132, elbow_y + 19); rw = (380, elbow_y + 19)
+    lh = (128, hand_y); rh = (384, hand_y)
+    if swinging < 0:
+        lw = (119, elbow_y + 14); lh = (116, hand_y - 2)
+    elif swinging > 0:
+        rw = (393, elbow_y + 14); rh = (396, hand_y - 2)
+    if failing:
+        lw = (120, elbow_y + 8); lh = (112, hand_y - 8); rw = (392, elbow_y + 8); rh = (400, hand_y - 8)
+    # sleeves (puffed shoulders + tapered navy tubes)
+    for sx, exx, wy in [(192, 158, lw), (320, 354, rw)]:
+        stroke([(sx, 343 - (3 if flying else 0)), (exx, elbow_y + 2), wy], 29, DRESS_L, DRESS_B, NAVY, 7.2, steps=9)
+        E(sx - 26, 320 - (3 if flying else 0), sx + 26, 363 - (3 if flying else 0), (57, 81, 157), (26, 42, 92), NAVY, 7.6)
+        overlay_line([(sx - 14, 333 - (3 if flying else 0)), (sx, 328 - (3 if flying else 0)), (sx + 13, 334 - (3 if flying else 0))], (137, 167, 238), 4.0, 130, steps=6)
+    # white lace cuffs and hands
+    for hx, hy, wy, sign in [(lh[0], lh[1], lw, -1), (rh[0], rh[1], rw, 1)]:
+        # cuff ruffle around the wrist
+        for off in (-10, 0, 10):
+            E(wy[0] - 12 + off - 1, wy[1] - 8, wy[0] + 12 + off - 1, wy[1] + 10, WHITE_T, WHITE_B, NAVY, 4.4)
+        RR(wy[0] - 17, wy[1] - 12, wy[0] + 17, wy[1] + 8, 7, WHITE_T, WHITE_B, NAVY, 5.4)
+        # hand
+        E(hx - 14, hy - 12, hx + 14, hy + 14, (255, 240, 235), (255, 216, 215), NAVY, 6.2)
+        overlay_line([(hx - 5 + sign * 2, hy + 2), (hx - 1 + sign * 2, hy + 7), (hx + 4 + sign * 2, hy + 8)], (203, 145, 151), 2.4, 170, steps=5)
+        overlay_ellipse((hx - 8, hy - 8, hx - 2, hy - 2), (255, 255, 255), 135)
+        # gold wrist button
+        E(wy[0] - 3.4, wy[1] - 8, wy[0] + 3.4, wy[1] - 1.2, GOLD, GOLD_D, NAVY, 2.2)
+
+    # assemble, downscale and apply pose offset
+    out = downsample(img, C)
+    dx = -7 if swinging < 0 else (7 if swinging > 0 else 0)
+    dy = -4 if (is_run and run_i in (1, 3)) else (-2 if blink else (2 if flying else 0))
+    if dx or dy:
+        canvas = Image.new("RGBA", (C, C), (0, 0, 0, 0))
+        src = (max(0, -dx), max(0, -dy), min(C, C - dx), min(C, C - dy))
+        dst = (max(0, dx), max(0, dy))
+        canvas.alpha_composite(out.crop(src), dst)
+        out = canvas
+    return out
+
+
+def make_fish_sprites():
+    # The final sprites are cut out from the user-provided whale girl
+    # three-view sheet (with animated pose derivatives).  The procedural
+    # draw_whale_girl() above is kept only as an unused art-direction fallback.
+    import prepare_whale_sprites
+    prepare_whale_sprites.build_all()
 
 
 # ---------------------------------------------------------------------------

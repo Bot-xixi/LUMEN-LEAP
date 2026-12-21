@@ -141,7 +141,7 @@ namespace LumenLeap
             UiKit.AddImage(dotB, Palette.Cyan, false, false, ArtLib.Circle);
             var dotR = UiKit.Center(heroTag, "dotR", -150, 0, 14, 14);
             UiKit.AddImage(dotR, Palette.Red, false, false, ArtLib.Circle);
-            UiKit.LabelAt(heroTag, "TagText", "大肥鱼 · 左手蓝刃 / 右手红刃", 0.5f, 0.5f, 0.5f, 0.5f, 8, 0, 350, 44, 21, Palette.Text, TextAnchor.MiddleCenter);
+            UiKit.LabelAt(heroTag, "TagText", "鲸鱼娘 · 左手蓝刃 / 右手红刃", 0.5f, 0.5f, 0.5f, 0.5f, 8, 0, 350, 44, 21, Palette.Text, TextAnchor.MiddleCenter);
             UiKit.LabelBR(root, "FooterTip", "鼠标左键 / 右键挥刃  ·  键盘 A / D 横移", 62, 12, 700, 24, 17, Palette.Dim, TextAnchor.MiddleRight);
         }
 
@@ -378,7 +378,7 @@ namespace LumenLeap
             var accentBar = UiKit.TL(panel, "Accent", 46, 34, 6, 62);
             UiKit.Round(accentBar, Palette.Cyan, false);
             UiKit.LabelTL(panel, "Title", "玩法说明", 68, 26, 500, 62, 46, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(panel, "Sub", "HOW TO PLAY   /   握住蓝红双刃，成为光轨上的大肥鱼", 70, 86, 940, 28, 18, Palette.Cyan,
+            UiKit.LabelTL(panel, "Sub", "HOW TO PLAY   /   握住蓝红双刃，成为光轨上的鲸鱼娘", 70, 86, 940, 28, 18, Palette.Cyan,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             UiKit.MakeIconButton(panel, "CloseX", "×", 1, 1, 1, 1, -32, -24, 54, 54, () => _app.CloseOverlay(), BtnStyle.Ghost, 34);
 
@@ -388,7 +388,7 @@ namespace LumenLeap
             UiKit.AddOutline(intro, new Color(0.26f, 0.37f, 0.67f, 0.7f));
             var portrait = UiKit.TL(intro, "Portrait", 18, 11, 96, 96);
             UiKit.AddImage(portrait, Color.white, false, false, ArtLib.Spr("fish_portrait"));
-            UiKit.LabelTL(intro, "Headline", "你是「大肥鱼」，一位手持双刃的光轨跑者", 132, 12, 1040, 42, 31, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.LabelTL(intro, "Headline", "你是「鲸鱼娘」，一位手持双刃的光轨跑者", 132, 12, 1040, 42, 31, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.LabelTL(intro, "Lead", "自动向前奔跑，用键盘左右闪避。踩进虚空会失败；光块没有打中只显示 MISS，不会中断演奏。", 132, 56, 1050, 52, 22, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
             // three control cards
@@ -453,7 +453,7 @@ namespace LumenLeap
                 }
                 string body = "";
                 if (i == 0) body = "在光块抵达的瞬间按对应鼠标键。Perfect ±60ms、Great ±112ms、Good ±170ms；超时未打记 MISS 并中断连击，但游戏继续。";
-                else if (i == 1) body = "黄色箭头砖会自动把大肥鱼抛向空中，弧线固定 2 拍。空中光块只会出现在跳板的弧线上，落点必须踩到实心砖。";
+                else if (i == 1) body = "黄色箭头砖会自动把鲸鱼娘抛向空中，弧线固定 2 拍。空中光块只会出现在跳板的弧线上，落点必须踩到实心砖。";
                 else if (i == 2) body = "没有砖的格子就是虚空，踩到就会失败。掉落砖会坠入深渊，飞天砖会升上星海——它们都是跑过之后才会告别的舞台。";
                 else body = "内置制谱器：选择笔刷，点击节拍格放置蓝/红块、双色和弦、跳板与四种地砖状态。滚轮翻页、空格试听、F5 试玩、Ctrl+S 保存，也可修改 BPM 与曲名。";
                 var bodyT = UiKit.LabelTL(card, "Body", body, 22, 154, 256, 150, 19, new Color(0.76f, 0.82f, 0.95f), TextAnchor.UpperLeft, FontStyle.Normal, true);

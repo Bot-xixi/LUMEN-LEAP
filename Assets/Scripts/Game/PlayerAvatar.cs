@@ -5,15 +5,16 @@ namespace LumenLeap
     public enum AvatarMode { Idle, Run, Jump, Fall }
 
     /// <summary>
-    /// The DeepSeek-style blue whale "big fat fish" runner. Drawn with original
-    /// procedural sprites and equipped with a cyan left saber and red right saber.
+    /// The chibi blue-haired whale girl runner (redesigned from the user's
+    /// three-view sheet), equipped with a short cyan left saber and red right saber.
     /// </summary>
     public class PlayerAvatar : MonoBehaviour
     {
         public const float BodyScale = 0.52f;
         public const float BodyCenterY = 1.20f;
-        public const float HandOffsetX = 0.65f;
-        public const float HandOffsetY = 0.48f;
+        // Re-measured for the cutout whale-girl sprite (hands rest higher and closer to the body).
+        public const float HandOffsetX = 0.40f;
+        public const float HandOffsetY = 0.735f;
         private const float RestLeft = 24f;
         private const float RestRight = -24f;
         private const float SwingLeft = 154f;
@@ -61,7 +62,7 @@ namespace LumenLeap
             sr.sprite = ArtLib.SprPivot(tex, 0.5f, 0.11f);
             sr.sortingOrder = order;
             sr.color = Color.white;
-            float s = 0.30f;
+            float s = 0.20f;   // shortened sabers (was 0.30 -> ~1.28 world units including the hilt)
             go.transform.localScale = Vector3.one * s;
 
             var tip = new GameObject("Tip");

@@ -117,7 +117,7 @@ namespace LumenLeap
             sr.color = new Color(0f, 0f, 0.04f, 0.5f);
             sr.sortingOrder = 4;
             _avatar.BindShadow(sr);
-            _avatar.transform.localScale = Vector3.one * 1.08f;
+            _avatar.transform.localScale = Vector3.one * 1.16f;
         }
 
         private void BuildNotes()

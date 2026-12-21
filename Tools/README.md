@@ -4,7 +4,9 @@ All commands are run from the project root with Python 3.11+ (tested on Python 3
 
 | File | Purpose |
 |---|---|
-| `generate_art.py` | Draws every original PNG asset (fish runner, sabers, notes, tiles, UI, sky, logo, icon). |
+| `generate_art.py` | Draws the original PNG assets (sabers, notes, tiles, UI, sky, logo, icon). `make_fish_sprites()` now delegates to `prepare_whale_sprites.build_all()`. |
+| `prepare_whale_sprites.py` | Cuts the user-supplied whale-girl three-view sheet front view into a clean 512px sprite, clears enclosed white pockets, derives idle/run/jump/fail frames and builds the portrait badge. |
+| `Reference/whale_girl_three_views.jpg` | Archived user-provided reference sheet (1920×1080). |
 | `generate_audio.py` | Synthesises the three original songs (WAV) and all sound effects. |
 | `generate_charts.py` | Builds the three charts and runs a playability bot over them with the real lateral-speed, jump-arc and nearest-lane rules. |
 | `cdp_harness.py` | Dependency-free Chrome DevTools Protocol client (uses the installed Edge) for headless preview QA and screenshots. |
@@ -12,7 +14,8 @@ All commands are run from the project root with Python 3.11+ (tested on Python 3
 Regenerate content:
 
 ```powershell
-python Tools/generate_art.py
+python Tools/prepare_whale_sprites.py   # whale-girl cutout sprites + portrait
+python Tools/generate_art.py            # remaining art, logo & icon (calls the cutout builder too)
 python Tools/generate_audio.py
 python Tools/generate_charts.py
 ```

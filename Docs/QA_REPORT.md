@@ -1,6 +1,6 @@
 # QA 报告 · 鲸跃光轨 v1.0
 
-日期：2026-12-20（Asia/Shanghai）  
+日期：2026-12-20（初版）；2026-12-21（鲸鱼娘贴图改版，见 8.1 节）（Asia/Shanghai）  
 工程路径（交付）：`D:\github\鲸跃光轨`  
 工作副本：`C:\Users\13528\Documents\deepseek-harness\default-workspace\_build\鲸跃光轨`
 
@@ -104,7 +104,7 @@ D:/Unity/2022.3.56f1/Editor/Data/DotNetSdkRoslyn/csc.dll
 
 | 文件 | 内容 |
 |---|---|
-| `Screenshots/01_menu.png` | 主菜单：Logo、当前曲目卡片、3D 舞台上的大肥鱼与双刃 |
+| `Screenshots/01_menu.png` | 主菜单：Logo、当前曲目卡片、3D 舞台上的鲸鱼娘与双刃 |
 | `Screenshots/02_song_select.png` | 选曲界面（三首内置曲目） |
 | `Screenshots/03_how_to_play.png` | 玩法说明弹窗 |
 | `Screenshots/04_settings.png` | 设置弹窗（全部滑条/开关） |
@@ -113,6 +113,7 @@ D:/Unity/2022.3.56f1/Editor/Data/DotNetSdkRoslyn/csc.dll
 | `Screenshots/07_result_clear.png` | 全曲完成结算（S，Full Combo，166 Perfect） |
 | `Screenshots/08_result_failed.png` | 坠入虚空失败结算（F） |
 | `Screenshots/09_chart_editor_editing.png` | 制谱工坊编辑中：新放蓝/红光块与跳板、自动补落点提示 |
+| `Screenshots/10_character_sheet.png` | 改版后的鲸鱼娘 12 帧角色精灵表（待机、奔跑、跳跃、挥砍、失衡、头像、图标） |
 
 > 预览页面的菜单左下角标注 `BROWSER PREVIEW`，不冒充 Unity 构建。截图可在 README 与最终答复中预览。
 
@@ -142,6 +143,33 @@ StartPreview.bat
 ```
 
 （C# 编译用响应文件的内容由项目脚本临时生成，记录见 `Docs/compile_check.txt`；Unity 自己的 `-executeMethod` 导入/构建在许可证激活后由 `BuildWindows.bat` 执行。）
+
+## 8.1 角色贴图改版验收（2026-12-21）
+
+**需求**：用户提供 Q 版鲸鱼娘三视图，要求将游戏贴图改成该角色，并把光剑缩短；并补充「要是画不好就直接把我的图抠了拿去用」。
+
+**实际采用方案**：
+
+- 直接抠用三视图的**正面视图**。原图（`Tools/Reference/whale_girl_three_views.jpg`，1920×1080）存档入库。
+- `Tools/prepare_whale_sprites.py`：在 ROI (50,100)–(850,1045) 内做边界连通的白色背景泛洪，再取包含前视图角色的最大连通前景；裁剪包围盒为 **(128,134)–(710,968)，582×834 px**。该步骤自动排除左右侧/后视图、标题与虚线标注。
+- 等比缩放（高 474 px）并以脸部对称轴居中放入 512×512 透明画布（左 98，上 12，鞋底约 y=486，贴地）。角色脸部中心由原图抠出坐标换算到 x≈256。
+- 清除了四处被发卷/呆毛围住的白色背景残留（512 画布上分别 1117 / 348 / 279 / 182 像素，种子 `(215,41),(404,247),(408,302),(146,263)`）；围裙、头饰、袜子的服装白色未被波及。最终 `fish_idle_0.png` 约 102,008 个不透明像素。
+- 派生动作帧：`fish_idle_1` 下移 2px 的呼吸；`fish_run_0..3` 交替上移左右腿区块 7/0、2/6、0/7、6/2 px；`fish_jump` 双腿同时上移 12px；`fish_fail` 叠加 X 形双眼、张开的嘴与小汗滴；`fish_swing_blue/red` 沿用基准立绘。`fish_portrait.png` 与 `icon.png` 用新立绘重生成，徽章文字改为「鲸鱼娘 · 双刃」。
+- 已把界面、教程、README、设计与许可文档中的旧角色称呼全部改为「鲸鱼娘」。
+
+**光剑缩短与握点**：
+
+- Unity `PlayerAvatar`：光刃缩放 **0.30 → 0.20**（整张图高 1.92 → 1.28 世界单位，约短 33%）；主菜单角色展示缩放 1.08 → 1.16。
+- 浏览器试玩版：原 `bh = lenPx*1.07 + 12*hand.s*0.35` 中的第二项在 1080p 下会让光刃比 Unity 版本长出数倍，是旧预览中双刃异常巨大的主要原因。已改为与 Unity 一致的 `bh=6.4×0.20×hand.s`，按 0.11 轴心绘制，`bladeLen=1.14`；现在预览与 Unity 的光刃比例一致。
+- 握点按抠图后的真实手部位置重测：Unity `HandOffsetX 0.65→0.40`、`HandOffsetY 0.48→0.735`；预览 `handW = [x ± 0.40×scale, centerY − 0.465×scale]`。
+- 回归截图：`01_menu.png`、`06_gameplay_jump.png` 等全部重新拍摄；新增 `10_character_sheet.png` 角色精灵表。可直观看到光刃明显短于旧版且握在手中。
+
+**改版回归结果**：
+
+- 浏览器试玩版 3 首曲子再次全曲 Autoplay：94/94、166/166、329/329 全 Perfect，0 MISS，Full Combo，S，`window.__errors=[]`。
+- 截图流程（菜单、选曲、玩法、设置、制谱、腾空、通关结算、失败结算、编辑器加光块/跳板）全程无 JS 异常。
+- 资源：鲸鱼娘贴图 512×512 RGBA PNG；`fish_idle_0` 尺寸与文件名不变，Unity 代码只需上述握点/缩放常量更新，无其它资源引用变化。
+- Unity 3 组 Roslyn 静态编译再次全部 exit 0、无诊断（见 `Docs/compile_check.txt`，已刷新为 2026-12-21）。Unity 运行时实机验证仍受许可证限制，状态与上文相同。
 
 ## 9. 结论
 
