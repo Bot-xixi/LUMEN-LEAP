@@ -465,6 +465,8 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
 - **奔跑速度** `LoadSettings` 与 `RunnerGame.Initialize` 同时由 0.6–1.6 改 0.5–3.0；设置滑条 min0.5/max3.0；
   `Initialize` 的 `_runMul` 也同步新范围。地砖网格间距本来乘 `_runMul`，现把 Body 深度 `1.94*_runMul`、TopFace 深度
   `1.94*_runMul`、DropMark 深度、跳板箭头 z 也乘 `_runMul`；`1.00×` 时 1.94×1.94 方形；`0.5×` 压扁、`3.0×` 拉长。
+  旧存档加载时做一次性速度刻度迁移（`ll_v4_runbase`）：旧值 `<1.0`（约0.8–0.9，旧方形观感的手感值）重设为新 `1.00×` 方形基准；
+  此后滑条按新刻度 0.50–3.00 自由调整。本轮最终截图里奔跑速度显示 1.00×（灵敏度仍是用户之前的 2.40×，未改）。
 - **长条起手水晶消失**：`StartHold` 设 `nv.state=3` 后立即 `nv.go.SetActive(false)`。`UpdateHoldRibbon` 仍用 `nv.state==3`
   更新光带；`UpdateNotesVisuals` 对非激活 go 设位置无影响。`shot_06_hold.png` 可对照。
 - **暂停继续 3 秒倒计时**：`ResumeGame` 不立刻 `ResumeAudio()`，改调 `Runner.BeginResumeCountdown()`。

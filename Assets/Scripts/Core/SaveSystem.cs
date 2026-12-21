@@ -215,6 +215,15 @@ namespace LumenLeap
             _settings.sfx = Mathf.Clamp01(_settings.sfx);
             _settings.offsetMs = Mathf.Clamp(_settings.offsetMs, -120f, 120f);
             _settings.runSpeed = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.5f, 3.0f);
+            // v4 speed re-base (one-time): old tuning below 1.0 (the ~0.8-0.9 setting where the old deck looked
+            // square-ish) becomes the new 1.00x square-tile reference. Slider afterwards stays 0.5..3.0.
+            if (PlayerPrefs.HasKey("ll_runspeed") && PlayerPrefs.GetInt("ll_v4_runbase", 0) == 0)
+            {
+                if (_settings.runSpeed < 1.0f) _settings.runSpeed = 1.0f;
+                PlayerPrefs.SetInt("ll_v4_runbase", 1);
+                PlayerPrefs.SetFloat("ll_runspeed", _settings.runSpeed);
+                PlayerPrefs.Save();
+            }
             _settings.leftKey1 = MoveKeys.Parse(_settings.leftKey1, KeyCode.A).ToString();
             _settings.leftKey2 = MoveKeys.Parse(_settings.leftKey2, KeyCode.LeftArrow).ToString();
             _settings.rightKey1 = MoveKeys.Parse(_settings.rightKey1, KeyCode.D).ToString();

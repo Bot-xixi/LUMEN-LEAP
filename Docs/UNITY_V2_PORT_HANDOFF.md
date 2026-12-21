@@ -117,6 +117,7 @@
   （曾把腾空区 note height 改2.45，但 autoplay 的 autoTargets 只收录 height<1.9 的音符 → overclock-high 会漏 lane4 beat106；
   最终把 lumen beat102 / overclock beat106 的 height 恢复 1.32，重跑分别 85/85 与167/167 V+。）
 - **手感**：runSpeed 范围 0.5–3.0（LoadSettings + RunnerGame.Initialize）；地砖/顶面/落点标记/跳板箭头 z 尺寸 × `_runMul`（1.0×=1.94 方形）；
+  一次性迁移 `ll_v4_runbase`：旧值 <1.0（用户旧方形手感约0.88）→新1.00×方形基准（确保打开就是1.00×）。
   StartHold 立即 `nv.go.SetActive(false)`；ResumeGame→`Runner.BeginResumeCountdown()` 3秒→3/2/1（sfx_count）+GO（sfx_start）→ResumeAudio；
   跳板宽度改为 `|dx| <= 1.94*1.2*0.5=1.164`（去掉 nearest==lane 限制）。
 - **光剑** PlayerAvatar：背面 HandOffsetXBack=0.88（正面仍0.64），BladeScale 0.24（原0.20），BackRest=32，背面 swing 目标 ±72（正面 -34/34 不变）；
