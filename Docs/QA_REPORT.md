@@ -263,6 +263,13 @@ StartPreview.bat
 - **光剑透视**：重写 `drawHero`。①剑尖 tipW 改由「静止侧举」与「向前峰值 (x 向中间收拢, y 略抬, z + 0.92*bladeLen)」按攻击进度 lerp，并用投影后的 `lenPx` 反算图片高度，所以朝前刺出时透视缩短；②剑图片用 `drawImage(img, 0,0, w, h*0.89, ...)` 裁掉底部 11% 手柄，只画剑刃；③为保持向前挥砍时能看见剑光，剑刃在人物 sprite 之后叠加绘制，但柄已裁掉；不再出现戳在身外的手柄。静止与峰值截图在 `_logs/sword_rest.png` / `_logs/sword_peak.png`（仅 QA）。
 - 回归：全曲 Autoplay 三首仍为 96/96、168/168、331/331 全 Perfect / Full Combo / S / 1,000,000，无 JS 异常。
 
+### 8.4.3 第三轮反馈修正（同日）
+
+- **光球/剑透视“仍存在”的原因：窗口缓存的旧 index.html**。之前只给 JS/CSS 的 URL 加了版本号，但快捷方式仍打开同一个 `Preview/index.html?appwin=1`，Edge 窗口复用了旧 HTML（旧脚本地址），所以又跑回旧 `drawSlashFX` 光团与旧剑姿。修正：`create_shortcuts.ps1` 的快捷方式 URL 改为 `Preview/index.html?appwin=1&build=20261221g`，`index.html` 增加 no-cache meta、脚本带版本 `?v=20261221g`；重新生成 `LumenLeap.lnk`/`鲸跃光轨.lnk` 并重开窗口。以后再改资源应同步递增 `build` 与 `?v=`。
+- **静态倒计时**：主曲目倒计时不再让 beat 从 −4 跑：createGame 时 beat/z 保持起跑点、`countdownLeft=4*spb`；updateGame 仅在 running 时 `stageTime+=dt`（倒计时期间冻结场景时间）。倒计时分支只递减 countdownLeft、显示数字，不调用 updateCamera；初始相机直接取运行机位（camPos=[px*.42,6.95,z−8.7*runMul], look=[px*.56,1.32,z+8*runMul], fov=运行公式初值）。实测倒计时 t0、+0.24s、+0.84s：beat=0,z=0,cam=(0,6.95,−8.7),look=(0,1.32,8),fov=58.81,stageTime=0,playerY=0 完全一致，只有 countdownLeft 递减；GO 后机位连续跟跑，无 cut/无过渡摆动。
+- 带完整倒计时的三首 Autoplay 仍全部 Perfect / Full Combo / S / 1,000,000（96/96、168/168、331/331），无异常。
+- 另已确认删除 `drawSlashFX` 调用、剑姿改动确实进入 D 仓库（commit 5f6b989 ⇒ 本轮再以 build=20261221g 强制新 HTML）。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版，功能完整，三首曲目、完整 UI 流程与制谱器已通过端到端测试。

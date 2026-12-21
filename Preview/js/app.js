@@ -609,9 +609,10 @@
     allNotes.sort((a, b) => a.beat - b.beat || a.lane - b.lane || a.color - b.color);
     g.notes = allNotes.map((n, i) => ({ data: deepCopy(n), state: 'pending', stateTime: 0, phase: i * 0.73, mainColor: n.color === 0 ? COL.cyan : COL.red }));
     g.totalNotes = g.notes.length;
-    g.camPos = [g.playerX * 0.36, 6.45, g.z - 8.25 * runMul]; g.camLook = [g.playerX * 0.48, 1.52, g.z + 7.2 * runMul]; g.camFov = 55.5;
+    // Initial camera already equals the running camera at beat 0 -> no angle/view transition at GO.
+    g.camPos = [g.playerX * 0.42, 6.95, g.z - 8.7 * runMul]; g.camLook = [g.playerX * 0.56, 1.32, g.z + 8.0 * runMul]; g.camFov = 57 + clamp((g.speed * runMul - 7) * 1.18, -1, 3.8);
     g.skipCountdown = !!opts.skipCountdown || opts.isTest || startBeat > 0.001;
-    if (!g.skipCountdown) { g.runTime = -4 * spb; g.chartTime = g.startSec + g.runTime; g.beat = g.chartTime / spb; g.running = false; }
+    if (!g.skipCountdown) { g.runTime = 0; g.chartTime = g.startSec; g.beat = g.startBeat; g.running = false; g.countdownLeft = 4 * spb; }
     else { g.running = true; g.runTime = 0; g.chartTime = spbStart; g.beat = startBeat; g.prevBeat = startBeat; }
     g.introY = 0;
     g.showIntroDeck = !g.skipCountdown;
@@ -942,7 +943,7 @@
   }
 
   function updateGame(g, dt) {
-    g.stageTime += dt;
+    if (g.running) g.stageTime += dt; // 倒计时期间场景时间冻结：画面完全静止，只有倒计时数字在动
     // particle physics
     for (let i = g.particles.length - 1; i >= 0; i--) {
       const p = g.particles[i]; p.life -= dt; if (p.life <= 0) { g.particles.splice(i, 1); continue; }
@@ -959,9 +960,9 @@
     if (g.audio) g.audio.volume = clamp(app.settings.master * app.settings.music * (g.falling ? Math.max(0.15, 0.8 - g.fallTime) : 0.92), 0, 1);
 
     if (!g.running) {
-      // 不再做入场掉落：倒计时定格在已铺好的出发地砖上，直接进入 3-2-1-GO。
-      g.runTime += dt; g.chartTime = g.startSec + g.runTime; g.beat = g.chartTime / g.spb; g.z = g.zOfBeat(g.beat);
-      const remaining = -g.runTime / g.spb;
+      // 倒计时：世界/角色/相机全部静止，不跑时钟、不摆动镜头；只消耗倒计时数字。
+      g.countdownLeft = Math.max(0, (g.countdownLeft || 0) - dt);
+      const remaining = g.countdownLeft / g.spb;
       if (remaining > 0) {
         const phase = clamp(Math.floor(remaining - 0.0001), 0, 3);
         if (phase !== g.countdownLast) {
@@ -970,10 +971,9 @@
           playSfx(phase === 0 ? 'sfx_start' : 'sfx_count', phase === 0 ? 0.7 : 0.62);
         }
       }
-      if (g.runTime >= 0) {
-        g.runTime = 0; g.chartTime = g.startSec; g.beat = g.startBeat; g.prevBeat = g.startBeat; g.z = g.zOfBeat(g.beat); g.running = true; g.introY = 0; startAudioNow(g);
+      if (g.countdownLeft <= 0) {
+        g.countdownLeft = 0; g.runTime = 0; g.chartTime = g.startSec; g.beat = g.startBeat; g.prevBeat = g.startBeat; g.z = g.zOfBeat(g.beat); g.running = true; g.introY = 0; startAudioNow(g);
       }
-      updateCamera(g, dt);
       return;
     }
     if (g.finished) {
