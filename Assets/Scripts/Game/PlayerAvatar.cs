@@ -5,8 +5,10 @@ namespace LumenLeap
     public enum AvatarMode { Idle, Run, Jump, Fall }
 
     /// <summary>
-    /// The chibi blue-haired whale girl runner (redesigned from the user's
-    /// three-view sheet), equipped with a short cyan left saber and red right saber.
+    /// The chibi blue-haired whale girl runner (cut out from the user's
+    /// three-view sheet). Gameplay shows her REAR view because the camera runs
+    /// behind her; the main menu uses a front-facing showcase idle pose.
+    /// Equipped with a short cyan left saber and red right saber.
     /// </summary>
     public class PlayerAvatar : MonoBehaviour
     {
@@ -15,6 +17,10 @@ namespace LumenLeap
         // Re-measured for the cutout whale-girl sprite (hands rest higher and closer to the body).
         public const float HandOffsetX = 0.40f;
         public const float HandOffsetY = 0.735f;
+        public const float HandOffsetYBack = 0.631f;  // rear cutout is lowered by BackBodyDrop
+        public const float BackBodyDrop = -0.104f;    // 20 sprite px in world units
+        /// <summary>True only for the menu stage: front-facing portrait showcase, never runs backwards.</summary>
+        public bool FrontShowcase = false;
         private const float RestLeft = 24f;
         private const float RestRight = -24f;
         private const float SwingLeft = 154f;
@@ -185,33 +191,43 @@ namespace LumenLeap
                 rightAngle = Mathf.Lerp(RestRight, SwingRight, p);
             }
             ApplyAngles(leftAngle, rightAngle);
+            float handY = FrontShowcase ? HandOffsetY : HandOffsetYBack;
+            if (_bladeL != null) _bladeL.transform.localPosition = new Vector3(-HandOffsetX, handY, 0f);
+            if (_bladeR != null) _bladeR.transform.localPosition = new Vector3(HandOffsetX, handY, 0f);
 
             // sprite + procedural bounce
             float bob = 0f;
+            string prefix = FrontShowcase ? "fish_" : "fish_back_";
             if (_atkL >= 0f && _atkL < 0.17f)
             {
-                SetBodySprite("fish_swing_blue");
+                SetBodySprite(prefix + "swing_blue");
             }
             else if (_atkR >= 0f && _atkR < 0.17f)
             {
-                SetBodySprite("fish_swing_red");
+                SetBodySprite(prefix + "swing_red");
+            }
+            else if (FrontShowcase)
+            {
+                // Menu display pose: faces the player and idles (no running towards camera).
+                SetBodySprite(_animTime % 4.1f > 3.92f ? "fish_idle_1" : "fish_idle_0");
+                bob = Mathf.Sin(_animTime * 2.2f) * 0.028f;
             }
             else
             {
                 switch (_mode)
                 {
                     case AvatarMode.Fall:
-                        SetBodySprite("fish_fail");
+                        SetBodySprite("fish_back_fail");
                         break;
                     case AvatarMode.Jump:
-                        SetBodySprite("fish_jump");
+                        SetBodySprite("fish_back_jump");
                         break;
                     case AvatarMode.Run:
-                        SetBodySprite("fish_run_" + (Mathf.FloorToInt(_animTime * 11f) & 3));
+                        SetBodySprite("fish_back_run_" + (Mathf.FloorToInt(_animTime * 11f) & 3));
                         bob = Mathf.Abs(Mathf.Sin(_animTime * 17.27f)) * 0.035f;
                         break;
                     default:
-                        SetBodySprite(_animTime % 4.1f > 3.92f ? "fish_idle_1" : "fish_idle_0");
+                        SetBodySprite(_animTime % 4.1f > 3.92f ? "fish_back_idle_1" : "fish_back_idle_0");
                         bob = Mathf.Sin(_animTime * 2.2f) * 0.028f;
                         break;
                 }
@@ -229,7 +245,7 @@ namespace LumenLeap
             }
             transform.localRotation = Quaternion.Lerp(transform.localRotation, Quaternion.Euler(0f, 0f, rotZ), 1f - Mathf.Exp(-dt * 16f));
             transform.localPosition = new Vector3(_sway * 0.55f, _bodyBob, 0f);
-            _body.transform.localPosition = new Vector3(0f, BodyCenterY, 0f);
+            _body.transform.localPosition = new Vector3(0f, BodyCenterY + (FrontShowcase ? 0f : BackBodyDrop), 0f);
             _body.transform.localScale = Vector3.one * BodyScale;
 
             if (_shadow != null)

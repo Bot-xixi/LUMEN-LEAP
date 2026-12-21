@@ -1,6 +1,6 @@
 # QA 报告 · 鲸跃光轨 v1.0
 
-日期：2026-12-20（初版）；2026-12-21（鲸鱼娘贴图改版，见 8.1 节）（Asia/Shanghai）  
+日期：2026-12-20（初版）；2026-12-21（鲸鱼娘贴图改版 8.1 节；第三人称朝向修正 8.2 节）（Asia/Shanghai）  
 工程路径（交付）：`D:\github\鲸跃光轨`  
 工作副本：`C:\Users\13528\Documents\deepseek-harness\default-workspace\_build\鲸跃光轨`
 
@@ -109,7 +109,7 @@ D:/Unity/2022.3.56f1/Editor/Data/DotNetSdkRoslyn/csc.dll
 | `Screenshots/03_how_to_play.png` | 玩法说明弹窗 |
 | `Screenshots/04_settings.png` | 设置弹窗（全部滑条/开关） |
 | `Screenshots/05_chart_editor.png` | 制谱工坊：128 BPM 主题曲 36–42 拍的跳板、空中光块、虚空、掉落/飞天砖 |
-| `Screenshots/06_gameplay_jump.png` | 演奏中：128 BPM 主题曲，跳板腾空瞬间，HUD/判定/角色/光块/金粒子 |
+| `Screenshots/06_gameplay_jump.png` | 演奏中：128 BPM 主题曲，跳板腾空瞬间（第三人称**背影**：长卷发、鲸尾与双刃），HUD/判定/光块/金粒子 |
 | `Screenshots/07_result_clear.png` | 全曲完成结算（S，Full Combo，166 Perfect） |
 | `Screenshots/08_result_failed.png` | 坠入虚空失败结算（F） |
 | `Screenshots/09_chart_editor_editing.png` | 制谱工坊编辑中：新放蓝/红光块与跳板、自动补落点提示 |
@@ -170,6 +170,26 @@ StartPreview.bat
 - 截图流程（菜单、选曲、玩法、设置、制谱、腾空、通关结算、失败结算、编辑器加光块/跳板）全程无 JS 异常。
 - 资源：鲸鱼娘贴图 512×512 RGBA PNG；`fish_idle_0` 尺寸与文件名不变，Unity 代码只需上述握点/缩放常量更新，无其它资源引用变化。
 - Unity 3 组 Roslyn 静态编译再次全部 exit 0、无诊断（见 `Docs/compile_check.txt`，已刷新为 2026-12-21）。Unity 运行时实机验证仍受许可证限制，状态与上文相同。
+
+## 8.2 第三人称朝向修正（2026-12-21 晚）
+
+**反馈**：用户指出「奔跑的第三人称不应该只能看到背影吗，你为什么是倒着跑的」。这是正确的：`RunnerGame` 相机在角色身后（z 更小），角色朝 +Z 前进，镜头本应看到背面；但 8.1 版把三视图的**正面**当作奔跑帧，导致角色面向镜头倒退跑。
+
+**修复内容**：
+
+- 三视图最右端的**背面视图**直接抠图：ROI (1180,70)–(1920,1080) 白底泛洪 → 包含背面角色的最大连通前景，bbox **(1282,140)–(1802,1023)，520×883 px**；等比缩放 .568345，轴心 x=256，底边对齐画布（top=10, left=108）。清底后背面基准不透明像素约 90,962 px。
+- 清除背面发卷内与腿间的 5 处白底：512 画布上 (142,243) 360px、(360,240) 337px、(126,296) 202px、(377,297) 158px、(241,439) 85px；保留头饰、鲸鳍耳下侧、衬裙与白袜的服装白色。
+- 新增 10 个背影精灵：`fish_back_idle_0/1`、`fish_back_run_0..3`、`fish_back_jump`、`fish_back_swing_blue`、`fish_back_swing_red`、`fish_back_fail`。背面奔跑因为鲸尾遮住双腿，采用 ±1.6°/±0.4° 的整身摆动 + 两帧上抬 3px 的起伏，不再使用切断尾巴的抬腿矩形。
+- **朝向分流**：Unity `PlayerAvatar.FrontShowcase` 默认 `false` → 游戏内 `prefix="fish_back_"`（Idle/Run/Jump/Fall/Attack 全用背影）；`MenuStage` 设 `FrontShowcase=true` 且 `AvatarMode.Idle` → 主菜单只用正面待机构图（`fish_idle_0/1`），不再有“面向镜头奔跑”。预览版 `drawHero(..., backView)` 由游戏调用传 `true`、主菜单传 `false` 并使用 `'idle'` 姿态；`ASSET_NAMES` 预加载全部背面精灵。
+- **地面与握点**：背面鲸尾长于脚底，背面图底边对齐后鞋底比正面高约 20px。Unity `BackBodyDrop=-0.104f`、预览 `bodyDrop=20×spH/512` 把背面人物下移，使鞋底回到 y≈486 的地面线（鲸尾自然垂到脚下）；背面握剑 Y 锚点 Unity 用 `HandOffsetYBack=0.631`，预览用相对躯干中心的 −0.569（X 仍 ±0.40）。正面展示仍用 0.735 / −0.465。
+- `Assets/Editor/LumenLeapBuild.cs` 的必需美术检查已加入全部新背面精灵（以及 `fish_idle_1`）；三视图原图存档不变。
+
+**回归结果**：
+
+- 三首曲目再次全曲 Autoplay：**霓虹起跑 94/94、鲸跃光轨 166/166、超频星海 329/329 全 Perfect，0 MISS，Full Combo，S，JS 错误 0**（背面渲染不影响逻辑，确认无加载/运行时异常）。
+- 预览截图：`01_menu.png` 为正面待机展示；`06_gameplay_jump.png` 清楚显示游戏中为背面（长卷发、女仆头饰后部、鲸尾、双刃）；`Screenshots/10_character_sheet.png` 已更新为「第三人称背影版」，展示 9 个背面实机帧 + 菜单正面展示 + 头像/图标。
+- 浏览器流程回归：菜单 / 倒计时 / 待机 / 奔跑 / 腾空 / 蓝红挥砍 / 失败 / 通关 / 暂停 / 制谱器截图流程 `window.__errors=[]`。
+- Unity 3 组 Roslyn 静态编译再次 exit 0、无诊断（`Docs/compile_check.txt` 已刷新）；Unity Editor Play Mode/构建仍因许可证未实机执行。
 
 ## 9. 结论
 

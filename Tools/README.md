@@ -5,7 +5,7 @@ All commands are run from the project root with Python 3.11+ (tested on Python 3
 | File | Purpose |
 |---|---|
 | `generate_art.py` | Draws the original PNG assets (sabers, notes, tiles, UI, sky, logo, icon). `make_fish_sprites()` now delegates to `prepare_whale_sprites.build_all()`. |
-| `prepare_whale_sprites.py` | Cuts the user-supplied whale-girl three-view sheet front view into a clean 512px sprite, clears enclosed white pockets, derives idle/run/jump/fail frames and builds the portrait badge. |
+| `prepare_whale_sprites.py` | Cuts the user-supplied whale-girl sheet into clean 512px sprites: the front view for the menu idle showcase/portrait, and the **back view for the in-game third-person runner** (`fish_back_*.png`), clears enclosed white pockets, derives idle/run/jump/fail frames and builds the portrait badge. |
 | `Reference/whale_girl_three_views.jpg` | Archived user-provided reference sheet (1920×1080). |
 | `generate_audio.py` | Synthesises the three original songs (WAV) and all sound effects. |
 | `generate_charts.py` | Builds the three charts and runs a playability bot over them with the real lateral-speed, jump-arc and nearest-lane rules. |

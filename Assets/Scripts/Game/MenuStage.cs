@@ -39,7 +39,10 @@ namespace LumenLeap
             BuildNotes();
             BuildMotes();
             SetupCamera();
-            _avatar.SetMode(AvatarMode.Run);
+            // The menu is a front-facing character showcase (idle); running in
+            // gameplay uses the rear-view sprites because the camera is behind her.
+            _avatar.FrontShowcase = true;
+            _avatar.SetMode(AvatarMode.Idle);
         }
 
         private void BuildRunway()

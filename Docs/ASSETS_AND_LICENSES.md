@@ -8,7 +8,7 @@
 
 | 资产 | 文件/位置 | 制作方式 |
 |---|---|---|
-| Q 版鲸鱼娘角色（待机×2、奔跑×4、跳跃、蓝/红挥砍、坠落、头像徽章） | `Assets/Resources/Art/fish_*.png` | 用户提供的三视图正面视图直接抠图；`Tools/prepare_whale_sprites.py` 负责透明背景、清除发卷内白块、居中缩放、派生动作帧，`generate_art.py` 生成徽章/图标 |
+| Q 版鲸鱼娘角色（正面展示×2 待机 + 背面实机：待机×2、奔跑×4、跳跃、蓝/红挥砍、坠落、头像徽章） | `Assets/Resources/Art/fish_*.png`、`fish_back_*.png` | 用户提供的三视图抠图：正面用于主菜单待机展示/头像/图标，**背面视图用于第三人称游戏内奔跑**；`Tools/prepare_whale_sprites.py` 负责透明背景、清除发卷内白块、居中缩放、派生动作帧，`generate_art.py` 生成徽章/图标 |
 | 蓝刃/红刃精灵（含剑柄、光晕、剑刃核心） | `blade_blue.png`, `blade_red.png` | `make_blade()` |
 | 蓝色/红色光块六边形晶石 | `note_blue.png`, `note_red.png` | `make_glows_and_sprites()` |
 | 地砖顶面、跳板箭头、发光/星光/光环 | `tile_top.png`, `jump_pad.png`, `glow_soft.png`, `spark.png`, `ring.png` | 程序化渐变、噪声与多边形 |
@@ -62,6 +62,7 @@
 
 - 2026-12-21 用户提供了 Q 版鲸鱼娘的三视图（正/侧/后）并明确表示「你要是画不好就直接把我的图抠了拿去用」。最终角色精灵改为直接抠用该图：原始文件存档于 `Tools/Reference/whale_girl_three_views.jpg`（1920×1080，293,663 字节，由用户在对话中提供）。
 - `Tools/prepare_whale_sprites.py` 从正面视图抠出 582×834 前景（去除背景、虚线标注与其它视角），清除四处发卷内部残留白底，等比缩放居中到 512×512；`fish_idle_1`、`fish_run_0..3`、`fish_jump`、`fish_fail` 是由正面基准派生的动态帧（腿部区块位移、X 眼/张口/汗滴叠加），`fish_swing_blue/red` 沿用正面基准。头像徽章、应用图标已用新立绘重新生成。
+- **背面视图（第三人称）**：同图最右侧背面视图也被直接抠用——原始前景 520×883（全局 (1282,140)–(1802,1023)），清除五处发卷/腿间白底，同比例缩放、底边对齐 512 画布。`fish_back_idle_0/1`、`fish_back_run_0..3`、`fish_back_jump`、`fish_back_swing_blue/red`、`fish_back_fail` 是游戏内实际使用的背影精灵；因为镜头在角色身后，它们才是正确的第三人称朝向。正面奔跑/跳跃帧保留备用，主菜单只用正面待机展示，不再面向镜头奔跑。详见 `Docs/DESIGN.md` 3.5 节与 `Docs/QA_REPORT.md` 8.2 节。
 - 先前为该项目绘制的程序化「蓝鲸大肥鱼」及后续程序化「鲸鱼娘」草稿均未再作为游戏贴图使用；`draw_whale_girl()` 程序化函数保留在 `generate_art.py` 作为未启用的备用美术方向。
 - 该三视图由用户提供，本项目按用户授权将其用于本游戏的贴图；若需公开或商业发布，请自行确认该角色原画的版权归属与使用范围。本项目与 DeepSeek 官方没有关联、赞助或背书关系；DeepSeek 名称及相关商标归其权利人所有。
 - 预览与相关文档中仍使用 `fish_*` 文件名、`FatFishHero` 等内部标识符，这是为了保持 Unity 工程与旧代码的兼容，不影响界面与角色显示（界面文案已全部改为「鲸鱼娘」）。

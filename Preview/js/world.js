@@ -6,7 +6,10 @@
   const IMG = window.IMG = {};
   const ASSET_NAMES = ['logo', 'fish_portrait', 'mouse_blue', 'mouse_red', 'note_blue', 'note_red', 'tile_top', 'jump_pad',
     'glow_soft', 'spark', 'ring', 'fish_idle_0', 'fish_idle_1', 'fish_run_0', 'fish_run_1', 'fish_run_2', 'fish_run_3',
-    'fish_jump', 'fish_swing_blue', 'fish_swing_red', 'fish_fail', 'blade_blue', 'blade_red', 'sky_panorama', 'ui_circle', 'ui_circle_outline'];
+    'fish_jump', 'fish_swing_blue', 'fish_swing_red', 'fish_fail',
+    'fish_back_idle_0', 'fish_back_idle_1', 'fish_back_run_0', 'fish_back_run_1', 'fish_back_run_2', 'fish_back_run_3',
+    'fish_back_jump', 'fish_back_swing_blue', 'fish_back_swing_red', 'fish_back_fail',
+    'blade_blue', 'blade_red', 'sky_panorama', 'ui_circle', 'ui_circle_outline'];
   const ART_BASE = '../Assets/Resources/Art/';
   window.assetsReady = new Promise((resolve) => {
     let left = ASSET_NAMES.length;
@@ -169,7 +172,7 @@
   // =====================================================================
 
   const HERO_BASE_H = 2.62;
-  function drawHero(ctx, cam, x, y, z, scaleXY, pose, attackL, attackR, stageTime, fallRot, shadowY, trail) {
+  function drawHero(ctx, cam, x, y, z, scaleXY, pose, attackL, attackR, stageTime, fallRot, shadowY, trail, backView) {
     // shadow at ground
     const sh = project(cam, [x, 0.03, z]);
     if (sh) {
@@ -184,17 +187,22 @@
     const pc = project(cam, [x, centerY, z]);
     if (!pc) return;
     const spH = 2.62 * scaleXY * pc.s;
-    let spriteName = 'fish_idle_0';
-    if (pose === 'fail') spriteName = 'fish_fail';
-    else if (pose === 'jump') spriteName = 'fish_jump';
-    else if (pose === 'swing_blue') spriteName = 'fish_swing_blue';
-    else if (pose === 'swing_red') spriteName = 'fish_swing_red';
-    else if (pose === 'run') spriteName = 'fish_run_' + (Math.floor(stageTime * 11) & 3);
-    else spriteName = (stageTime % 4.1) > 3.92 ? 'fish_idle_1' : 'fish_idle_0';
+    // Gameplay camera is behind the runner -> use the rear-view cutout.
+    // The main menu is a front-facing showcase (idle), not a run cycle.
+    const prefix = backView ? 'fish_back_' : 'fish_';
+    let spriteName = prefix + ((stageTime % 4.1) > 3.92 ? 'idle_1' : 'idle_0');
+    if (pose === 'fail') spriteName = prefix + 'fail';
+    else if (pose === 'jump') spriteName = prefix + 'jump';
+    else if (pose === 'swing_blue') spriteName = prefix + 'swing_blue';
+    else if (pose === 'swing_red') spriteName = prefix + 'swing_red';
+    else if (pose === 'run') spriteName = prefix + 'run_' + (Math.floor(stageTime * 11) & 3);
     const swing = pose === 'swing_blue' ? -0.10 : (pose === 'swing_red' ? 0.10 : 0);
     const bobPx = (pose === 'run' ? Math.abs(Math.sin(stageTime * 17.27)) * 0.035 : (pose === 'idle' ? Math.sin(stageTime * 2.2) * 0.028 : 0)) * pc.s;
     ctx.save();
-    ctx.translate(pc.x + swing * 0.55 * pc.s, pc.y - bobPx);
+    // The rear cutout includes a hanging tail and is bottom-aligned to the canvas;
+    // lower it 20 sprite px so the shoes reach the same ground line as the front view.
+    const bodyDrop = backView ? 20 * spH / 512 : 0;
+    ctx.translate(pc.x + swing * 0.55 * pc.s, pc.y - bobPx + bodyDrop);
     if (fallRot) ctx.rotate(fallRot);
     blit(ctx, IMG[spriteName], 0, 0, spH, spH, 0);
     ctx.restore();
@@ -217,8 +225,8 @@
     const bladeLen = 1.14 * scaleXY;   // hand -> glowing tip; matches Unity's shortened blade (was drawn ~6 units long before)
     function drawBlade(side, ang, timer) {
       const sign = side === 0 ? -1 : 1;
-      const handW = [x + sign * 0.40 * scaleXY, centerY - 0.465 * scaleXY, z];
-      // hand anchor for the whale-girl cutout: body centre 1.20 above feet, hands at root+0.735
+      const handW = [x + sign * 0.40 * scaleXY, centerY - (backView ? 0.569 : 0.465) * scaleXY, z];
+      // grips: front hands at root+0.735; rear sprite is lowered 0.104 => root+0.631
       const hand = project(cam, handW);
       if (!hand) return;
       const rad = ang * Math.PI / 180;
@@ -312,7 +320,7 @@
       drawNote(ctx, cam, n[0], n[1] + Math.sin(t * 2.1 + i * 0.97) * 0.13, n[2], n[3], 1 + 0.04 * Math.sin(t * 3 + i), 1);
     }
     // hero
-    drawHero(ctx, cam, 1.0, 0, 2.0, 1.16, 'run', -1, -1, t, 0, 0, null);
+    drawHero(ctx, cam, 1.0, 0, 2.0, 1.16, 'idle', -1, -1, t, 0, 0, null, false);
 
     // warm hero spotlight ring
     const sp = project(cam, [1.0, 0.035, 2.0]);
@@ -464,7 +472,7 @@
     else if (g.attack[1] >= 0 && g.attack[1] < 0.17) pose = 'swing_red';
     const fallRot = g.falling ? clamp(g.fallTime * 1.35, 0, 1) * (-0.56) + Math.sin(g.stageTime * 13) * 0.06 : 0;
     drawHero(ctx, cam, g.playerX, g.playerY, g.z, 1.0, pose,
-      g.attack[0], g.attack[1], g.stageTime, fallRot, 0, g.trails);
+      g.attack[0], g.attack[1], g.stageTime, fallRot, 0, g.trails, true);
   }
 
   window.World = { W, H, drawMenu, drawGame, makeCamera, project, drawNote, drawHero, drawTile, drawSky, COL };

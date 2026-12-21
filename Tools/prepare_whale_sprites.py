@@ -32,6 +32,8 @@ REF = ROOT / "Tools" / "Reference" / "whale_girl_three_views.jpg"
 # Region of the front view on the 1920x1080 three-view sheet
 ROI = (50, 100, 850, 1045)
 FRONT_SEED_GLOBAL = (360, 540)
+BACK_ROI = (1180, 70, 1920, 1080)
+BACK_SEED_GLOBAL = (1550, 500)
 
 # Front-view cutout (582x834) placement: visible height 474px, feet at y~486
 TARGET_H = 474
@@ -42,16 +44,28 @@ AXIS_RAW = 277.3          # face symmetry axis inside the cutout
 # top ahoge loop, right hair gaps (upper/lower), left hair gap
 HOLE_SEEDS = [(215, 41), (404, 247), (408, 302), (146, 263)]
 
+# Back view (for the third-person camera): the bbox is 520x883.  It is kept at
+# the same character scale as the front sprite; its long tail fluke makes the
+# figure taller, so it is bottom-aligned to the canvas (feet are slightly above
+# the ground; the player code lowers the back sprite by BACK_BODY_DROP world
+# units so the shoes touch the ground and the tail hangs below the feet).
+BACK_TARGET_H = 474
+BACK_TOP = 10
+BACK_AXIS_RAW = 260.0
+BACK_HOLE_SEEDS = [(142, 243), (360, 240), (126, 296), (377, 297), (241, 439)]
+BACK_BODY_DROP_PX = 20       # 20px lower => shoes touch the lane, tail overhangs below
+BACK_BODY_DROP_WORLD = 0.104 # 20/512 * BodyScale*5.12 (2.6624)
+
 # leg rectangles on the final 512 canvas (below the petticoat hem)
 LEG_L = (201, 254, 440, 512)
 LEG_R = (257, 311, 440, 512)
 
 
-def extract_front_view() -> Image.Image:
-    """Cut the front-view character out of the sheet at native resolution."""
+def extract_view(roi_box, seed_global, label) -> Image.Image:
+    """Cut one full-body view out of the sheet at native resolution."""
     ref = Image.open(REF).convert("RGB")
     arr = np.asarray(ref).astype(np.int16)
-    rx0, ry0, rx1, ry1 = ROI
+    rx0, ry0, rx1, ry1 = roi_box
     roi = arr[ry0:ry1, rx0:rx1]
     h, w = roi.shape[:2]
     mx, mn = roi.max(2), roi.min(2)
@@ -79,9 +93,9 @@ def extract_front_view() -> Image.Image:
                 q.append((nx, ny))
 
     fg = ~bg
-    sx, sy = FRONT_SEED_GLOBAL[0] - rx0, FRONT_SEED_GLOBAL[1] - ry0
+    sx, sy = seed_global[0] - rx0, seed_global[1] - ry0
     if not fg[sy, sx]:
-        raise RuntimeError("front-view seed is not on the character")
+        raise RuntimeError(f"{label}-view seed is not on the character")
     seen = np.zeros((h, w), bool)
     seen[sy, sx] = True
     q = deque([(sx, sy)])
@@ -96,18 +110,23 @@ def extract_front_view() -> Image.Image:
     rgba = np.zeros((y1 - y0, x1 - x0, 4), np.uint8)
     rgba[..., :3] = roi[y0:y1, x0:x1]
     rgba[..., 3] = seen[y0:y1, x0:x1].astype(np.uint8) * 255
-    print(f"  extracted front view from ({x0 + rx0},{y0 + ry0}) to ({x1 + rx0},{y1 + ry0}); {x1 - x0}x{y1 - y0}px")
+    print(f"  extracted {label} view from ({x0 + rx0},{y0 + ry0}) to ({x1 + rx0},{y1 + ry0}); {x1 - x0}x{y1 - y0}px")
     return Image.fromarray(rgba, "RGBA")
 
 
-def clear_enclosed_holes(base: Image.Image) -> Image.Image:
+def extract_front_view() -> Image.Image:
+    """Cut the front-view character out of the sheet at native resolution."""
+    return extract_view(ROI, FRONT_SEED_GLOBAL, "front")
+
+
+def clear_enclosed_holes(base: Image.Image, seeds=None) -> Image.Image:
     """Remove white pockets inside hair curls without touching clothing whites."""
     arr = np.asarray(base).copy()
     rgb = arr[..., :3].astype(np.int16)
     mn = rgb.min(2)
     ch = rgb.max(2) - mn
     white = (arr[..., 3] > 80) & (mn > 150) & (ch < 60)
-    for sx, sy in HOLE_SEEDS:
+    for sx, sy in (seeds if seeds is not None else HOLE_SEEDS):
         if not white[sy, sx]:
             found = None
             for r in range(1, 9):
@@ -152,9 +171,42 @@ def make_base() -> Image.Image:
     return base
 
 
+def make_back_base() -> Image.Image:
+    """Back-view 512 canvas used by the gameplay third-person camera."""
+    cut = extract_view(BACK_ROI, BACK_SEED_GLOBAL, "back")
+    # Scale the back view with the same raw-pixel factor as the front view
+    # (front raw bbox height = 834px -> 474px).  The back bbox is 883px tall
+    # because of the hanging tail, so its bottom aligns to y=512.
+    scale = TARGET_H / 834.0
+    tw = int(round(cut.width * scale))
+    th = int(round(cut.height * scale))
+    small = cut.resize((tw, th), Image.Resampling.LANCZOS)
+    base = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    left = int(round(256 - BACK_AXIS_RAW * scale))
+    top = 512 - th
+    base.alpha_composite(small, (left, top))
+    base = clear_enclosed_holes(base, BACK_HOLE_SEEDS)
+    alpha = np.asarray(base)[..., 3]
+    print(f"  back sprite: {int((alpha > 20).sum())}px opaque; left={left}, top={top}, scale={scale:.4f} (tail bottom at y=512; shoes ~20px above ground before engine drop)")
+    return base
+
+
 def shift_rgba(im: Image.Image, dx: int, dy: int) -> Image.Image:
+    """Translate by (dx, dy) px, cropping at canvas edges (supports negatives)."""
     out = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    out.alpha_composite(im, (max(0, dx), max(0, dy)))
+    src = (max(0, -dx), max(0, -dy), min(im.width, im.width - dx), min(im.height, im.height - dy))
+    if src[2] > src[0] and src[3] > src[1]:
+        out.alpha_composite(im.crop(src), (max(0, dx), max(0, dy)))
+    return out
+
+
+def lean(im: Image.Image, deg: float, dy: int = 0, pivot=(256, 470)) -> Image.Image:
+    """Small whole-sprite lean/sway used for the rear-view run frames.
+    The back-view tail hides most of the legs, so a gentle hair/skirt sway plus
+    vertical bob reads better than the front-view leg lifts."""
+    out = im.rotate(deg, resample=Image.Resampling.BICUBIC, center=pivot)
+    if dy:
+        out = shift_rgba(out, 0, dy)
     return out
 
 
@@ -260,6 +312,19 @@ def build_all() -> None:
     make_fail(base).save(OUT / "fish_fail.png")
     make_portrait(base)
     print("  wrote fish_idle_0/1, fish_run_0..3, fish_jump, fish_swing_blue/red, fish_fail")
+
+    # --- rear-facing sprites for the third-person gameplay camera ---
+    back = make_back_base()
+    back.save(OUT / "fish_back_idle_0.png")
+    shift_rgba(back, 0, 2).save(OUT / "fish_back_idle_1.png")
+    # gentle side-to-side lean + two-beat vertical bounce (front leg lifts are hidden by the tail)
+    for i, (deg, dy) in enumerate(((-1.6, 0), (-0.4, -3), (1.6, 0), (0.4, -3))):
+        lean(back, deg, dy).save(OUT / f"fish_back_run_{i}.png")
+    lean(back, 0.0, -2).save(OUT / "fish_back_jump.png")
+    lean(back, -1.1, -1).save(OUT / "fish_back_swing_blue.png")
+    lean(back, 1.1, -1).save(OUT / "fish_back_swing_red.png")
+    back.save(OUT / "fish_back_fail.png")
+    print("  wrote fish_back_idle_0/1, fish_back_run_0..3, fish_back_jump, fish_back_swing_blue/red, fish_back_fail")
     print("  next: python Tools/generate_art.py (logo/icon) or call make_logo_and_icon()")
 
 

@@ -139,7 +139,9 @@ namespace LumenLeap.EditorTools
                 Debug.Log("[LumenLeap] Chart OK: " + id + " | " + c.title + " | " + c.bpm + " BPM | notes=" + c.notes.Length + " pads=" + c.pads.Length + " rows=" + c.rows.Length + " gapRows=" + gaps + " drops=" + drops + " flies=" + flies + " audio=" + clip.length.ToString("0.0") + "s");
             }
             // Required art files
-            foreach (var tex in new[] { "logo", "fish_idle_0", "fish_run_0", "fish_jump", "fish_fail", "fish_swing_blue", "fish_swing_red", "fish_portrait", "blade_blue", "blade_red", "note_blue", "note_red", "tile_top", "jump_pad", "glow_soft", "sky_panorama", "mouse_blue", "mouse_red" })
+            foreach (var tex in new[] { "logo", "fish_idle_0", "fish_idle_1", "fish_run_0", "fish_jump", "fish_fail", "fish_swing_blue", "fish_swing_red", "fish_portrait",
+                "fish_back_idle_0", "fish_back_idle_1", "fish_back_run_0", "fish_back_run_1", "fish_back_run_2", "fish_back_run_3", "fish_back_jump", "fish_back_fail", "fish_back_swing_blue", "fish_back_swing_red",
+                "blade_blue", "blade_red", "note_blue", "note_red", "tile_top", "jump_pad", "glow_soft", "sky_panorama", "mouse_blue", "mouse_red" })
             {
                 if (Resources.Load<Texture2D>("Art/" + tex) == null) { Debug.LogError("[LumenLeap] Missing art: " + tex); ok = false; }
             }
