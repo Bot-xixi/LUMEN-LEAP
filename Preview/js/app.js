@@ -539,8 +539,8 @@
     return clamp(Math.round(x / LANE_W + CENTER_LANE), laneMinOf(c), laneMaxOf(c));
   }
   function isOutOfTrackX(x, c) {
-    // 角色中心要越过最外列边缘再多半个列宽，才会真正掉出去：先看到整个人滑出板子，再坠空。
-    const off = LANE_W * 0.5 + LANE_W * 0.55;
+    // 所有方向统一：角色中心超出最外列边缘「半格」后坠落（5 列时板沿 ±5，中心到 ±5.5 才掉）。
+    const off = LANE_W * 0.5 + LANE_W * 0.5;
     return x < laneX(laneMinOf(c)) - off - 0.0001 || x > laneX(laneMaxOf(c)) + off + 0.0001;
   }
   // 判定窗口随横向偏离矩形轨道退化；越靠近相邻格内侧 1/3 越严格（1/6 处 perfect=50ms）。
