@@ -378,6 +378,37 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
   HUD 64.5%（5P+1G+1Good+1Bad+2Miss）/100.0%（5P）、identity bottom=28px、无 JS errors − PASS。
 - 追加开关：`--diag` 也打印 `modeB slash blue/red key=…`（A/B 切换与 B 模式的真实输入可据此核对日志）。
 
+### 8.8 反馈追加 3：偏移测试（真实游玩画面）+ 静音挥砍 + 设置按模式显示键位（2026-12-21 晚，最新）
+
+- **挥砍静音**：删除 `RunnerGame.ProcessHand` 每次挥刃的 `sfx_slash_*`、`StartHold` 的 slash 音、HOLD 每 0.19s 连砍的 slash 音；
+  空挥完全无声。只保留音符被判定时的 `sfx_hit_perfect/great/good`（BAD 用 `sfx_miss`），以及原有的 MISS / 跳板 / 倒计时 / 落地等
+  非挥砍音效（`sfx_slash_blue/red` 资源保留但不再播放）。
+- **移动灵敏度对 A/B 两种模式同时生效**：键盘 `BaseMoveSpeed * sensitivity`；鼠标 `Input.GetAxisRaw("Mouse X") * 0.1 * sensitivity`。
+  设置提示改为「横移速度（A/B 模式通用）」。
+- **键位区随模式只显示一组**：设置页操作模式 A 时只显示「移动键位（键盘模式）」4 枚槽位；B 时只显示
+  「挥砍键位（鼠标模式：蓝刃 / 红刃）」2 枚槽位（不再两个同时出现）。
+- **判定偏移「偏移测试 ▸」**（位于判定偏移滑条右下）：
+  - 说明页（`offsetcal_intro_desktop.png`）→「开始测试」→ 直接用**正式游戏的 RunnerGame / 相机 / 3D 赛道 / 光块 / HUD** 跑一个
+    临时校准谱面 `offset-calibration`：80 BPM 节拍器（`CreateClickTrack`，滴声在 beat 0/1/2…），`lengthBeats=16`，
+    只有 1 个中心列蓝块在 beat 2（第 3 次滴声，1.5s）。HUD 左下曲名显示「偏移测试 · 第 3 拍挥刃 / 校准 · 80 BPM · OFFSET TEST」。
+    测试中 `RunnerGame._offsetProbeActive` 把 `_playerX` 锁在中心列、不会坠落/失败；Esc 取消；超时（beat>4.5）回说明页并提示
+    「没有检测到点击…」。
+  - `RunnerGame.ProcessHand` 开头记录首次手动挥刃的原始时刻：`rawDelta = round((judgeNow + settings.OffsetSec − 2*spb)*1000)
+    = 点击时刻 − 第三拍 (ms)`（与当前偏移设置无关）。A 模式鼠标左/右键、B 模式 Q/E 均走正常的挥刃输入路径、都算点击。
+    `GameApp.Update` 轮询 `Runner.OffsetProbeHit` → `FinishOffsetCalibration` → `EnterMenu()` 后回到设置 overlay 显示结果：
+    测得 δ（偏早/偏晚）、建议偏移（`RecommendOffsetMs`: 取整到 5ms、夹取 ±120ms）、当前偏移；按钮「采用 ±X ms」写回
+    `offsetMs` 并保存、「再测一次」直接再开、「返回设置」。`--diag` 日志：`offsetProbe rawDelta=…ms` →
+    `offsetTest measured=… recommend=…` → `offsetTest applied=…`。
+  - **实窗验证**：`player_v2_offsetcal.log`：`offsetProbe rawDelta=-7ms` → `offsetTest measured=-7ms recommend=-5ms` →
+    `offsetTest applied=-5ms`；`offsetcal_gameplay_desktop.png` 可见与正式游玩一致的全屏 3D 赛道、角色、光块、HUD 和左下歌名；
+    `offsetcal_result_desktop.png` 显示「测得 δ = -7 ms（偏早）/ 建议判定偏移 -5 ms」；`offsetcal_applied_settings_desktop.png`
+    设置显示 -5 ms；重启后 `offsetcal_relaunch_settings_desktop.png` 仍为 -5 ms（确认 `PlayerPrefs` 持久化）。
+    验证后已删除 `ll_offset` 恢复默认 0；用户原有的 B 模式 / 1.44× 灵敏度设置保持不动。
+  - `Logs/player_v2_selftest.log` → `SelfTest PASS 47/47`（新增 5 条 `OffsetDeltaMs` / `RecommendOffsetMs` 公式断言）。
+  - `Logs/player_v2_run.log` → 当前选曲 overclock-nebula 的 autoplay 仍 `331/331 Perfect · 1,000,000 · S`；
+    `shot_04_settings.png` 中当前 B 模式只显示挥砍键位（Q/E）一组，灵敏度提示「A/B 模式通用」。
+  - 实现备注：测试期间不保留旧的竖条式自绘测试面板；该校准 run 结束后由 GameApp 重建主菜单并叠回偏移测试结果页/设置页。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

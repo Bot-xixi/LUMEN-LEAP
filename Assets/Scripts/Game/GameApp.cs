@@ -21,6 +21,7 @@ namespace LumenLeap
         public RunnerGame Runner { get; private set; }
         public ChartData SelectedChart { get; private set; }
         public SettingsData Settings => SaveSystem.Settings;
+        public AppState OverlayReturnState => _overlayReturn;
 
         private MenuStage _stage;
         private ChartEditorController _editor;
@@ -29,6 +30,7 @@ namespace LumenLeap
         private bool _playTest;
         private float _playStartBeat;
         private bool _autoPlay;
+        private bool _offsetCalibrating;
 
         // Developer switches (only active when explicitly passed on the command line)
         private bool _devAutoPlay;
@@ -409,6 +411,7 @@ namespace LumenLeap
             State = AppState.SettingsOverlay;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
+            Ui.CancelOffsetTest();
             Ui.CancelRebind();
             Ui.ShowSettings();
         }
@@ -427,6 +430,7 @@ namespace LumenLeap
         {
             if (State != AppState.SettingsOverlay && State != AppState.HowToOverlay) return;
             State = _overlayReturn;
+            Ui.CancelOffsetTest();
             Ui.CancelRebind();
             Ui.ClearOverlay();
             SaveSystem.SaveSettings();
@@ -446,6 +450,75 @@ namespace LumenLeap
             if (Runner != null) Runner.ApplyLiveSettings();
         }
 
+        // ==================================================================
+        // Offset calibration: runs a one-note, metronome-timed chart in the REAL gameplay scene/HUD
+        // ==================================================================
+
+        public void StartOffsetCalibration()
+        {
+            if (State != AppState.SettingsOverlay || _offsetCalibrating) return;
+            _offsetCalibrating = true;
+            var chart = BuildOffsetCalibrationChart();
+            StartGame(chart, true, 0f, false);
+            if (Runner != null) Runner.BeginOffsetProbe(2f); // beat index 2 = the 3rd click of the metronome
+        }
+
+        private ChartData BuildOffsetCalibrationChart()
+        {
+            var c = new ChartData
+            {
+                id = "offset-calibration",
+                title = "偏移测试 · 第 3 拍挥刃",
+                subtitle = "OFFSET TEST",
+                artist = "Lumen Leap Studio",
+                difficulty = "校准",
+                difficultyKey = "custom",
+                colorHex = "#3EDCFF",
+                audioName = "",
+                bpm = 80f,
+                sourceBpm = 80f,
+                lengthBeats = 16f,
+                rowStepBeats = 0.5f,
+                jumpAirBeats = 2f,
+                stars = 1,
+                seed = 1,
+                format = 2,
+                leftExtra = 0,
+                rightExtra = 0,
+                rows = new RowData[0],
+                notes = new NoteData[0],
+                pads = new PadData[0],
+                holds = new HoldData[0]
+            };
+            c.EnsureDefaults();
+            c.notes = new[] { new NoteData { beat = 2f, lane = ChartData.CenterLane, color = 0, height = 1.32f } };
+            c.EnsureDefaults();
+            return c;
+        }
+
+        private void FinishOffsetCalibration(int measuredMs)
+        {
+            _offsetCalibrating = false;
+            if (GameApp.DevDiag) Debug.Log("[LumenLeap] offsetTest measured=" + measuredMs + "ms recommend=" + GameUi.RecommendOffsetMs(measuredMs) + "ms");
+            EnterMenu();
+            State = AppState.SettingsOverlay;
+            _overlayReturn = AppState.Menu;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            Ui.ShowOffsetTestResult(measuredMs);
+        }
+
+        private void AbortOffsetCalibration(string message)
+        {
+            _offsetCalibrating = false;
+            EnterMenu();
+            State = AppState.SettingsOverlay;
+            _overlayReturn = AppState.Menu;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            Ui.ShowOffsetTestMessage(message);
+        }
+
         public void QuitGame()
         {
             SaveSystem.SaveSettings();
@@ -463,6 +536,19 @@ namespace LumenLeap
         private void Update()
         {
             if (Ui != null && Ui.Hud != null) Ui.Hud.Tick(Time.unscaledDeltaTime);
+            if (_offsetCalibrating && State == AppState.Playing && Runner != null)
+            {
+                if (Runner.OffsetProbeHit)
+                {
+                    FinishOffsetCalibration(Runner.OffsetProbeDeltaMs);
+                    return;
+                }
+                if (Runner.Beat > 4.5f)
+                {
+                    AbortOffsetCalibration("没有检测到点击。请在第三拍光块与你重合时，用挥刃键 / 鼠标键点击；再试一次吧。");
+                    return;
+                }
+            }
             switch (State)
             {
                 case AppState.Menu:
@@ -473,6 +559,11 @@ namespace LumenLeap
                     else if (Input.GetKeyDown(KeyCode.Escape)) { Audio.PlayBack(); ReturnToMenu(); }
                     break;
                 case AppState.Playing:
+                    if (_offsetCalibrating)
+                    {
+                        if (Input.GetKeyDown(KeyCode.Escape)) AbortOffsetCalibration("已取消偏移测试。");
+                        break;
+                    }
                     if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) PauseGame();
                     break;
                 case AppState.Paused:
@@ -482,6 +573,11 @@ namespace LumenLeap
                 case AppState.SettingsOverlay:
                     // While a key-binding slot is waiting, consume key presses for rebinding first.
                     if (Ui != null && Ui.HandleRebindInput()) break;
+                    if (Ui != null && Ui.IsOffsetTestOpen)
+                    {
+                        if (Input.GetKeyDown(KeyCode.Escape)) Ui.CloseOffsetTest();
+                        break;
+                    }
                     if (Input.GetKeyDown(KeyCode.Escape)) CloseOverlay();
                     break;
                 case AppState.HowToOverlay:
@@ -562,6 +658,12 @@ namespace LumenLeap
             check(Mathf.Abs(RunnerGame.ComputeLiveAccuracy(1, 1, 0, 2) - 0.9f) < 1e-5f, "live acc P+G judged = 90%");
             check(Mathf.Abs(RunnerGame.ComputeLiveAccuracy(0, 0, 0, 0)) < 1e-6f, "live acc zero judged = 0");
             check(Mathf.Abs(RunnerGame.ComputeLiveAccuracy(23, 15, 8, 50) - (23f + 12f + 5.2f) / 50f) < 1e-5f, "live acc mixed judged");
+
+            check(GameUi.OffsetDeltaMs(1.523f, 1.5f) == 23, "offset delta late = +23ms");
+            check(GameUi.OffsetDeltaMs(1.48f, 1.5f) == -20, "offset delta early = -20ms");
+            check(GameUi.RecommendOffsetMs(23) == 25, "offset recommendation rounds to 5ms");
+            check(GameUi.RecommendOffsetMs(-18) == -20, "offset recommendation early -20ms");
+            check(GameUi.RecommendOffsetMs(135) == 120, "offset recommendation clamps to +120ms");
 
             Debug.Log("[LumenLeap] SelfTest " + (fail == 0 ? "PASS" : "FAIL") + " " + pass + "/" + (pass + fail));
             Application.Quit(fail == 0 ? 0 : 1);

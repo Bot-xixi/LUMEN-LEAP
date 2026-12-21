@@ -60,6 +60,32 @@
     与 5 Perfect → `ACC 100.0%`；`.hud-identity` 计算 bottom=28px。Preview 版本再升 `?v=20261221k`，快捷方式已重建。
     （顺带修 Preview `.set-label` 固定宽度导致「挥砍键位」标题折行：加 `width:640px`。）
 
+## 追加改动 3（同日晚 · 用户反馈：静音挥砍 / 键位区随模式显示 / 偏移测试）
+
+- **挥砍静音**：移除了 `RunnerGame.cs` 中 3 处 `sfx_slash_*` 播放（ProcessHand 每次挥刃、StartHold、HOLD 每 0.19s 连砍）。
+  现在空挥 / 连砍完全无声；只有音符被判定时才有 `sfx_hit_perfect/great/good`（BAD 用 `sfx_miss`）；MISS/跳板/倒计时等原音效保留。
+- **移动灵敏度**：对 A/B 两个模式同时生效（键盘乘 sensitivity、鼠标 Mouse X 乘 sensitivity）；设置提示改为「横移速度（A/B 模式通用）」。
+- **键位区随模式二选一显示**：A 只显示「移动键位（键盘模式）」4 槽，B 只显示「挥砍键位（鼠标模式：蓝刃 / 红刃）」2 槽。
+  不再同时展示两组（`GameUi.ShowSettings` 中按 `s.controlMode` 分支）。
+- **判定偏移 · 偏移测试**（设置页判定偏移滑条右下的「偏移测试 ▸」按钮）：
+  - 说明页 → 「开始测试」→ `GameApp.StartOffsetCalibration()` 用**正式 RunnerGame / 相机 / 3D 赛道 / 光块 / HUD**跑临时校准谱：
+    `BuildOffsetCalibrationChart()`（id `offset-calibration`，80 BPM，`lengthBeats=16`，无 audioName → 80 BPM 节拍器，1 个中心列蓝块
+    `beat=2` = 第 3 次滴声，1.5s）。HUD 左下歌名「偏移测试 · 第 3 拍挥刃 / 校准 · 80 BPM · OFFSET TEST」。
+    `RunnerGame._offsetProbeActive` 期间 `_playerX` 锁在中心列（不会坠落/失败）；Esc 取消；beat>4.5 超时 → 回说明页提示。
+  - `RunnerGame.ProcessHand` 开头记录首次手动挥刃原始时刻：`offsetProbe rawDelta = round((judgeNow + settings.OffsetSec − 2*spb)*1000)`。
+    A 模式鼠标左/右键、B 模式 Q/E 走正常输入路径都有效（`BeginOffsetProbe(2f)` 后在 StartGame 后调用）。
+    `GameApp.Update` 轮询 `Runner.OffsetProbeHit` → `FinishOffsetCalibration(ms)` → `EnterMenu()` 后 `State=SettingsOverlay,
+    _overlayReturn=Menu` → `Ui.ShowOffsetTestResult(ms)`（测得 δ、`RecommendOffsetMs`=取整 5ms / 夹 ±120、采用/再测一次/返回设置）。
+    `--diag` 日志：`offsetProbe rawDelta=-7ms` / `offsetTest measured=-7ms recommend=-5ms` / `offsetTest applied=-5ms`。
+  - 实窗验证：`Logs/player_v2_offsetcal.log` — 模式 B 下真实窗口：设置→偏移测试→开始测试→（中途截图可见正式游玩同款 3D 场景/HUD）
+    →超时回说明页→再测，约 1.48s 按 Q → 测得 -7ms、建议 -5ms → 采用 → 重启后设置仍为 -5ms（持久化）；验证后删除
+    `ll_offset` 恢复 0（用户已有的 B 模式/1.44× 灵敏度保持原样）。截图：`Screenshots/unity_v2/offsetcal_*.png`
+    （intro / gameplay / timeout / result / applied_settings / relaunch_settings）。
+  - `--selftest` 现在 **47/47**（新增 5 条 OffsetDeltaMs / RecommendOffsetMs 断言）。
+  - `player_v2_run.log`：当前选曲 overclock-nebula 全曲 autoplay 331/331 Perfect、1,000,000、S；
+    `shot_04_settings.png` 中 B 模式仅显示挥砍键位一组。
+  - 注意：旧的「自绘竖条轨道」偏移测试 UI 已删除；现在测试画面 = 正式游玩画面（仅临时 HUD 曲名/单音符/中心锁位不同）。
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

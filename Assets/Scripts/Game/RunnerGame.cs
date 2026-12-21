@@ -155,6 +155,20 @@ namespace LumenLeap
         private int _controlMode = 0;
         private KeyCode _slashBlue = KeyCode.Q, _slashRed = KeyCode.E;
         private bool MouseMoveMode => _controlMode == 1;
+        // ---- offset calibration probe: first manual hand action records its raw timing against one beat ----
+        private bool _offsetProbeActive;
+        private bool _offsetProbeHit;
+        private float _offsetProbeBeat;
+        private int _offsetProbeDeltaMs;
+        public bool OffsetProbeHit => _offsetProbeHit;
+        public int OffsetProbeDeltaMs => _offsetProbeDeltaMs;
+        public void BeginOffsetProbe(float beat)
+        {
+            _offsetProbeActive = true;
+            _offsetProbeHit = false;
+            _offsetProbeBeat = beat;
+            _offsetProbeDeltaMs = 0;
+        }
 
         // ---------- World ----------
         private Transform _worldRoot, _tileRoot, _noteRoot, _pylonRoot, _moteRoot, _finishRoot;
@@ -788,6 +802,11 @@ namespace LumenLeap
                 else desiredX = LaneCenterX(ChartData.CenterLane);
                 _playerX = Mathf.MoveTowards(_playerX, desiredX, moveSpeed * dt);
             }
+            else if (_offsetProbeActive)
+            {
+                // calibration: keep the runner centred so the single note always arrives on the centre lane
+                _playerX = LaneCenterX(ChartData.CenterLane);
+            }
             else if (MouseMoveMode)
             {
                 // mode B: relative horizontal mouse motion drives the runner
@@ -917,7 +936,6 @@ namespace LumenLeap
                 {
                     _holdNextSlash = _stageTime + 0.19f;
                     _avatar.TriggerHand(_holdSide);
-                    _app.Audio.PlaySfx(_holdSide == 0 ? "sfx_slash_blue" : "sfx_slash_red", 0.30f);
                 }
             }
 
@@ -1092,8 +1110,14 @@ namespace LumenLeap
 
         private void ProcessHand(int color, float judgeNow, int nearest)
         {
+            if (_offsetProbeActive && !_offsetProbeHit)
+            {
+                // raw tap time vs the target beat (judgeNow already has the current offset subtracted; add it back)
+                _offsetProbeDeltaMs = Mathf.RoundToInt((judgeNow + _settings.OffsetSec - _offsetProbeBeat * _spb) * 1000f);
+                _offsetProbeHit = true;
+                if (GameApp.DevDiag) Debug.Log("[LumenLeap] offsetProbe rawDelta=" + _offsetProbeDeltaMs + "ms");
+            }
             _avatar.TriggerHand(color);
-            _app.Audio.PlaySfx(color == 0 ? "sfx_slash_blue" : "sfx_slash_red", 0.55f);
             Candidate best = default(Candidate);
             bool has = false;
             for (int i = 0; i < _noteViews.Count; i++)
@@ -1146,7 +1170,6 @@ namespace LumenLeap
             _holdKind = kind;
             _holdEndBeat = nv.data.beat + nv.hold.lengthBeats;
             _holdNextSlash = _stageTime + 0.19f;
-            _app.Audio.PlaySfx(color == 0 ? "sfx_slash_blue" : "sfx_slash_red", 0.62f);
             if (_app.Hud != null) _app.Hud.ShowHold();
         }
 

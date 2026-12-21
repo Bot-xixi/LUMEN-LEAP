@@ -18,6 +18,14 @@ namespace LumenLeap
         private int _rebindSlot = -1; // 0..3 while waiting for a new movement key
         public bool IsRebinding => _rebindSlot >= 0;
 
+        // ---- offset calibration test (offset slider helper) ----
+        private bool _offsetTestActive;
+        private int _offsetStage; // 0 = intro/message, 2 = result
+        private int _offsetMeasuredMs;
+        private int _offsetRecommendMs;
+        private string _offsetMessage = "";
+        public bool IsOffsetTestOpen => _offsetTestActive;
+
         public HudUi Hud => _hud;
         public RectTransform CanvasRoot => _canvasRoot;
         public RectTransform ScreenRoot => _screenRoot;
@@ -306,7 +314,7 @@ namespace LumenLeap
             UiKit.MakeIconButton(panel, "CloseX", "×", 1, 1, 1, 1, -32, -24, 54, 54, () => _app.CloseOverlay(), BtnStyle.Ghost, 34);
 
             float y = 126;
-            AddSliderRow(panel, "移动灵敏度", "横移速度，默认 1.20×（范围 0.50 – 2.40×）", y, 0.5f, 2.4f, s.sensitivity, Palette.Cyan,
+            AddSliderRow(panel, "移动灵敏度", "横移速度（A/B 模式通用），默认 1.20×（0.50–2.40×）", y, 0.5f, 2.4f, s.sensitivity, Palette.Cyan,
                 v => { s.sensitivity = v; _app.ApplySettings(); }, v => v.ToString("0.00") + "×");
             y += 86;
             AddSliderRow(panel, "奔跑速度", "开场采样：0.60× 慢跑 – 1.60× 疾跑，不改判定窗口", y, 0.6f, 1.6f, s.runSpeed, Palette.H("#6F8CFF"),
@@ -327,6 +335,7 @@ namespace LumenLeap
                     int iv = Mathf.RoundToInt(v / 5f) * 5;
                     return (iv >= 0 ? "+" : "") + iv + " ms";
                 }, true);
+            UiKit.MakeButton(panel, "OffsetTestButton", "偏移测试 ▸", 0, 1, 0, 1, 874, -606, 146, 30, () => ShowOffsetTest(), BtnStyle.Cyan, 17);
 
             // ---- control scheme: A keyboard-move/mouse-slash (default), B mouse-move/keyboard-slash ----
             UiKit.LabelTL(panel, "ModeLabel", "操作模式", 58, 640, 250, 36, 28, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -334,27 +343,32 @@ namespace LumenLeap
                 () => SetControlMode(0), s.controlMode == 0 ? BtnStyle.Cyan : BtnStyle.Secondary, 19);
             UiKit.MakeButton(panel, "ModeMouse", "B · 鼠标移动 / 键盘挥刃", 0, 1, 0, 1, 670, -642, 310, 44,
                 () => SetControlMode(1), s.controlMode == 1 ? BtnStyle.Cyan : BtnStyle.Secondary, 19);
-            UiKit.LabelTL(panel, "ModeHint", "A 默认：键盘横移 + 鼠标左右键挥刃 ｜ B：鼠标左右移动横移（指针锁定）+ 键盘两键挥刃", 58, 688, 964, 24, 17, Palette.Muted);
+            UiKit.LabelTL(panel, "ModeHint", "A 默认：键盘横移 + 鼠标挥刃 ｜ B：鼠标横移（指针锁定）+ 键盘挥刃 ｜ 移动灵敏度两模式通用", 58, 688, 964, 24, 17, Palette.Muted);
 
-            // ---- editable movement key bindings (mode A): two slots per direction ----
-            UiKit.LabelTL(panel, "KeyBindLabel", "移动键位（键盘模式）", 58, 720, 360, 30, 24, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            // ---- only show the key slots for the currently selected mode (A: movement, B: slash) ----
             UiKit.LabelTL(panel, "KeyBindHint", "点击键位后按新键 · Esc 取消 · Backspace 清除 · 重复键互换", 520, 723, 500, 24, 17, Palette.Muted, TextAnchor.MiddleRight);
             string[] slotPrefix = { "左移 1", "左移 2", "右移 1", "右移 2", "蓝刃挥砍", "红刃挥砍" };
-            for (int i = 0; i < 4; i++)
+            if (s.controlMode == 1)
             {
-                int captured = i;
-                var style = _rebindSlot == i ? BtnStyle.Primary : BtnStyle.Secondary;
-                UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + i * 234, -754, 224, 46,
-                    () => BeginRebind(captured), style, 20);
+                UiKit.LabelTL(panel, "SlashBindLabel", "挥砍键位（鼠标模式：蓝刃 / 红刃）", 58, 720, 640, 30, 24, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+                for (int i = 4; i < 6; i++)
+                {
+                    int captured = i;
+                    var style = _rebindSlot == i ? BtnStyle.Primary : BtnStyle.Secondary;
+                    UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + (i - 4) * 234, -754, 224, 46,
+                        () => BeginRebind(captured), style, 20);
+                }
             }
-            // ---- editable slash keys (mode B) ----
-            UiKit.LabelTL(panel, "SlashBindLabel", "挥砍键位（鼠标模式：蓝刃 / 红刃）", 58, 808, 500, 30, 24, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            for (int i = 4; i < 6; i++)
+            else
             {
-                int captured = i;
-                var style = _rebindSlot == i ? BtnStyle.Primary : BtnStyle.Secondary;
-                UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + (i - 4) * 234, -842, 224, 46,
-                    () => BeginRebind(captured), style, 20);
+                UiKit.LabelTL(panel, "KeyBindLabel", "移动键位（键盘模式）", 58, 720, 360, 30, 24, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+                for (int i = 0; i < 4; i++)
+                {
+                    int captured = i;
+                    var style = _rebindSlot == i ? BtnStyle.Primary : BtnStyle.Secondary;
+                    UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + i * 234, -754, 224, 46,
+                        () => BeginRebind(captured), style, 20);
+                }
             }
 
             // footer
@@ -467,6 +481,133 @@ namespace LumenLeap
             _rebindSlot = -1;
             _app.ApplySettings();
             ShowSettings();
+        }
+        // ==================================================================
+        // Offset calibration test (intro/result overlay; the test run itself uses the real gameplay scene)
+        // ==================================================================
+
+        public static int OffsetDeltaMs(float tapTime, float targetTime)
+        {
+            return Mathf.RoundToInt((tapTime - targetTime) * 1000f);
+        }
+
+        /// <summary>Recommendation snapped to the slider's 5ms step and clamped to ±120ms.</summary>
+        public static int RecommendOffsetMs(int measuredMs)
+        {
+            return Mathf.Clamp(Mathf.RoundToInt(measuredMs / 5f) * 5, -120, 120);
+        }
+
+        private void ShowOffsetTest()
+        {
+            _rebindSlot = -1;
+            _offsetTestActive = true;
+            _offsetStage = 0;
+            _offsetMeasuredMs = 0;
+            _offsetRecommendMs = 0;
+            _offsetMessage = "";
+            ShowOffsetTestUi();
+        }
+
+        /// <summary>Leave the calibration overlay and go back to the settings page.</summary>
+        public void CloseOffsetTest()
+        {
+            _offsetTestActive = false;
+            _offsetStage = 0;
+            ShowSettings();
+        }
+
+        /// <summary>Silent cleanup used when the whole settings overlay is closing.</summary>
+        public void CancelOffsetTest()
+        {
+            _offsetTestActive = false;
+            _offsetStage = 0;
+        }
+
+        /// <summary>Called by GameApp after the real gameplay-style calibration run measured a tap.</summary>
+        public void ShowOffsetTestResult(int measuredMs)
+        {
+            _offsetTestActive = true;
+            _offsetStage = 2;
+            _offsetMeasuredMs = measuredMs;
+            _offsetRecommendMs = RecommendOffsetMs(measuredMs);
+            _offsetMessage = "";
+            ShowOffsetTestUi();
+        }
+
+        /// <summary>Called by GameApp when the calibration run timed out or was cancelled.</summary>
+        public void ShowOffsetTestMessage(string message)
+        {
+            _offsetTestActive = true;
+            _offsetStage = 0;
+            _offsetMessage = message;
+            ShowOffsetTestUi();
+        }
+
+        private void ShowOffsetTestUi()
+        {
+            if (_app == null) return;
+            ClearOverlay();
+
+            var root = UiKit.Stretch(_overlayRoot, "OffsetTestOverlay");
+            var dim = UiKit.Stretch(root, "Dim");
+            UiKit.AddImage(dim, new Color(0.008f, 0.012f, 0.04f, 0.86f), false, true);
+            var panel = UiKit.Center(root, "OffsetTestPanel", 0, 0, 1080, 1000);
+            UiKit.Round(panel, new Color(0.05f, 0.076f, 0.17f, 0.99f), true);
+            UiKit.AddOutline(panel, new Color(0.3f, 0.43f, 0.8f, 0.85f));
+            var accentBar = UiKit.TL(panel, "Accent", 46, 36, 6, 62);
+            UiKit.Round(accentBar, Palette.Cyan, false);
+            UiKit.LabelTL(panel, "Title", "偏移测试", 68, 28, 500, 60, 46, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.LabelTL(panel, "Sub", "O F F S E T   T E S T   /   判定偏移校准", 70, 86, 800, 28, 18, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            UiKit.MakeIconButton(panel, "CloseX", "×", 1, 1, 1, 1, -32, -24, 54, 54, () => CloseOffsetTest(), BtnStyle.Ghost, 34);
+
+            if (_offsetStage == 0)
+            {
+                string intro =
+                    "测试方法\n" +
+                    "1. 点击「开始测试」会进入与正式游玩完全相同的游戏画面（场景 / 光块 / HUD）。\n" +
+                    "2. 节拍器会从第 1 拍开始：滴、滴、滴…… 一个光块按正常速度从远处靠近。\n" +
+                    "3. 第 3 拍（第 3 次滴声）光块正好与你重合的那一瞬间，按正式游玩的方式挥刃：\n" +
+                    "   A 模式：鼠标左键或右键；B 模式：挥砍键（默认 Q / E）。左右手都算一次点击。\n\n" +
+                    "测得 δ = 点击时刻 − 第三拍时刻：正数表示偏晚，负数表示偏早。\n" +
+                    "系统会给出 ±5ms 档的建议判定偏移（太晚 → 调高，太早 → 调低），采用后立即保存。\n" +
+                    "测试中角色固定在中间列、不会失败；按 Esc 可取消返回。";
+                UiKit.LabelTL(panel, "OffsetIntro", intro, 76, 145, 940, 470, 23, new Color(0.8f, 0.86f, 0.97f), TextAnchor.UpperLeft, FontStyle.Normal, true);
+                if (!string.IsNullOrEmpty(_offsetMessage))
+                    UiKit.LabelTL(panel, "OffsetMsg", _offsetMessage, 76, 610, 928, 36, 24, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiKit.LabelTL(panel, "OffsetCur", "当前判定偏移：" + FormatOffsetMs(_app.Settings.offsetMs), 76, 672, 500, 36, 24, Palette.Muted);
+                UiKit.MakeButton(panel, "OffsetStart", "开始测试", 0.5f, 0.5f, 0.5f, 0.5f, -190, -250, 340, 74, () => _app.StartOffsetCalibration(), BtnStyle.Primary, 30);
+                UiKit.MakeButton(panel, "OffsetBack", "返回设置", 0.5f, 0.5f, 0.5f, 0.5f, 190, -250, 300, 74, () => CloseOffsetTest(), BtnStyle.Secondary, 26);
+            }
+            else
+            {
+                int ms = _offsetMeasuredMs;
+                string dir = ms > 0 ? "偏晚" : (ms < 0 ? "偏早" : "正好");
+                UiKit.LabelTL(panel, "OffsetMeasured", "测得 δ = " + (ms >= 0 ? "+" : "") + ms + " ms　（" + dir + "）", 76, 150, 928, 80, 48, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+                UiKit.LabelTL(panel, "OffsetMeasuredHint", "点击时刻 − 第三拍时刻；正数表示点击晚于第三拍，负数表示点击早于第三拍。", 76, 236, 928, 32, 22, Palette.Muted);
+                UiKit.LabelTL(panel, "OffsetRecommend", "建议判定偏移：" + FormatOffsetMs(_offsetRecommendMs) + "　（±5ms 档）", 76, 320, 928, 56, 36, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiKit.LabelTL(panel, "OffsetCurrent2", "当前判定偏移：" + FormatOffsetMs(_app.Settings.offsetMs), 76, 386, 928, 36, 24, Palette.Muted);
+                string extra = (ms > 120 || ms < -120)
+                    ? "测得值超出 ±120ms 范围，建议值已夹取到边界；建议重新测试。"
+                    : "采用后立即写入设置并保存。";
+                UiKit.LabelTL(panel, "OffsetResultHint", extra, 76, 438, 928, 32, 22, Palette.Muted);
+                UiKit.MakeButton(panel, "OffsetApply", "采用 " + FormatOffsetMs(_offsetRecommendMs), 0.5f, 0.5f, 0.5f, 0.5f, -270, -250, 300, 74, () => ApplyOffsetTestResult(), BtnStyle.Primary, 27);
+                UiKit.MakeButton(panel, "OffsetRetry", "再测一次", 0.5f, 0.5f, 0.5f, 0.5f, 60, -250, 280, 74, () => _app.StartOffsetCalibration(), BtnStyle.Secondary, 27);
+                UiKit.MakeButton(panel, "OffsetBack2", "返回设置", 0.5f, 0.5f, 0.5f, 0.5f, 350, -250, 260, 74, () => CloseOffsetTest(), BtnStyle.Ghost, 24);
+            }
+        }
+
+        private static string FormatOffsetMs(float ms)
+        {
+            int iv = Mathf.RoundToInt(ms);
+            return (iv >= 0 ? "+" : "") + iv + " ms";
+        }
+
+        private void ApplyOffsetTestResult()
+        {
+            _app.Settings.offsetMs = _offsetRecommendMs;
+            if (GameApp.DevDiag) Debug.Log("[LumenLeap] offsetTest applied=" + _offsetRecommendMs + "ms");
+            _app.ApplySettings();
+            CloseOffsetTest();
         }
         private void AddSliderRow(RectTransform panel, string label, string hint, float y, float min, float max, float value,
             Color accent, Action<float> onChange, Func<float, string> format, bool wholeFive = false)

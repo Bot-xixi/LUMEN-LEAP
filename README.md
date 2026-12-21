@@ -18,7 +18,7 @@
 | Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
 | Unity 版本 | ✅ 本机 **Unity 2022.3.56f1c1**，`BuildWindows.bat` 重建成功（`Logs/build.log`: `Build result: Succeeded \| errors=0`） |
 | 可执行文件 | ✅ `Build\Windows\LumenLeap.exe`（随工程 `Build/Windows/` 一并交付） |
-| 实窗验收 | ✅ 三首内置曲目全曲 Autoplay 全 Perfect / FC / S / 1,000,000；规则自检 `42/42`；真实鼠标键盘操作验收（见「验证摘要」） |
+| 实窗验收 | ✅ 三首内置曲目全曲 Autoplay 全 Perfect / FC / S / 1,000,000；规则自检 `47/47`；真实鼠标键盘操作验收（见「验证摘要」） |
 | 制谱工坊 | ✅ 动态 5–11 列网格、左右扩列、普通笔刷、蓝/红长条笔刷、试听、F5 试玩、保存/导出 |
 | 自动化玩法验收 | ✅ Unity 实窗 Autoplay、`--selftest`、真实窗口输入测试（日志见 `Logs/player_v2_*.log`） |
 
@@ -42,9 +42,11 @@
 ### 设置页
 
 - **操作模式**：`A · 键盘移动 / 鼠标挥刃`（默认）或 `B · 鼠标移动 / 键盘挥刃`。
-- **移动键位（键盘模式）**：左移 1/2、右移 1/2；默认 `A / ←` 与 `D / →`。点击键位后按新键即可（Esc 取消、Backspace 清除、同组重复键互换）。例如把四个槽位绑成 左移 1=D、左移 2=A、右移 1=O、右移 2=P（即 ADOP）。
-- **挥砍键位（鼠标模式）**：蓝刃 / 红刃；默认 `Q` / `E`。
-- **移动灵敏度** 0.50–2.40×、**奔跑速度** 0.60–1.60×（每次开始演奏时采样，只改变前进速度，不改判定窗口）、主音量 / 音乐 / 音效、判定偏移 ±120 ms。
+- **移动键位（键盘模式，仅模式 A 显示）**：左移 1/2、右移 1/2；默认 `A / ←` 与 `D / →`。点击键位后按新键即可（Esc 取消、Backspace 清除、同组重复键互换）。例如把四个槽位绑成 左移 1=D、左移 2=A、右移 1=O、右移 2=P（即 ADOP）。
+- **挥砍键位（鼠标模式，仅模式 B 显示）**：蓝刃 / 红刃；默认 `Q` / `E`。键位区随上方所选模式只显示对应的一组。
+- **移动灵敏度** 0.50–2.40×（键盘与鼠标 A/B 两种模式通用）、**奔跑速度** 0.60–1.60×（每次开始演奏时采样，只改变前进速度，不改判定窗口）、主音量 / 音乐 / 音效、判定偏移 ±120 ms。
+- **偏移测试**：判定偏移旁的「偏移测试 ▸」会用正式游玩同款 3D 场景 / 光块 / HUD 跑一段 80 BPM 节拍器（第 3 拍光块抵达时挥刃），
+  测得 δ = 点击时刻 − 第 3 拍，一键「采用」±5 ms 档的建议偏移。测试中角色固定在中心列，Esc 取消。
 - 「恢复默认」会重置所有设置与键位。所有修改立即生效并自动保存。
 - 相机始终只做平移跟随，**不再有镜头震动**；左右移动时只平移、不旋转（`look.x == pos.x`）。
 
@@ -62,7 +64,7 @@
 - **HUD**：左上时间，右上 SCORE + 实时 ACC / 连击分 + 进度条，顶部中央连击；**左下角为歌曲名卡**（头像 + 歌名 + 难度/BPM/副标题）；右下 P/GREAT/GOOD/BAD/MISS 计数；无左下按键提示。结算页为三列统计（P/GREAT/GOOD、BAD/MISS/NOTES）+ 最大连击 / 连击分。
 - **倒计时 / 开局**：从第一帧起身后已有 r=−10..−1 的出发灯带；倒计时期间整幅场景完全静止（beat、相机、stageTime、角色动画），只有倒计时数字在走；初始机位 = 起跑机位，GO 后无切镜。倒计时结束才开始音乐。
 - **奔跑 / 镜头**：`fish_back_run_0..7` 8 帧 16fps 奔跑循环；`runSpeed` 同时作用于世界 z 与相机 z 偏移 / FOV。镜头只平滑跟随、不震动。
-- **打击特效**：光剑细微拖尾（非大光团）+ 命中时晶石碎成恰好 **9 片碎晶**，带旋转 / 重力 / 弹地 / 淡出；BAD 为灰白碎晶；MISS 只淡出；没有命中大光球和爆发粒子。
+- **打击特效**：光剑细微拖尾（非大光团，命中后只留下音符被击中的声音；空挥与 HOLD 连砍不再播放挥刃音效）+ 命中时晶石碎成恰好 **9 片碎晶**，带旋转 / 重力 / 弹地 / 淡出；BAD 为灰白碎晶；MISS 只淡出；没有命中大光球和爆发粒子。
 - **跳板**：黄箭头砖，触发后腾空固定 2 拍（`jumpAirBeats`）；空中光块只在跳板弧线上出现；落点必须踩到实心砖或仍在轨道范围内。
 - **地砖会消失**：`虚空`（踩到即失败）、`掉落砖`（跑过后摇晃坠渊）、`飞天砖`（跑过后旋转升空）。
 - **奔跑速度**：基准速度由 BPM 决定，设置里的「奔跑速度」再乘 0.60–1.60×。
@@ -101,7 +103,7 @@
 
 ## 验证摘要
 
-- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v2_selftest.log` → `SelfTest PASS 42/42`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析）。
+- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v2_selftest.log` → `SelfTest PASS 47/47`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算）。
 - **Unity 实窗全曲 Autoplay**（1536×864 窗口）：
 
 | 曲目 | 光块 | 结果 | 得分 | 评级 | 最大连击 |
@@ -111,8 +113,10 @@
 | 超频星海 | 331 | 331 Perfect / 0 Miss / Full Combo | 1,000,000 | S | 331 |
 
 - **真实窗口输入验收**：Enter 开始 → 按住 D 滑出边缘 → F 结算（`滑出光轨边缘，坠入虚空`）；设置里把键位改成 ADOP 后 D 向左 / O 向右；模式 B 下鼠标相对移动横移、Q/E 挥砍键生效（`Logs/player_v2_modeb.log`）；相机横移采样 `forward.x = 0` 且 `camPosX == camLookX`。
-- 验证日志：`Logs/player_v2_run.log`、`Logs/player_v2_selftest.log`、`Logs/player_v2_manual.log`、`Logs/player_v2_keybind_*.log`、`Logs/player_v2_modeb.log`、`Logs/build.log`。
-- 实窗截图：`Screenshots/unity_v2/`（shot_01_menu … shot_09_result，加 keybind / modeb / 手动失败等桌面截图）。
+- **偏移测试实窗验收**：`Logs/player_v2_offsetcal.log` → `offsetProbe rawDelta=-7ms` / `offsetTest measured=-7ms recommend=-5ms` / `offsetTest applied=-5ms`；
+  重启后设置仍为 -5 ms（`offsetcal_relaunch_settings_desktop.png`）。
+- 验证日志：`Logs/player_v2_run.log`、`Logs/player_v2_selftest.log`、`Logs/player_v2_manual.log`、`Logs/player_v2_keybind_*.log`、`Logs/player_v2_modeb.log`、`Logs/player_v2_offsetcal.log`、`Logs/build.log`。
+- 实窗截图：`Screenshots/unity_v2/`（shot_01_menu … shot_09_result，加 keybind / modeb / 手动失败 / offsetcal 等桌面截图）。
 - 历史浏览器预览版的证据记录仍保留在 `Docs/QA_REPORT.md` 8.4.x 作为移植过程存档；`Preview/` 已按用户要求删除，当前只有 Unity v2。
 
 ---
