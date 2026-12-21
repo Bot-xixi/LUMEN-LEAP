@@ -305,63 +305,88 @@ namespace LumenLeap
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             UiKit.MakeIconButton(panel, "CloseX", "×", 1, 1, 1, 1, -32, -24, 54, 54, () => _app.CloseOverlay(), BtnStyle.Ghost, 34);
 
-            float y = 132;
+            float y = 126;
             AddSliderRow(panel, "移动灵敏度", "横移速度，默认 1.20×（范围 0.50 – 2.40×）", y, 0.5f, 2.4f, s.sensitivity, Palette.Cyan,
                 v => { s.sensitivity = v; _app.ApplySettings(); }, v => v.ToString("0.00") + "×");
-            y += 94;
+            y += 86;
             AddSliderRow(panel, "奔跑速度", "开场采样：0.60× 慢跑 – 1.60× 疾跑，不改判定窗口", y, 0.6f, 1.6f, s.runSpeed, Palette.H("#6F8CFF"),
                 v => { s.runSpeed = v; _app.ApplySettings(); }, v => v.ToString("0.00") + "×");
-            y += 94;
+            y += 86;
             AddSliderRow(panel, "主音量", "总输出音量，同时影响音乐与全部音效", y, 0f, 1f, s.master, Palette.Blue,
                 v => { s.master = v; _app.ApplySettings(); }, v => Mathf.RoundToInt(v * 100f) + "%");
-            y += 94;
+            y += 86;
             AddSliderRow(panel, "音乐音量", "原曲与菜单试听音乐的音量", y, 0f, 1f, s.music, Palette.HotPink,
                 v => { s.music = v; _app.ApplySettings(); }, v => Mathf.RoundToInt(v * 100f) + "%");
-            y += 94;
+            y += 86;
             AddSliderRow(panel, "音效音量", "挥刃、命中、漏击与界面提示音", y, 0f, 1f, s.sfx, Palette.Red,
                 v => { s.sfx = v; _app.ApplySettings(); }, v => Mathf.RoundToInt(v * 100f) + "%");
-            y += 94;
+            y += 86;
             AddSliderRow(panel, "判定偏移", "按得太早 → 调低；总是太晚 → 调高（±120 ms）", y, -120f, 120f, s.offsetMs, Palette.Gold,
                 v => { s.offsetMs = Mathf.Round(v / 5f) * 5f; _app.ApplySettings(); }, v =>
                 {
                     int iv = Mathf.RoundToInt(v / 5f) * 5;
                     return (iv >= 0 ? "+" : "") + iv + " ms";
                 }, true);
-            y += 98;
 
-            // ---- editable movement key bindings: two slots per direction ----
-            UiKit.LabelTL(panel, "KeyBindLabel", "移动键位", 58, 684, 250, 36, 28, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(panel, "KeyBindHint", "每个方向可绑定主 / 副两枚键：点击键位后按新键（Esc 取消，Backspace 清除）", 58, 714, 900, 26, 18, Palette.Muted);
-            string[] slotPrefix = { "左移 1", "左移 2", "右移 1", "右移 2" };
+            // ---- control scheme: A keyboard-move/mouse-slash (default), B mouse-move/keyboard-slash ----
+            UiKit.LabelTL(panel, "ModeLabel", "操作模式", 58, 640, 250, 36, 28, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.MakeButton(panel, "ModeKeyboard", "A · 键盘移动 / 鼠标挥刃", 0, 1, 0, 1, 346, -642, 310, 44,
+                () => SetControlMode(0), s.controlMode == 0 ? BtnStyle.Cyan : BtnStyle.Secondary, 19);
+            UiKit.MakeButton(panel, "ModeMouse", "B · 鼠标移动 / 键盘挥刃", 0, 1, 0, 1, 670, -642, 310, 44,
+                () => SetControlMode(1), s.controlMode == 1 ? BtnStyle.Cyan : BtnStyle.Secondary, 19);
+            UiKit.LabelTL(panel, "ModeHint", "A 默认：键盘横移 + 鼠标左右键挥刃 ｜ B：鼠标左右移动横移（指针锁定）+ 键盘两键挥刃", 58, 688, 964, 24, 17, Palette.Muted);
+
+            // ---- editable movement key bindings (mode A): two slots per direction ----
+            UiKit.LabelTL(panel, "KeyBindLabel", "移动键位（键盘模式）", 58, 720, 360, 30, 24, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.LabelTL(panel, "KeyBindHint", "点击键位后按新键 · Esc 取消 · Backspace 清除 · 重复键互换", 520, 723, 500, 24, 17, Palette.Muted, TextAnchor.MiddleRight);
+            string[] slotPrefix = { "左移 1", "左移 2", "右移 1", "右移 2", "蓝刃挥砍", "红刃挥砍" };
             for (int i = 0; i < 4; i++)
             {
                 int captured = i;
-                string current = SlotKeyLabel(i);
                 var style = _rebindSlot == i ? BtnStyle.Primary : BtnStyle.Secondary;
-                UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + current, 0, 1, 0, 1, 58 + i * 234, -748, 224, 52,
-                    () => BeginRebind(captured), style, 21);
+                UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + i * 234, -754, 224, 46,
+                    () => BeginRebind(captured), style, 20);
+            }
+            // ---- editable slash keys (mode B) ----
+            UiKit.LabelTL(panel, "SlashBindLabel", "挥砍键位（鼠标模式：蓝刃 / 红刃）", 58, 808, 500, 30, 24, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            for (int i = 4; i < 6; i++)
+            {
+                int captured = i;
+                var style = _rebindSlot == i ? BtnStyle.Primary : BtnStyle.Secondary;
+                UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + (i - 4) * 234, -842, 224, 46,
+                    () => BeginRebind(captured), style, 20);
             }
 
-            // footer (v2: no camera-shake option — the camera only ever follows smoothly)
-            UiKit.Separator(panel, 58, 822, 964, new Color(0.28f, 0.37f, 0.62f, 0.36f));
-            UiKit.LabelTL(panel, "AutoSave", "所有修改立即生效并自动保存", 58, 852, 480, 34, 20, Palette.Muted);
-            UiKit.MakeButton(panel, "ResetDefaults", "恢复默认", 1, 1, 1, 1, -260, -840, 180, 64,
+            // footer
+            UiKit.Separator(panel, 58, 898, 964, new Color(0.28f, 0.37f, 0.62f, 0.36f));
+            UiKit.LabelTL(panel, "AutoSave", "所有修改立即生效并自动保存", 58, 920, 480, 34, 20, Palette.Muted);
+            UiKit.MakeButton(panel, "ResetDefaults", "恢复默认", 1, 1, 1, 1, -260, -910, 180, 64,
                 () =>
                 {
                     s.sensitivity = 1.2f; s.runSpeed = 1f; s.master = 0.88f; s.music = 0.84f; s.sfx = 0.86f; s.offsetMs = 0f;
                     s.leftKey1 = "A"; s.leftKey2 = "LeftArrow"; s.rightKey1 = "D"; s.rightKey2 = "RightArrow";
+                    s.controlMode = 0; s.slashBlue = "Q"; s.slashRed = "E";
                     _rebindSlot = -1;
                     _app.ApplySettings();
                     ShowSettings();
                 }, BtnStyle.Secondary, 24);
-            UiKit.MakeButton(panel, "Done", "完成", 1, 1, 1, 1, -46, -838, 200, 72, () => { _rebindSlot = -1; _app.CloseOverlay(); }, BtnStyle.Primary, 28);
+            UiKit.MakeButton(panel, "Done", "完成", 1, 1, 1, 1, -46, -906, 200, 72, () => { _rebindSlot = -1; _app.CloseOverlay(); }, BtnStyle.Primary, 28);
+        }
+
+        private void SetControlMode(int mode)
+        {
+            _app.Settings.controlMode = Mathf.Clamp(mode, 0, 1);
+            _rebindSlot = -1;
+            _app.ApplySettings();
+            ShowSettings();
         }
 
         private string SlotKeyLabel(int i)
         {
             if (_rebindSlot == i) return "请按键…";
             var s = _app.Settings;
-            string raw = i == 0 ? s.leftKey1 : i == 1 ? s.leftKey2 : i == 2 ? s.rightKey1 : s.rightKey2;
+            string raw = i == 0 ? s.leftKey1 : i == 1 ? s.leftKey2 : i == 2 ? s.rightKey1 : i == 3 ? s.rightKey2 :
+                i == 4 ? s.slashBlue : s.slashRed;
             return MoveKeys.Label(MoveKeys.Parse(raw, KeyCode.None));
         }
 
@@ -372,7 +397,9 @@ namespace LumenLeap
                 case 0: return s.leftKey1;
                 case 1: return s.leftKey2;
                 case 2: return s.rightKey1;
-                default: return s.rightKey2;
+                case 3: return s.rightKey2;
+                case 4: return s.slashBlue;
+                default: return s.slashRed;
             }
         }
 
@@ -383,7 +410,9 @@ namespace LumenLeap
                 case 0: s.leftKey1 = v; break;
                 case 1: s.leftKey2 = v; break;
                 case 2: s.rightKey1 = v; break;
-                default: s.rightKey2 = v; break;
+                case 3: s.rightKey2 = v; break;
+                case 4: s.slashBlue = v; break;
+                default: s.slashRed = v; break;
             }
         }
 
@@ -425,8 +454,10 @@ namespace LumenLeap
             string newStr = (k == KeyCode.Backspace || k == KeyCode.Delete) ? "None" : k.ToString();
             if (newStr != "None")
             {
-                // Swap with any other slot that already owns this key, so no key is bound twice.
-                for (int i = 0; i < 4; i++)
+                // Swap only within the same group: 0..3 = movement keys, 4..5 = slash keys.
+                int g0 = _rebindSlot < 4 ? 0 : 4;
+                int g1 = _rebindSlot < 4 ? 3 : 5;
+                for (int i = g0; i <= g1; i++)
                 {
                     if (i == _rebindSlot) continue;
                     if (GetSlotKey(s, i) == newStr) SetSlotKey(s, i, old);
@@ -437,7 +468,6 @@ namespace LumenLeap
             _app.ApplySettings();
             ShowSettings();
         }
-
         private void AddSliderRow(RectTransform panel, string label, string hint, float y, float min, float max, float value,
             Color accent, Action<float> onChange, Func<float, string> format, bool wholeFive = false)
         {
@@ -490,7 +520,7 @@ namespace LumenLeap
             KeyCap(c1, "D", 86, 24, Palette.Cyan);
             UiKit.LabelTL(c1, "T", "左右移动", 158, 22, 210, 42, 29, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.LabelTL(c1, "S", "默认 A / ← 左移 · D / → 右移（设置可改键）", 158, 62, 290, 28, 18, Palette.Cyan);
-            UiKit.LabelTL(c1, "Dsc", "默认 5 列地砖，制谱时可向左右各扩 3 列（最多 11 列）。\n最外列没有护栏，滑出会掉入虚空；设置里可调横移灵敏度与奔跑速度。", 24, 102, 350, 58, 21, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            UiKit.LabelTL(c1, "Dsc", "默认 5 列地砖，可向左右各扩 3 列；边缘外会坠入虚空。\n设置里可调灵敏度/速度，切换 A/B 操作模式与键位。", 24, 102, 350, 58, 21, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
             var c2 = UiKit.TL(panel, "BlueCard", 464, 256, 396, 170);
             CardBody(c2, Palette.Cyan);

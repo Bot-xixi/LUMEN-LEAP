@@ -25,14 +25,15 @@ namespace LumenLeap
         public int BadCount => _bad;
         public int MissCount => _miss;
         public int TotalNotes => _totalNotes;
-        public float AccuracyLive
+        public int JudgedCount => _perfect + _great + _good + _bad + _miss;
+        /// <summary>Real-time HUD accuracy: weighted accuracy of only the notes judged so far (denominator = judged count).</summary>
+        public float AccuracyLive => ComputeLiveAccuracy(_perfect, _great, _good, JudgedCount);
+        public static float ComputeLiveAccuracy(int perfect, int great, int good, int judged)
         {
-            get
-            {
-                if (TotalNotes <= 0) return 0f;
-                return (PerfectCount * 1f + GreatCount * 0.8f + GoodCount * 0.65f) / TotalNotes;
-            }
+            if (judged <= 0) return 0f;
+            return (perfect * 1f + great * 0.8f + good * 0.65f) / judged;
         }
+        /// <summary>Final accuracy: weighted accuracy over the whole chart's note count (used by score & result).</summary>
         public float AccuracyFinal
         {
             get
@@ -151,6 +152,9 @@ namespace LumenLeap
         // ---------- Editable left/right movement keys (two slots per direction) ----------
         private KeyCode _keyL1 = KeyCode.A, _keyL2 = KeyCode.LeftArrow;
         private KeyCode _keyR1 = KeyCode.D, _keyR2 = KeyCode.RightArrow;
+        private int _controlMode = 0;
+        private KeyCode _slashBlue = KeyCode.Q, _slashRed = KeyCode.E;
+        private bool MouseMoveMode => _controlMode == 1;
 
         // ---------- World ----------
         private Transform _worldRoot, _tileRoot, _noteRoot, _pylonRoot, _moteRoot, _finishRoot;
@@ -328,8 +332,12 @@ namespace LumenLeap
             _keyL2 = MoveKeys.Parse(_settings.leftKey2, KeyCode.LeftArrow);
             _keyR1 = MoveKeys.Parse(_settings.rightKey1, KeyCode.D);
             _keyR2 = MoveKeys.Parse(_settings.rightKey2, KeyCode.RightArrow);
+            _controlMode = Mathf.Clamp(_settings.controlMode, 0, 1);
+            _slashBlue = MoveKeys.Parse(_settings.slashBlue, KeyCode.Q);
+            _slashRed = MoveKeys.Parse(_settings.slashRed, KeyCode.E);
         }
         private static bool KeyHeld(KeyCode k) => k != KeyCode.None && Input.GetKey(k);
+        private static bool KeyDown(KeyCode k) => k != KeyCode.None && Input.GetKeyDown(k);
         private bool MoveLeftHeld => KeyHeld(_keyL1) || KeyHeld(_keyL2);
         private bool MoveRightHeld => KeyHeld(_keyR1) || KeyHeld(_keyR2);
         private bool IsOutOfTrackX(float x)
@@ -711,6 +719,12 @@ namespace LumenLeap
         private void Update()
         {
             if (_app == null || _app.State != AppState.Playing) return;
+            if (!IsAutoplay && MouseMoveMode)
+            {
+                // mode B: keep the pointer locked to the window centre so relative mouse motion never runs out of room
+                if (Cursor.lockState != CursorLockMode.Locked) Cursor.lockState = CursorLockMode.Locked;
+                if (Cursor.visible) Cursor.visible = false;
+            }
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             dt = Mathf.Min(dt, 0.08f);
@@ -773,6 +787,14 @@ namespace LumenLeap
                 if (_autoTargetIndex < _autoTargets.Count) desiredX = LaneCenterX((int)_autoTargets[_autoTargetIndex].lane);
                 else desiredX = LaneCenterX(ChartData.CenterLane);
                 _playerX = Mathf.MoveTowards(_playerX, desiredX, moveSpeed * dt);
+            }
+            else if (MouseMoveMode)
+            {
+                // mode B: relative horizontal mouse motion drives the runner
+                // (the default Mouse X axis is pixel delta * 0.1; * 0.1 again gives ~1 world unit per 100px)
+                float mouseDx = Input.GetAxisRaw("Mouse X");
+                _playerX += mouseDx * 0.1f * _settings.sensitivity;
+                _playerX = Mathf.Clamp(_playerX, LaneCenterX(Chart.LaneMin) - ChartData.LaneWidth * 1.15f, LaneCenterX(Chart.LaneMax) + ChartData.LaneWidth * 1.15f);
             }
             else
             {
@@ -859,15 +881,34 @@ namespace LumenLeap
             // ---- manual hands ----
             if (!IsAutoplay && !_falling)
             {
-                if (Input.GetMouseButtonDown(0)) ProcessHand(0, judgeNow, nearest);
-                if (Input.GetMouseButtonDown(1)) ProcessHand(1, judgeNow, nearest);
+                if (MouseMoveMode)
+                {
+                    // mode B: two keyboard keys slash the blue / red sabers
+                    if (KeyDown(_slashBlue))
+                    {
+                        if (GameApp.DevDiag) Debug.Log("[LumenLeap] modeB slash blue key=" + _slashBlue);
+                        ProcessHand(0, judgeNow, nearest);
+                    }
+                    if (KeyDown(_slashRed))
+                    {
+                        if (GameApp.DevDiag) Debug.Log("[LumenLeap] modeB slash red key=" + _slashRed);
+                        ProcessHand(1, judgeNow, nearest);
+                    }
+                }
+                else
+                {
+                    if (Input.GetMouseButtonDown(0)) ProcessHand(0, judgeNow, nearest);
+                    if (Input.GetMouseButtonDown(1)) ProcessHand(1, judgeNow, nearest);
+                }
             }
 
             // ---- v2 HOLD maintenance: keep the starting hand held and stay inside the lane tolerance ----
             if (_holdNote != null)
             {
                 var hv = _holdNote;
-                bool down = IsAutoplay || Input.GetMouseButton(_holdSide);
+                bool down = IsAutoplay || (MouseMoveMode
+                    ? KeyHeld(_holdSide == 0 ? _slashBlue : _slashRed)
+                    : Input.GetMouseButton(_holdSide));
                 float dxh = Mathf.Abs(_playerX - LaneCenterX(hv.data.lane));
                 if (!down) FailHold();
                 else if (dxh > ChartData.LaneWidth * 0.5f + ChartData.LaneWidth / 3f + 0.0001f) FailHold();

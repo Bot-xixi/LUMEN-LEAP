@@ -25,6 +25,37 @@
   Preview 侧用 headless Edge 脚本验证：重新绑定 ADOP 后 O 使 playerX 正向、D/A 使负向，`camLook[0]==camPos[0]`，无 JS 异常。
   新截图 `keybind_adop_fail_desktop.png` / `keybind_adop_o_fail_desktop.png` 为真实桌面窗口的 F 结算。
 
+## 追加改动 2（同日晚 · 用户反馈：鼠标移动模式 / 实时 ACC / 歌名左下）
+
+- **两种操作模式**（设置页「操作模式」A/B 按钮，`SettingsData.controlMode`，PlayerPrefs `ll_control_mode`，默认 0）：
+  - **A（默认）**：键盘横移 + 鼠标左右键挥刃（原行为）。
+  - **B**：**鼠标左右移动横移 + 键盘两键挥刃**。进游戏后 `Cursor.lockState = Locked`，用 `Input.GetAxisRaw("Mouse X")` 的相对位移
+    驱动 `_playerX`（`* 0.1 * sensitivity`，约 100px ≈ 1 世界单位），仍夹在原来的外列 ±1.15 列宽内并共用 5 列坠落阈值；
+    鼠标左右键在 B 模式下不触发挥刃。挥砍键默认 **Q = 蓝刃、E = 红刃**（`SettingsData.slashBlue/slashRed` → `ll_key_sb/ll_key_sr`），
+    可在设置页「挥砍键位（鼠标模式）」两槽位改键；HOLD 仍要求按住起手的那枚键（B 模式下是 Q/E）不松且留在列容差内。
+    A 模式整组「左/右移 ×2」与 B 模式「蓝/红挥砍」各自独立（各组内重复键互换，跨组允许同键）。
+  - `RunnerGame.LoadMoveKeys()` 同时加载 controlMode / slashBlue / slashRed；`ApplyLiveSettings` 热加载并在 B 模式每帧锁定指针。
+- **右上 ACC 改为实时 ACC**：`RunnerGame.AccuracyLive` 的分母由 `TotalNotes` 改为 `JudgedCount = P+G+Good+Bad+Miss`
+  （`ComputeLiveAccuracy(perfect,great,good,judged)`；尚未有判定时显示 0.00%）。`AccuracyFinal`（整曲音符数加权，用于结算/分数）
+  保持原样。`HudUi.Refresh` 的 ACC 缓存键加入 `MaxCombo`（否则全 Perfect 时 100% 不变会不刷新「连击分」文本——修复后
+  19s 截图里 `ACC 100.00% · 连击分 10,417`）。
+  Preview `updateHud` 改用新 `liveAccOf(g)`（已判定音符分母），`gameAcc`/`computeScore`/结算仍用整曲分母。
+- **歌曲名称放左下角**：Unity HUD 的歌曲身份卡（头像 + 歌名 + 难度/BPM/副标题）从 `TL(32,84)` 改为 `BL(32,28)`；
+  Preview `hud-identity` 内联样式改 `top:auto; bottom:28px`。顶部只留时间，左下不再被操作提示占用。
+- **额外验证（最终 exe，1536×864）**：
+  - `Logs/player_v2_selftest.log` → `SelfTest PASS 42/42`（新增 4 条实时 ACC 公式检查 + 之前 key 检查；上一轮是 38）。
+  - `Logs/player_v2_run.log` → 默认 A 模式全曲 autoplay 仍 `168/168 Perfect · 1,000,000 · S`；
+    `Screenshots/unity_v2/shot_08_gameplay_b.png` 可见右上 `ACC 100.00% · 连击分 10,417`、左下歌名卡、右下计数。
+  - `Logs/player_v2_modeb.log`：真实窗口鼠标点设置 → 点「B · 鼠标移动 / 键盘挥刃」→ 完成 → Enter 开始 →
+    按 Q 得 `modeB slash blue key=Q`、按 E 得 `modeB slash red key=E` → 注入 6 次真实相对鼠标移动 →
+    `camPan playerX=1.32 → 2.64 → 3.96 → 5.28`（`camPosX==camLookX`, `forward.x=0`）→ 超过 +6 阈值 →
+    `Runfailed ... miss=2 ... failReason=滑出光轨边缘，坠入虚空`。截图 `Screenshots/unity_v2/modeb_settings_desktop.png`
+    （B 高亮）与 `modeb_fail_desktop.png`。验证后已删除 `ll_control_mode*` / `ll_key_*` 恢复默认 A 模式。
+  - Preview headless Edge/CDP：`_unity_v2_preview_check2.py` PASS — 点 mode B 按钮后 controlMode=1；合成 `movementX=150`
+    使 playerX 0→1.8；Q 后 `attack[0]≥0`、B 模式 mouse click 不再挥刃；HUD `ACC 64.5%`（5P+1G+1Good+1Bad+2Miss）
+    与 5 Perfect → `ACC 100.0%`；`.hud-identity` 计算 bottom=28px。Preview 版本再升 `?v=20261221k`，快捷方式已重建。
+    （顺带修 Preview `.set-label` 固定宽度导致「挥砍键位」标题折行：加 `width:640px`。）
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

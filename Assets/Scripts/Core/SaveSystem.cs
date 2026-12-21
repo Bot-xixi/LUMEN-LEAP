@@ -199,7 +199,10 @@ namespace LumenLeap
                 leftKey1 = PlayerPrefs.GetString("ll_key_l1", "A"),
                 leftKey2 = PlayerPrefs.GetString("ll_key_l2", "LeftArrow"),
                 rightKey1 = PlayerPrefs.GetString("ll_key_r1", "D"),
-                rightKey2 = PlayerPrefs.GetString("ll_key_r2", "RightArrow")
+                rightKey2 = PlayerPrefs.GetString("ll_key_r2", "RightArrow"),
+                controlMode = PlayerPrefs.GetInt("ll_control_mode", 0),
+                slashBlue = PlayerPrefs.GetString("ll_key_sb", "Q"),
+                slashRed = PlayerPrefs.GetString("ll_key_sr", "E")
             };
             _settings.sensitivity = Mathf.Clamp(_settings.sensitivity, 0.5f, 2.4f);
             _settings.master = Mathf.Clamp01(_settings.master);
@@ -211,6 +214,9 @@ namespace LumenLeap
             _settings.leftKey2 = MoveKeys.Parse(_settings.leftKey2, KeyCode.LeftArrow).ToString();
             _settings.rightKey1 = MoveKeys.Parse(_settings.rightKey1, KeyCode.D).ToString();
             _settings.rightKey2 = MoveKeys.Parse(_settings.rightKey2, KeyCode.RightArrow).ToString();
+            _settings.controlMode = Mathf.Clamp(_settings.controlMode, 0, 1);
+            _settings.slashBlue = MoveKeys.Parse(_settings.slashBlue, KeyCode.Q).ToString();
+            _settings.slashRed = MoveKeys.Parse(_settings.slashRed, KeyCode.E).ToString();
             return _settings;
         }
 
@@ -227,6 +233,9 @@ namespace LumenLeap
             PlayerPrefs.SetString("ll_key_l2", s.leftKey2);
             PlayerPrefs.SetString("ll_key_r1", s.rightKey1);
             PlayerPrefs.SetString("ll_key_r2", s.rightKey2);
+            PlayerPrefs.SetInt("ll_control_mode", s.controlMode);
+            PlayerPrefs.SetString("ll_key_sb", s.slashBlue);
+            PlayerPrefs.SetString("ll_key_sr", s.slashRed);
             PlayerPrefs.Save();
         }
 

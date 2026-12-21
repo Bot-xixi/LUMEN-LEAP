@@ -347,6 +347,33 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
   `['KeyD','KeyA','KeyO','KeyP']`；O 使 playerX 正向增加，D、A 使负向减少；`camLook[0] == camPos[0]`，无 JS errors。
 - 追加 QA 开关：`--diag` 在日志打印 `camPan playerX / camPosX / camLookX / forward`（关键横向位移时，每 ~0.9 单位一次）。
 
+### 8.7 反馈追加 2：鼠标移动模式 + 实时 ACC + 歌名左下（2026-12-21 晚，最新）
+
+- **操作模式（设置页 A/B 按钮）**：`SettingsData.controlMode`（`ll_control_mode`，默认 0）。
+  - **A** 默认：键盘横移 + 鼠标左右键挥刃（与原 v2 一致）。
+  - **B** 新增：**鼠标左右移动横移 + 键盘两键挥刃**。运行时 `Cursor.lockState=Locked`，用 `Input.GetAxisRaw("Mouse X")`
+    相对位移驱动 `_playerX`（`*0.1*sensitivity`，约 100px→1 世界单位），沿用 ±1.15 列宽夹取与统一边缘坠落；B 模式下鼠标键不再挥刃。
+    挥砍键默认 **Q=蓝刃 / E=红刃**（`slashBlue/slashRed` → `ll_key_sb/ll_key_sr`），设置中两槽位可改；
+    长按 HOLD 必须按住起手的那枚键盘键且留在列容差内。A/B 两组键位各自组内互换、跨组可同键。
+  - Preview 同步：`controlMode`、`slashBlue/slashRed`（`ev.code`）、pointermove `movementX` 累加驱动 playerX
+    （`md*0.01*sensitivity`），B 模式 mouse 点击被忽略。资源版本升 `?v=20261221k` 并重建快捷方式。
+- **实时 ACC**：`RunnerGame.AccuracyLive` 分母改为 `JudgedCount = P+G+Good+Bad+Miss`（新增纯函数 `ComputeLiveAccuracy`）；
+  尚无判定为 0%。`AccuracyFinal`（整曲 total 分母，结算与 score 用）保持不变。`HudUi.Refresh` 的 ACC 缓存键加 `MaxCombo`，
+  修复全 Perfect 时 100% 不变导致「连击分」文本停在第 1 次判定（298）的问题，现显示 10,417。
+  Preview 的 `updateHud` 改用 `liveAccOf(g)`；`gameAcc`/`computeScore`/结算仍用整曲。
+- **歌名左下角**：Unity `HudUi` 歌曲身份卡（头像 + 歌名 + 难度/BPM/副标题）改 `UiKit.BL(root,"SongIdentity",32,28,430,68)`；
+  Preview `.hud-identity` 改 `top:auto;bottom:28px`。顶部只留时间。
+- **验证（最终 exe）**：`Logs/player_v2_selftest.log` → `SelfTest PASS 42/42`（新增 4 条实时 ACC 公式检查）；
+  `Logs/player_v2_run.log`（默认 A 模式全曲 autoplay）仍 `168/168 Perfect · 1,000,000 · S`；
+  `Screenshots/unity_v2/shot_08_gameplay_b.png`：`ACC 100.00% · 连击分 10,417`（19s, combo 35），左下歌名卡、右下计数均可见。
+  `Logs/player_v2_modeb.log`：真实鼠标点设置切到 B → Enter 开始 → Q/E 日志 `modeB slash blue key=Q` / `modeB slash red key=E`
+  → 6 次真实相对鼠标移动使 `camPan playerX=1.32→2.64→3.96→5.28`（`camPosX==camLookX`, `forward.x=0`）→ 过 +6 阈值 →
+  `Runfailed ... miss=2 ... failReason=滑出光轨边缘，坠入虚空`。截图 `Screenshots/unity_v2/modeb_settings_desktop.png`（B 高亮）、
+  `modeb_fail_desktop.png`。验证后删掉 `ll_control_mode*` / `ll_key_*` 恢复默认 A 模式键位 A/← D/→ + Q/E。
+  Preview CDP `_unity_v2_preview_check2.py`：切换 mode B、movementX=150 → playerX 0→1.8、Q→attack[0]≥0、B 模式鼠标点击不挥刃、
+  HUD 64.5%（5P+1G+1Good+1Bad+2Miss）/100.0%（5P）、identity bottom=28px、无 JS errors − PASS。
+- 追加开关：`--diag` 也打印 `modeB slash blue/red key=…`（A/B 切换与 B 模式的真实输入可据此核对日志）。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

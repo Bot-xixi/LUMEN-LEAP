@@ -15,7 +15,7 @@ namespace LumenLeap
         private float _judgeT = 9f, _countT = 9f, _missT = 9f, _scorePulse = 0f;
         private bool _visible;
         private Vector3 _comboBaseScale = Vector3.one;
-        private int _lastScore = -1, _lastCombo = -1, _lastAcc = -999, _lastP = -1, _lastGr = -1, _lastGo = -1, _lastBa = -1, _lastMiss = -1;
+        private int _lastScore = -1, _lastCombo = -1, _lastAcc = -999, _lastAccCombo = -1, _lastP = -1, _lastGr = -1, _lastGo = -1, _lastBa = -1, _lastMiss = -1;
         private int _lastTimeSec = -1, _lastProgKey = -1, _lastComboTier = -1;
         private string _lastCountsKey = "";
 
@@ -36,7 +36,8 @@ namespace LumenLeap
             _time = UiKit.LabelTL(_root, "Time", "00:00 / 00:00", 34, 20, 480, 52, 40, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             UiKit.AddShadow(_time, new Color(0, 0, 0, 0.45f), 0, -3);
 
-            var idPanel = UiKit.TL(_root, "SongIdentity", 32, 84, 430, 68);
+            // song name card lives in the bottom-left corner (v3)
+            var idPanel = UiKit.BL(_root, "SongIdentity", 32, 28, 430, 68);
             UiKit.Round(idPanel, new Color(0.027f, 0.047f, 0.133f, 0.55f), false);
             UiKit.AddOutline(idPanel, new Color(0.28f, 0.38f, 0.67f, 0.55f));
             var portrait = UiKit.TL(idPanel, "Portrait", 12, 8, 52, 52);
@@ -113,7 +114,7 @@ namespace LumenLeap
             _root.gameObject.SetActive(true);
             _visible = true;
 
-            _lastScore = -1; _lastCombo = -1; _lastAcc = -999;
+            _lastScore = -1; _lastCombo = -1; _lastAcc = -999; _lastAccCombo = -1;
             _lastP = _lastGr = _lastGo = _lastBa = _lastMiss = -1;
             _lastTimeSec = -1; _lastProgKey = -1; _lastComboTier = -1; _lastCountsKey = "";
             _judgeT = 9f; _countT = 9f; _missT = 9f; _scorePulse = 0f;
@@ -183,9 +184,10 @@ namespace LumenLeap
                 _comboBaseScale = Vector3.one * (r.Combo > 0 ? 1.10f : 1f);
             }
             int accInt = Mathf.RoundToInt(r.AccuracyLive * 1000f);
-            if (accInt != _lastAcc)
+            if (accInt != _lastAcc || r.MaxCombo != _lastAccCombo)
             {
                 _lastAcc = accInt;
+                _lastAccCombo = r.MaxCombo;
                 int comboScore = Mathf.RoundToInt(50000f * r.MaxCombo / Mathf.Max(1, r.TotalNotes));
                 _acc.text = "ACC " + (r.AccuracyLive * 100f).ToString("0.00") + "%  ·  连击分 " + comboScore.ToString("N0");
                 _acc.color = r.AccuracyLive < 0.7f ? Palette.HotPink : Palette.Muted;

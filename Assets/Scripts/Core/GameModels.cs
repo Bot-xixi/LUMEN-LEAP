@@ -304,6 +304,10 @@ namespace LumenLeap
         public string leftKey2 = "LeftArrow";
         public string rightKey1 = "D";
         public string rightKey2 = "RightArrow";
+        // v3 control scheme: 0 = keyboard move + mouse slash (default), 1 = mouse move + keyboard slash.
+        public int controlMode = 0;
+        public string slashBlue = "Q";
+        public string slashRed = "E";
 
         public float OffsetSec => offsetMs * 0.001f;
     }

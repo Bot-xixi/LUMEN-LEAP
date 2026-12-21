@@ -558,6 +558,11 @@ namespace LumenLeap
             check(MoveKeys.Label(KeyCode.LeftArrow) == "←", "arrow label");
             check(!MoveKeys.IsBindableKey(KeyCode.Mouse0), "mouse not bindable");
 
+            check(Mathf.Abs(RunnerGame.ComputeLiveAccuracy(1, 0, 0, 1) - 1f) < 1e-5f, "live acc 1 judged perfect = 100%");
+            check(Mathf.Abs(RunnerGame.ComputeLiveAccuracy(1, 1, 0, 2) - 0.9f) < 1e-5f, "live acc P+G judged = 90%");
+            check(Mathf.Abs(RunnerGame.ComputeLiveAccuracy(0, 0, 0, 0)) < 1e-6f, "live acc zero judged = 0");
+            check(Mathf.Abs(RunnerGame.ComputeLiveAccuracy(23, 15, 8, 50) - (23f + 12f + 5.2f) / 50f) < 1e-5f, "live acc mixed judged");
+
             Debug.Log("[LumenLeap] SelfTest " + (fail == 0 ? "PASS" : "FAIL") + " " + pass + "/" + (pass + fail));
             Application.Quit(fail == 0 ? 0 : 1);
         }

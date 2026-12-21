@@ -59,7 +59,8 @@
   function deepCopy(o) { return JSON.parse(JSON.stringify(o)); }
 
   const DEFAULT_SETTINGS = { sensitivity: 1.2, runSpeed: 1.0, master: 0.88, music: 0.84, sfx: 0.86, offsetMs: 0,
-    keyLeft1: 'KeyA', keyLeft2: 'ArrowLeft', keyRight1: 'KeyD', keyRight2: 'ArrowRight' };
+    keyLeft1: 'KeyA', keyLeft2: 'ArrowLeft', keyRight1: 'KeyD', keyRight2: 'ArrowRight',
+    controlMode: 0, slashBlue: 'KeyQ', slashRed: 'KeyE' };
   const leftExtraOf = (c) => clamp(Math.floor(Number(c && c.leftExtra) || 0), 0, 3);
   const rightExtraOf = (c) => clamp(Math.floor(Number(c && c.rightExtra) || 0), 0, 3);
   const laneMinOf = (c) => LANE_DEFAULT_LEFT - leftExtraOf(c);
@@ -339,8 +340,8 @@
   // ---------------------------------------------------------------------
   // Settings / How-to modals
   // ---------------------------------------------------------------------
-  const KEY_SLOTS = ['keyLeft1', 'keyLeft2', 'keyRight1', 'keyRight2'];
-  const KEY_SLOT_TITLES = ['左移 1', '左移 2', '右移 1', '右移 2'];
+  const KEY_SLOTS = ['keyLeft1', 'keyLeft2', 'keyRight1', 'keyRight2', 'slashBlue', 'slashRed'];
+  const KEY_SLOT_TITLES = ['左移 1', '左移 2', '右移 1', '右移 2', '蓝刃挥砍', '红刃挥砍'];
   function keyLabel(code) {
     if (!code || code === 'None') return '—';
     const named = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: '空格',
@@ -363,8 +364,9 @@
     if (i < 0 || i >= KEY_SLOTS.length) return;
     const old = s[KEY_SLOTS[i]];
     if (code && code !== 'None') {
-      // swap with any slot already owning this key so the same key is not bound twice
-      for (let j = 0; j < KEY_SLOTS.length; j++) {
+      // swap only inside the same group (0..3 movement, 4..5 slash) so a key is not bound twice in that group
+      const g0 = i < 4 ? 0 : 4, g1 = i < 4 ? 3 : 5;
+      for (let j = g0; j <= g1; j++) {
         if (j !== i && s[KEY_SLOTS[j]] === code) s[KEY_SLOTS[j]] = old || 'None';
       }
     }
@@ -398,19 +400,25 @@
       <div class="modal" style="width:1080px;height:1000px">
         <div class="m-accent"></div><div class="m-title">设置</div><div class="m-sub">S E T T I N G S&nbsp;&nbsp; / &nbsp;&nbsp;调整手感与音量</div>
         <button class="x-btn" data-action="closeOverlay">×</button>
-        ${sliderRow('sensitivity', '移动灵敏度', '横移速度，默认 1.20×（范围 0.50 – 2.40×）', 0.5, 2.4, 0.01, COL.cyan, 132)}
-        ${sliderRow('runSpeed', '奔跑速度', '开场采样：0.60× 慢跑 – 1.60× 疾跑，不改判定窗口', 0.6, 1.6, 0.01, '#6F8CFF', 226)}
-        ${sliderRow('master', '主音量', '总输出音量，同时影响音乐与全部音效', 0, 1, 0.01, '#6F8CFF', 320)}
-        ${sliderRow('music', '音乐音量', '原曲与菜单试听音乐的音量', 0, 1, 0.01, COL.hotpink, 414)}
-        ${sliderRow('sfx', '音效音量', '挥刃、命中、漏击与界面提示音', 0, 1, 0.01, COL.red, 508)}
-        ${sliderRow('offsetMs', '判定偏移', '按得太早 → 调低；总是太晚 → 调高（±120 ms）', -120, 120, 5, COL.gold, 602)}
-        <div class="set-label" style="top:684px">移动键位</div>
-        <div class="set-hint" style="top:723px">每个方向可绑定主 / 副两枚键：点击键位后按新键（Esc 取消，Backspace 清除）</div>
-        ${KEY_SLOTS.map((k, i) => btnHtml(keySlotLabel(i), 58 + i * 234, 752, 224, 52, 'rebindKey', i, app.keyRebindSlot === i ? 'primary' : '', 20)).join('')}
-        <div class="modal-sep" style="left:58px;top:828px;width:964px"></div>
-        <div class="ab muted" style="left:58px;top:860px;width:480px;height:34px;line-height:34px;font-size:20px">所有修改立即生效并自动保存</div>
-        ${btnHtml('恢复默认', 1080 - 260 - 180, 846, 180, 64, 'resetSettings', null, '', 24)}
-        ${btnHtml('完成', 1080 - 46 - 200, 840, 200, 72, 'closeOverlay', null, 'primary', 28)}
+        ${sliderRow('sensitivity', '移动灵敏度', '横移速度，默认 1.20×（范围 0.50 – 2.40×）', 0.5, 2.4, 0.01, COL.cyan, 126)}
+        ${sliderRow('runSpeed', '奔跑速度', '开场采样：0.60× 慢跑 – 1.60× 疾跑，不改判定窗口', 0.6, 1.6, 0.01, '#6F8CFF', 212)}
+        ${sliderRow('master', '主音量', '总输出音量，同时影响音乐与全部音效', 0, 1, 0.01, '#6F8CFF', 298)}
+        ${sliderRow('music', '音乐音量', '原曲与菜单试听音乐的音量', 0, 1, 0.01, COL.hotpink, 384)}
+        ${sliderRow('sfx', '音效音量', '挥刃、命中、漏击与界面提示音', 0, 1, 0.01, COL.red, 470)}
+        ${sliderRow('offsetMs', '判定偏移', '按得太早 → 调低；总是太晚 → 调高（±120 ms）', -120, 120, 5, COL.gold, 556)}
+        <div class="set-label" style="top:640px">操作模式</div>
+        ${btnHtml('A · 键盘移动 / 鼠标挥刃', 346, 642, 310, 44, 'setControlMode', 0, Number(app.settings.controlMode) === 0 ? 'primary' : '', 19)}
+        ${btnHtml('B · 鼠标移动 / 键盘挥刃', 670, 642, 310, 44, 'setControlMode', 1, Number(app.settings.controlMode) === 1 ? 'primary' : '', 19)}
+        <div class="set-hint" style="top:691px;width:960px">A 默认：键盘横移 + 鼠标左右键挥刃 ｜ B：鼠标左右移动横移（指针锁定）+ 键盘两键挥刃</div>
+        <div class="set-label" style="top:718px;font-size:24px;width:640px">移动键位（键盘模式）</div>
+        <div class="ab muted" style="left:520px;top:721px;width:500px;text-align:right;font-size:17px">点击键位后按新键 · Esc 取消 · Backspace 清除 · 重复键互换</div>
+        ${KEY_SLOTS.slice(0, 4).map((k, i) => btnHtml(keySlotLabel(i), 58 + i * 234, 754, 224, 46, 'rebindKey', i, app.keyRebindSlot === i ? 'primary' : '', 20)).join('')}
+        <div class="set-label" style="top:806px;font-size:24px;width:640px">挥砍键位（鼠标模式：蓝刃 / 红刃）</div>
+        ${KEY_SLOTS.slice(4, 6).map((k, j) => btnHtml(keySlotLabel(j + 4), 58 + j * 234, 842, 224, 46, 'rebindKey', j + 4, app.keyRebindSlot === j + 4 ? 'primary' : '', 20)).join('')}
+        <div class="modal-sep" style="left:58px;top:898px;width:964px"></div>
+        <div class="ab muted" style="left:58px;top:920px;width:480px;height:34px;line-height:34px;font-size:20px">所有修改立即生效并自动保存</div>
+        ${btnHtml('恢复默认', 1080 - 260 - 180, 910, 180, 64, 'resetSettings', null, '', 24)}
+        ${btnHtml('完成', 1080 - 46 - 200, 906, 200, 72, 'closeOverlay', null, 'primary', 28)}
       </div>`;
   }
   function applySettingChange(key, val) {
@@ -471,6 +479,7 @@
     closeOverlay: () => { closeOverlayAndReturn(); },
     resetSettings: () => { const ret = app.overlayReturn || 'menu'; app.settings = Object.assign({}, DEFAULT_SETTINGS); app.keyRebindSlot = -1; saveStore('ll_preview_settings', app.settings); applyAudioSettings(); renderSettingsOverlay(); app.overlayReturn = ret; },
     rebindKey: (arg) => { const i = Number(arg); if (!(i >= 0 && i < KEY_SLOTS.length)) return; app.keyRebindSlot = i; renderSettingsOverlay(); },
+    setControlMode: (arg) => { app.settings.controlMode = Number(arg) ? 1 : 0; app.keyRebindSlot = -1; saveStore('ll_preview_settings', app.settings); renderSettingsOverlay(); },
     openEditor: () => { unlockAudio(); enterEditor(selectedChart()); },
     quit: () => {
       try { window.close(); } catch (e) {}
@@ -570,6 +579,7 @@
   // =====================================================================
   const keysDown = { left: false, right: false };
   const heldMove = new Set();
+  let mouseMoveAcc = 0;
   function moveBound(code, side) {
     const s = app.settings;
     return side === 'left' ? (code === s.keyLeft1 || code === s.keyLeft2) : (code === s.keyRight1 || code === s.keyRight2);
@@ -578,7 +588,7 @@
     keysDown.left = Array.from(heldMove).some((c) => moveBound(c, 'left'));
     keysDown.right = Array.from(heldMove).some((c) => moveBound(c, 'right'));
   }
-  function resetMoveKeys() { keysDown.left = false; keysDown.right = false; heldMove.clear(); }
+  function resetMoveKeys() { keysDown.left = false; keysDown.right = false; heldMove.clear(); mouseMoveAcc = 0; }
   const mouseHeld = { left: false, right: false };
   let hudCache = {};
   let judgeAudioArmed = true;
@@ -603,6 +613,12 @@
   function gameAcc(g) {
     const total = Math.max(1, g.totalNotes || 1);
     return (g.perfect * TIER_WEIGHT.perfect + g.great * TIER_WEIGHT.great + g.good * TIER_WEIGHT.good) / total;
+  }
+  // realtime HUD accuracy: only the notes judged so far are counted in the denominator
+  function liveAccOf(g) {
+    const judged = g.perfect + g.great + g.good + g.bad + g.miss;
+    if (judged <= 0) return 0;
+    return (g.perfect + g.great * TIER_WEIGHT.great + g.good * TIER_WEIGHT.good) / judged;
   }
   function computeScore(g) {
     const total = Math.max(1, g.totalNotes || 1);
@@ -720,7 +736,7 @@
     screenEl.innerHTML = `<div class="hud-root">
       <div class="hud-top-shade"></div>
       <div class="hud-time" id="hudTime" style="left:34px;right:auto;top:20px;width:480px;text-align:left;font-size:40px;font-weight:700;line-height:52px;text-shadow:0 3px 0 rgba(0,0,0,.45)">00:00 / ${fmtTime(c.lengthBeats * g.spb)}</div>
-      <div class="hud-identity" style="left:32px;top:84px;width:430px;height:68px;border-radius:18px;background:rgba(7,12,34,.55)"><img class="portrait" src="${ART}fish_portrait.png" alt="" style="width:52px;height:52px;margin-left:12px"><div class="hi-title" style="left:76px;top:4px;width:340px;height:32px;font-size:25px;line-height:32px">${esc(c.title)}</div><div class="hi-meta" style="left:77px;top:35px;font-size:17px;line-height:24px">${esc(c.difficulty)} &nbsp;·&nbsp; ${Math.round(c.bpm)} BPM &nbsp;·&nbsp; ${esc(c.subtitle)}</div></div>
+      <div class="hud-identity" style="left:32px;top:auto;bottom:28px;width:430px;height:68px;border-radius:18px;background:rgba(7,12,34,.55)"><img class="portrait" src="${ART}fish_portrait.png" alt="" style="width:52px;height:52px;margin-left:12px"><div class="hi-title" style="left:76px;top:4px;width:340px;height:32px;font-size:25px;line-height:32px">${esc(c.title)}</div><div class="hi-meta" style="left:77px;top:35px;font-size:17px;line-height:24px">${esc(c.difficulty)} &nbsp;·&nbsp; ${Math.round(c.bpm)} BPM &nbsp;·&nbsp; ${esc(c.subtitle)}</div></div>
       <div class="hud-score" style="left:auto;right:28px;top:16px;width:360px;height:98px;text-align:right"><div class="sl" style="left:auto;right:20px;width:auto;top:8px;font-size:16px">S C O R E</div><div class="sv" id="hudScore" style="left:auto;right:20px;width:auto;top:24px;font-size:50px;line-height:62px">0</div></div>
       <div class="hud-combo" id="hudCombo"><div class="cn" id="hudComboNum">0</div><div class="cl" id="hudComboLbl" style="color:${accent}">C O M B O</div></div>
       <div class="hud-acc" id="hudAcc" style="right:36px;top:118px;width:340px;text-align:right;font-size:22px">ACC 0.00%</div>
@@ -748,7 +764,7 @@
       else if (g.combo >= 10) { cn.style.color = COL.gold; cl.style.color = COL.gold; }
       else { cn.style.color = COL.text; cl.style.color = accent; }
     }
-    const liveAcc = gameAcc(g);
+    const liveAcc = liveAccOf(g);
     const judgedKey = g.perfect + ':' + g.great + ':' + g.good + ':' + g.bad + ':' + g.miss;
     if (hudCache.judged !== judgedKey) {
       hudCache.judged = judgedKey;
@@ -1058,6 +1074,10 @@
       const desiredX = g.autoTargetIndex < g.autoTargets.length ? laneX(g.autoTargets[g.autoTargetIndex].lane) : laneX(CENTER_LANE);
       const d = desiredX - g.playerX, step = moveSpeed * dt;
       g.playerX += Math.abs(d) <= step ? d : Math.sign(d) * step;
+    } else if (Number(app.settings.controlMode) === 1) {
+      // mode B: relative horizontal mouse motion drives the runner
+      const md = mouseMoveAcc; mouseMoveAcc = 0;
+      g.playerX = clamp(g.playerX + md * 0.01 * app.settings.sensitivity, laneX(laneMinOf(g.chart)) - LANE_W * 1.15, laneX(laneMaxOf(g.chart)) + LANE_W * 1.15);
     } else {
       let axis = 0; if (keysDown.right) axis += 1; if (keysDown.left) axis -= 1;
       g.playerX = clamp(g.playerX + axis * moveSpeed * dt, laneX(laneMinOf(g.chart)) - LANE_W * 1.15, laneX(laneMaxOf(g.chart)) + LANE_W * 1.15);
@@ -1280,14 +1300,19 @@
   window.addEventListener('mousedown', (e) => {
     if (app.state !== 'playing' || !app.game) return;
     if (e.target && e.target.closest && e.target.closest('.modal')) return;
+    if (Number(app.settings.controlMode) === 1) return; // mode B: mouse buttons never slash
     if (e.button === 0) { e.preventDefault(); app.game.mouseHeld.left = true; handleHand(app.game, 0); }
     else if (e.button === 2) { e.preventDefault(); app.game.mouseHeld.right = true; handleHand(app.game, 1); }
   });
   window.addEventListener('mouseup', (e) => {
     if (app.game && app.game.mouseHeld) {
+      if (Number(app.settings.controlMode) === 1) return;
       if (e.button === 0) app.game.mouseHeld.left = false;
       else if (e.button === 2) app.game.mouseHeld.right = false;
     }
+  });
+  window.addEventListener('mousemove', (ev) => {
+    if (app.state === 'playing' && app.game && Number(app.settings.controlMode) === 1) mouseMoveAcc += (ev.movementX || 0);
   });
 
   // =====================================================================
@@ -1797,8 +1822,15 @@
     // gameplay movement keys
     if (app.state === 'playing' && app.game) {
       const code = ev.code || key;
-      if (moveBound(code, 'left')) { heldMove.add(code); syncMoveKeys(); ev.preventDefault(); return; }
-      if (moveBound(code, 'right')) { heldMove.add(code); syncMoveKeys(); ev.preventDefault(); return; }
+      const g = app.game;
+      if (Number(app.settings.controlMode) === 1) {
+        // mode B: keyboard keys slash the blue / red sabers; mouse movement handles lateral motion
+        if (code === app.settings.slashBlue) { g.mouseHeld.left = true; ev.preventDefault(); handleHand(g, 0); return; }
+        if (code === app.settings.slashRed) { g.mouseHeld.right = true; ev.preventDefault(); handleHand(g, 1); return; }
+      } else {
+        if (moveBound(code, 'left')) { heldMove.add(code); syncMoveKeys(); ev.preventDefault(); return; }
+        if (moveBound(code, 'right')) { heldMove.add(code); syncMoveKeys(); ev.preventDefault(); return; }
+      }
       if (key === 'Escape' || lower === 'p') { ev.preventDefault(); pauseGame(); return; }
       return;
     }
@@ -1841,6 +1873,10 @@
   window.addEventListener('keyup', (ev) => {
     const code = ev.code || ev.key;
     if (heldMove.delete(code)) syncMoveKeys();
+    if (app.game && app.game.mouseHeld && Number(app.settings.controlMode) === 1) {
+      if (code === app.settings.slashBlue) app.game.mouseHeld.left = false;
+      if (code === app.settings.slashRed) app.game.mouseHeld.right = false;
+    }
   });
   window.addEventListener('blur', () => { resetMoveKeys(); mouseHeld.left = mouseHeld.right = false; });
 
