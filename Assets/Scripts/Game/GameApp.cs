@@ -31,12 +31,17 @@ namespace LumenLeap
         private float _playStartBeat;
         private bool _autoPlay;
         private bool _offsetCalibrating;
+        // ---- scripted beginner lesson: timed on-screen subtitles, driven by Runner.Beat ----
+        private struct TutorialCaption { public float from, to; public string step, text; }
+        private TutorialCaption[] _tutorialCaptions;
+        private int _tutorialCaptionIndex = -1;
 
         // Developer switches (only active when explicitly passed on the command line)
         private bool _devAutoPlay;
         private string _devDemoChart;
         private string _devLabChart;
         private string _devShotsDir;
+        private string _devTutorialShotsDir;
         private bool _devSelfTest;
         private int _devShotIndex;
         private float _devClock;
@@ -132,11 +137,18 @@ namespace LumenLeap
                 else if (a.StartsWith("--demo=")) { _devDemoChart = a.Substring("--demo=".Length); _devAutoPlay = true; }
                 else if (a.StartsWith("--lab=")) _devLabChart = a.Substring("--lab=".Length);
                 else if (a.StartsWith("--shots=")) _devShotsDir = a.Substring("--shots=".Length).Trim('"');
+                else if (a.StartsWith("--tutorialshots=")) { _devTutorialShotsDir = a.Substring("--tutorialshots=".Length).Trim('"'); _devAutoPlay = true; }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--diag") DevDiag = true;
             }
             _autoPlay = _devAutoPlay;
-            if (!string.IsNullOrEmpty(_devShotsDir))
+            if (!string.IsNullOrEmpty(_devTutorialShotsDir))
+            {
+                Directory.CreateDirectory(_devTutorialShotsDir);
+                _devShotsDir = _devTutorialShotsDir;
+                StartCoroutine(TutorialShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devShotsDir))
             {
                 Directory.CreateDirectory(_devShotsDir);
                 StartCoroutine(DemoShotsRoutine());
@@ -272,6 +284,12 @@ namespace LumenLeap
         public void StartGame(ChartData chart, bool testMode, float startBeat, bool autoplay)
         {
             if (chart == null) return;
+            if (chart.id != "tutorial-basic")
+            {
+                _tutorialCaptions = null;
+                _tutorialCaptionIndex = -1;
+                if (Ui != null) Ui.Hud.HideTutorialCaption();
+            }
             Ui.ClearScreen();
             Ui.ClearOverlay();
             DestroyRunner();
@@ -472,52 +490,160 @@ namespace LumenLeap
             }
             if (DevDiag) Debug.Log("[LumenLeap] tutorialPractice mode=" + Settings.controlMode);
             Audio.StopPreview();
-            StartGame(BuildTutorialChart(), false, 0f, false);
+            // StartGame clears old captions for normal charts; build the new lesson captions right after it.
+            StartGame(BuildTutorialChart(), false, 0f, _autoPlay);
+            _tutorialCaptions = BuildTutorialCaptions();
+            _tutorialCaptionIndex = -1;
+        }
+
+        private static string TutKeyLabel(string raw)
+        {
+            return MoveKeys.Label(MoveKeys.Parse(raw, KeyCode.None));
+        }
+
+        private string TutMoveHint()
+        {
+            var s = Settings;
+            if (s.MoveByMouse) return "左右移动鼠标（指针会锁定）";
+            return TutKeyLabel(s.leftKey1) + " / " + TutKeyLabel(s.leftKey2) + " 左移、" + TutKeyLabel(s.rightKey1) + " / " + TutKeyLabel(s.rightKey2) + " 右移";
+        }
+
+        private string TutBlueAction()
+        {
+            var s = Settings;
+            return s.SlashByKeyboard ? "按 " + TutKeyLabel(s.SlashBlueKey) + " 蓝刃" : "点击鼠标左键（蓝刃）";
+        }
+
+        private string TutRedAction()
+        {
+            var s = Settings;
+            return s.SlashByKeyboard ? "按 " + TutKeyLabel(s.SlashRedKey) + " 红刃" : "点击鼠标右键（红刃）";
+        }
+
+        private static void AddTutCaption(List<TutorialCaption> list, float from, float to, string step, string text)
+        {
+            list.Add(new TutorialCaption { from = from, to = to, step = step, text = text });
+        }
+
+        private TutorialCaption[] BuildTutorialCaptions()
+        {
+            var l = new List<TutorialCaption>();
+            string mv = TutMoveHint();
+            string blue = TutBlueAction();
+            string red = TutRedAction();
+            AddTutCaption(l, 0f, 4f, "新手教程 · 欢迎", "欢迎来到《鲸跃光轨》！这是会陪你一路向前的双刃音游：跟着节拍，在光轨上奔跑并挥刃击碎光块。");
+            AddTutCaption(l, 4f, 9f, "01 · 左右移动", "先学左右移动：" + mv + "。试着左右移动，站在光轨中央。");
+            AddTutCaption(l, 9f, 16f, "02 · 地形会变化", "地砖会变化：有的飞走、有的下沉、有的左右平移。前方左半边会塌陷——用 " + mv + " 提前移到右半边！");
+            AddTutCaption(l, 16f, 21f, "地形变化 · 往右", "左边塌陷了！保持在右边两列有光的地砖上，别掉进虚空。");
+            AddTutCaption(l, 21f, 26f, "地形变化 · 准备", "很好！接下来右半边也会塌陷。看准空隙，准备往左边移动 ←");
+            AddTutCaption(l, 26f, 32f, "地形变化 · 往左", "右边空了！迅速移到左边有光的地砖上，站稳就安全。");
+            AddTutCaption(l, 32f, 35f, "地形变化 · 完成", "干得漂亮！地砖会消失或移动，提前观察、左右调整就能稳稳通过。");
+            AddTutCaption(l, 35f, 41f, "03 · 跳板", "踩上发光的跳板会自动腾空约 2 拍。空中的光块，要在腾空时挥刃才能打到。");
+            AddTutCaption(l, 41f, 46f, "跳板 · 试一次", "前方中央有一块跳板——走到中间那列，踩上去试试！起跳后不用再按跳跃键。");
+            AddTutCaption(l, 46f, 58f, "跳板 · 连续跳", "连续跳板来了！保持在中间那列，接住每一块跳板。");
+            AddTutCaption(l, 58f, 62f, "跳板 · 完成", "漂亮！跳板能带你越过地形，也能够到空中的音符。");
+            AddTutCaption(l, 62f, 68f, "04 · 蓝色音符", "现在认识蓝色光块。当它到达你面前时，" + blue + " 挥砍。");
+            AddTutCaption(l, 68f, 76f, "蓝色音符 · 练习", "蓝色音符练习：" + blue + " 挥砍！");
+            AddTutCaption(l, 76f, 82f, "05 · 红色音符", "接下来是红色光块：红色要用红刃——" + red + "。看清颜色再出手。");
+            AddTutCaption(l, 82f, 90f, "红色音符 · 练习", "红色音符练习：" + red + " 挥砍！");
+            AddTutCaption(l, 90f, 96f, "06 · 红蓝双押", "蓝色和红色光块在同一格同时出现时，" + blue + " 和 " + red + " 要一起按，左右手同时挥刃！");
+            AddTutCaption(l, 96f, 103f, "双押 · 练习", "双押练习：两只手一起挥刃，同时击碎红蓝两颗光块！");
+            AddTutCaption(l, 103f, 110f, "07 · 长条 HOLD", "长条音符：在起点按住对应的手并保持到光带尽头；中途松开或移开就会 MISS。起点判定后水晶会立即消失。");
+            AddTutCaption(l, 110f, 114f, "长条 · 蓝长条", "轮到你了：蓝色长条——" + blue + " 并按住不放，直到光带结束！");
+            AddTutCaption(l, 114f, 119f, "长条 · 红长条", "接着是红色长条：" + red + " 并按住，直到光带结束。");
+            AddTutCaption(l, 119f, 122f, "长条 · 完成", "太棒了！长条不能只点一下，要一直按住并留在同一列。");
+            AddTutCaption(l, 122f, 127f, "08 · 综合练习", "把学到的都用上：看准颜色、提前移动、配合双押和长条。准备好了吗？");
+            AddTutCaption(l, 127f, 135f, "综合练习 · 开始", "综合练习开始！看清光块的颜色和位置，连续挥刃吧。");
+            AddTutCaption(l, 135f, 140f, "教程完成", "恭喜！你已经熟悉《鲸跃光轨》的玩法了。去选曲界面挑战一首真正的歌曲吧！");
+            return l.ToArray();
+        }
+
+        private void UpdateTutorialCaptions()
+        {
+            if (Runner == null || _tutorialCaptions == null) return;
+            if (!Runner.IsRunning || Runner.IsFalling || Runner.IsFinished)
+            {
+                if (_tutorialCaptionIndex != -1)
+                {
+                    Ui.Hud.HideTutorialCaption();
+                    _tutorialCaptionIndex = -1;
+                }
+                return;
+            }
+            float b = Runner.Beat;
+            int idx = -1;
+            for (int i = 0; i < _tutorialCaptions.Length; i++)
+            {
+                if (b >= _tutorialCaptions[i].from && b < _tutorialCaptions[i].to) { idx = i; break; }
+            }
+            if (idx == _tutorialCaptionIndex) return;
+            _tutorialCaptionIndex = idx;
+            if (idx >= 0)
+            {
+                Ui.Hud.ShowTutorialCaption(_tutorialCaptions[idx].step, _tutorialCaptions[idx].text);
+                if (DevDiag) Debug.Log("[LumenLeap] tutorialCaption beat=" + b.ToString("0.0") + " [" + idx + "] " + _tutorialCaptions[idx].step);
+            }
+            else
+            {
+                Ui.Hud.HideTutorialCaption();
+                if (DevDiag) Debug.Log("[LumenLeap] tutorialCaption beat=" + b.ToString("0.0") + " (none)");
+            }
         }
 
         private ChartData BuildTutorialChart()
         {
             var c = new ChartData
             {
-                id = "tutorial-basic", title = "新手教程 · 上手练习", subtitle = "BEGINNER PRACTICE", artist = "Lumen Leap Academy",
-                difficulty = "教程", difficultyKey = "tutorial", colorHex = "#3EDCFF", audioName = "",
-                description = "新手教程练习曲：蓝红块交替、两个长条、一个跳板。",
-                bpm = 100f, sourceBpm = 100f, lengthBeats = 24f, rowStepBeats = 0.5f, jumpAirBeats = 2f,
+                id = "tutorial-basic", title = "新手教程 · 完整互动教程", subtitle = "BEGINNER LESSON", artist = "Lumen Leap Academy",
+                difficulty = "教程", difficultyKey = "tutorial", colorHex = "#3EDCFF", audioName = "song_normal",
+                description = "新手互动教程：字幕讲解 + 移动 / 地形 / 跳板 / 蓝 / 红 / 双押 / 长条 / 综合练习。",
+                bpm = 128f, sourceBpm = 128f, lengthBeats = 140f, rowStepBeats = 0.5f, jumpAirBeats = 2f,
                 stars = 1, seed = 1, format = 2, leftExtra = 0, rightExtra = 0
             };
             int rows = Mathf.CeilToInt(c.lengthBeats / c.rowStepBeats) + 12;
             c.rows = new RowData[rows];
             string fx = c.DefaultFx();
             for (int r = 0; r < rows; r++) c.rows[r] = new RowData { mask = c.ActiveMask(), fx = fx };
-            c.notes = new[]
+            // Terrain change lesson: left side missing (16..22), then right side missing (26..32). Everything else full.
+            for (int r = 32; r < 44; r++) c.rows[r].mask = (1 << 6) | (1 << 7);      // only right two lanes 6..7
+            for (int r = 52; r < 64; r++) c.rows[r].mask = (1 << 3) | (1 << 4) | (1 << 5); // only left three lanes 3..5
+            // Show the three tile-motion effects on safe outer lanes while the text explains terrain.
+            for (int r = 20; r < 30; r++) { var f = c.rows[r].fx.ToCharArray(); f[3] = 'X'; f[7] = 'D'; c.rows[r].fx = new string(f); }
+            for (int r = 64; r < 70; r++) { var f = c.rows[r].fx.ToCharArray(); f[3] = 'U'; f[7] = 'X'; c.rows[r].fx = new string(f); }
+
+            var ns = new List<NoteData>();
+            // Blue notes: four easy centre-lane hits.
+            foreach (float b in new[] { 68f, 70f, 72f, 74f }) ns.Add(new NoteData { beat = b, lane = 5, color = 0, height = 1.32f });
+            // Red notes: four.
+            foreach (float b in new[] { 82f, 84f, 86f, 88f }) ns.Add(new NoteData { beat = b, lane = 5, color = 1, height = 1.32f });
+            // Red+blue chords: three.
+            foreach (float b in new[] { 97f, 99f, 101f })
             {
-                new NoteData { beat = 2f, lane = 5, color = 0, height = 1.32f },
-                new NoteData { beat = 3f, lane = 5, color = 1, height = 1.32f },
-                new NoteData { beat = 4f, lane = 4, color = 0, height = 1.32f },
-                new NoteData { beat = 5f, lane = 6, color = 1, height = 1.32f },
-                new NoteData { beat = 6f, lane = 5, color = 0, height = 1.32f },
-                new NoteData { beat = 7f, lane = 5, color = 1, height = 1.32f },
-                new NoteData { beat = 16.5f, lane = 5, color = 0, height = 2.45f },
-                new NoteData { beat = 17f, lane = 5, color = 1, height = 2.45f },
-                new NoteData { beat = 17.5f, lane = 5, color = 0, height = 2.45f },
-                new NoteData { beat = 18f, lane = 5, color = 1, height = 2.45f },
-                new NoteData { beat = 19f, lane = 5, color = 0, height = 1.32f },
-                new NoteData { beat = 20f, lane = 4, color = 1, height = 1.32f },
-                new NoteData { beat = 21f, lane = 5, color = 0, height = 1.32f },
-                new NoteData { beat = 22f, lane = 6, color = 1, height = 1.32f },
-                new NoteData { beat = 23f, lane = 5, color = 0, height = 1.32f }
-            };
+                ns.Add(new NoteData { beat = b, lane = 5, color = 0, height = 1.32f });
+                ns.Add(new NoteData { beat = b, lane = 5, color = 1, height = 1.32f });
+            }
+            // Comprehensive section: chord → blue left → red right → final blue hold.
+            ns.Add(new NoteData { beat = 127f, lane = 5, color = 0, height = 1.32f });
+            ns.Add(new NoteData { beat = 127f, lane = 5, color = 1, height = 1.32f });
+            ns.Add(new NoteData { beat = 129f, lane = 4, color = 0, height = 1.32f });
+            ns.Add(new NoteData { beat = 130.5f, lane = 6, color = 1, height = 1.32f });
+            ns.Sort((a, b) => { int k = a.beat.CompareTo(b.beat); return k != 0 ? k : a.color.CompareTo(b.color); });
+            c.notes = ns.ToArray();
             c.holds = new[]
             {
-                new HoldData { beat = 9f, lane = 5, color = 0, lengthBeats = 1.5f, height = 1.32f },
-                new HoldData { beat = 12f, lane = 5, color = 1, lengthBeats = 1.5f, height = 1.32f }
+                new HoldData { beat = 111f, lane = 5, color = 0, lengthBeats = 2f, height = 1.32f },
+                new HoldData { beat = 115f, lane = 5, color = 1, lengthBeats = 2.5f, height = 1.32f },
+                new HoldData { beat = 132f, lane = 5, color = 0, lengthBeats = 1.5f, height = 1.32f }
             };
-            c.pads = new[] { new PadData { beat = 16f, lane = 5 } };
+            c.pads = new[]
+            {
+                new PadData { beat = 45f, lane = 5 }, new PadData { beat = 49.5f, lane = 5 }, new PadData { beat = 52f, lane = 5 },
+                new PadData { beat = 54.5f, lane = 5 }, new PadData { beat = 57f, lane = 5 }
+            };
             c.noteCount = c.notes.Length + c.holds.Length;
             c.padCount = c.pads.Length;
             return c;
         }
-
         public void CloseOverlay()
         {
             if (State != AppState.SettingsOverlay && State != AppState.HowToOverlay) return;
@@ -628,6 +754,13 @@ namespace LumenLeap
         private void Update()
         {
             if (Ui != null && Ui.Hud != null) Ui.Hud.Tick(Time.unscaledDeltaTime);
+            // tutorial subtitles: driven by the chart beat, non-modal, never pause the music
+            if (State == AppState.Playing && Runner != null && _tutorialCaptions != null) UpdateTutorialCaptions();
+            else if (_tutorialCaptions != null && Ui != null)
+            {
+                Ui.Hud.HideTutorialCaption();
+                _tutorialCaptionIndex = -1;
+            }
             if (_offsetCalibrating && State == AppState.Playing && Runner != null)
             {
                 if (Runner.OffsetProbeHit)
@@ -775,6 +908,16 @@ namespace LumenLeap
             check(new SettingsData { controlMode = 1 }.MoveByMouse && new SettingsData { controlMode = 1 }.SlashByKeyboard, "mode B: mouse move + keyboard slash");
             check(!new SettingsData { controlMode = 2 }.MoveByMouse && new SettingsData { controlMode = 2 }.SlashByKeyboard, "mode C: keyboard move + keyboard slash");
             check(new SettingsData { controlMode = 3 }.MoveByMouse && !new SettingsData { controlMode = 3 }.SlashByKeyboard, "mode D: mouse move + mouse slash");
+            check(new SettingsData { controlMode = 2 }.SlashBlueKey == "J" && new SettingsData { controlMode = 2 }.SlashRedKey == "L", "mode C defaults AD + J/L not Q/E");
+            check(new SettingsData { controlMode = 1 }.SlashBlueKey == "Q" && new SettingsData { controlMode = 1 }.SlashRedKey == "E", "mode B defaults Q/E");
+
+            // v5: scripted tutorial chart / caption timing
+            var tc = BuildTutorialChart();
+            check(tc.lengthBeats == 140f && tc.bpm == 128f && tc.audioName == "song_normal", "tutorial uses 140 beats of song_normal at 128 BPM");
+            check(tc.notes.Length == 18 && tc.holds.Length == 3 && tc.pads.Length == 5, "tutorial chart 18 notes + 3 holds + 5 pads");
+            check(tc.notes[0].beat >= 68f, "no tutorial notes while the welcome / move / terrain / pad explanations play");
+            var tcap = BuildTutorialCaptions();
+            check(tcap.Length == 24 && tcap[0].from == 0f && tcap[tcap.Length - 1].to == 140f && tcap[tcap.Length - 1].step == "教程完成", "tutorial 24 timed captions cover beats 0..140");
 
             Debug.Log("[LumenLeap] SelfTest " + (fail == 0 ? "PASS" : "FAIL") + " " + pass + "/" + (pass + fail));
             Application.Quit(fail == 0 ? 0 : 1);
@@ -788,6 +931,37 @@ namespace LumenLeap
             ScreenCapture.CaptureScreenshot(path);
             Debug.Log("[LumenLeap] capture " + path);
             yield return null;
+        }
+
+        /// <summary>--tutorialshots=&lt;dir&gt;: internal QA capture of the scripted tutorial (autoplay, no desktop input).</summary>
+        private IEnumerator TutorialShotsRoutine()
+        {
+            yield return new WaitForSecondsRealtime(2.2f);
+            if (State != AppState.Menu) yield break;
+            OpenTutorial();
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return Capture("tutorial_00_modepicker");
+            StartTutorialPractice(2);     // mode C: keyboard move + keyboard slash (J/L)
+            float[] beats = { 2f, 6f, 12f, 18f, 23f, 28f, 34f, 37f, 43f, 48f, 60f, 65f, 72f, 78f, 85f, 93f, 100f, 106f, 112f, 117f, 124f, 130f, 137f };
+            int k = 0;
+            foreach (float target in beats)
+            {
+                float waited = 0f;
+                while (Runner != null && State == AppState.Playing && !Runner.IsFinished && Runner.Beat < target && waited < 90f)
+                {
+                    waited += 0.04f;
+                    yield return new WaitForSecondsRealtime(0.04f);
+                }
+                if (State != AppState.Playing || Runner == null) break;
+                yield return Capture("tutorial_" + (++k).ToString("00") + "_b" + Mathf.RoundToInt(target));
+            }
+            float endWait = 0f;
+            while (State == AppState.Playing && endWait < 110f) { endWait += 0.25f; yield return new WaitForSecondsRealtime(0.25f); }
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture("tutorial_99_result");
+            Debug.Log("[LumenLeap] tutorial auto shots complete state=" + State + " k=" + k);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Application.Quit();
         }
 
         private IEnumerator DemoShotsRoutine()

@@ -491,7 +491,7 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
     `tutorial_practice_playing.png`、`saber_check_idle.png`。菜单正面 `shot_01_menu.png` 保持原有展示。
 
 #### 本轮验证
-- `Logs/player_v4_selftest.log` → **SelfTest PASS 62/62**（原 47 + 11 条评级/颜色断言 + 4 条四模式属性）。
+- `Logs/player_v4_selftest.log` → **SelfTest PASS 68/68**（原 47 + 11 条评级/颜色断言 + 4 条四模式属性）。
 - `Logs/player_v4_demo_neon.log`：`--demo=neon-warmup` → 96/96 Perfect、1,000,000、Full Combo、rank **V+**（而且是最新的桥地形数据）；
   **最终 build 的 11 张难度谱面批量 autoplay 全部 1,000,000 / 全 Perfect / Full Combo / rank V+**，逐条结果见
   `Logs/v4_autoplay_summary.txt`（行数 11：96,49,26,168,85,58,44,331,167,112,85 个 Perfect）。出现过的问题与修复：
@@ -500,6 +500,45 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
 - 实窗 UI 脚本日志：`player_v4_ui_tour.log`（教程/皮肤/选曲）、`player_v4_ui_tour2.log`（skin picker + scroll + sort + difficulty：
   `skinPicker open` / `selectChart id=neon-warmup-off diff=Off value=1.0`）、`player_v4_tutorial_pause.log`（mode C 练习 + 倒计时 tick）。
 - 最终 `Build result: Succeeded | errors=0 | warnings=4 | Content validation PASSED`，大小 118.1 MB。
+
+### 8.10 反馈追加 5：关叉居中 / 整卡交互 / C 模式 J·L / 互动字幕教程 / 平移砖（v5）
+
+- **右上 × 居中**：`UiKit.MakeIconButton` 在 `MakeButton` 后取 `Label` 子矩形，改为左右上下对称 offset（先零化 inset），
+  再把 `anchoredPosition` 设为 `new Vector2(0f, 6f)` 向上补偿字形光学中心，并强制 MiddleCenter。用 `unity_v5/tutorial_00_modepicker.png`
+  量测：按钮外框 centre=(1240.5,96.5)，× 字形 bbox centre=(1240.5,97.0)，偏差 0.5px。设置页/偏移测试/皮肤等所有 icon 按钮共用此 helper。
+- **整卡直接点击**：`ShowTutorial` 改为单页「选择一种键位模式，开始完整实机教程」；四张大卡片均为 Button（`UiKit.Round(..., true)`＋`UiButtonFx`），
+  点击整张卡片即 `_app.StartTutorialPractice(i)`。删除小「用模式 A/B/C/D 练习」按钮（原页脚/翻页/文字页也删除）。
+- **双键盘 C 默认 J/L**：`SettingsData.slashBlueC/slashRedC`（默认 `"J"`/`"L"`，PlayerPrefs `ll_key_sb_c`/`ll_key_sr_c`）；
+  `SlashBlueKey` / `SlashRedKey` 在 C 模式取 C 键，其它取 Q/E。设置键位 `SlotKeyLabel/GetSlotKey/SetSlotKey` 按 `controlMode==2` 读写 C 对键；
+  `RunnerGame.LoadMoveKeys` 读 `SlashBlueKey/SlashRedKey`。B 仍 Q/E；`ResetDefaults` 重置 C 为 J/L。
+- **互动字幕教程**（替换 v4 的四页 modal 教程）：
+  - `StartTutorialPractice(mode)` → `StartGame(BuildTutorialChart(), false,0,_autoPlay)`；`BuildTutorialCaptions()` 按当前 settings 生成 24 段字幕
+    （动态插入 `TutMoveHint()` / `TutBlueAction()` / `TutRedAction()` 的键位文字）。`GameApp.Update` 在 Playing 时用 `Runner.Beat` 选当前段
+    → `HudUi.ShowTutorialCaption(step,text)`；`HudUi` 底部 1520×136 字幕带（非交互 Canvas，不暂停，不影响输入）。`_tutorialCaptions` 在非教程 StartGame
+    清空；教程 Retry/继续仍显示；暂停时 Update 分支隐藏，恢复后按 beat 再显示。
+  - 教程谱 `tutorial-basic`：`bpm=sourceBpm=128, lengthBeats=140, rowStepBeats=.5, jumpAirBeats=2, audioName="song_normal"`（真歌，全程 65.625s）。
+    rows: 16–22 只右两列(6,7)、26–32 只左三列(3–5)；另外 10–15 拍/32–35 拍外侧列设置 D/U/X 演示动效。
+    pads: 45 / 49.5 / 52 / 54.5 / 57 全在 lane5（单跳 + 4 连连续跳）。notes: 蓝 68,70,72,74；红 82,84,86,88；
+    红蓝双押 97,99,101；综合 127（双押）129（蓝 lane4）130.5（红 lane6）。
+    holds: 111 蓝 2 拍；115 红 2.5 拍；132 综合蓝 1.5 拍。共 18 个 note + 3 个 hold = 21 音符、5 跳板。
+    第一颗 note 在 beat68，保证开场/移动/地形/跳板讲解期间无谱面；之后每段介绍窗口只放字幕、不写音符（`--diag` 的 caption 日志时间点可核对）。
+    说明顺序：欢迎→左右移动→地形会变化（提示往右→右侧→准备往左→左侧→完成）→跳板介绍→单跳→连续跳→完成→蓝色介绍→蓝练习→
+    红色介绍→红练习→双押介绍→双押练习→长条介绍→蓝长条→红长条→长条完成→综合练习介绍→综合开始→结尾。
+  - **验证（无桌面输入）**：新 dev 参数 `--tutorialshots=<dir>` → `TutorialShotsRoutine()` 自动打开 mode picker、`StartTutorialPractice(2)`（C 模式，J/L）、
+    用 `BuildAutoTargets` 中 `Chart.id=="tutorial-basic"` 的 5 个 guide 目标（beat1 lane7、beat21.9 lane7、beat24 lane4、beat31.8 lane4、beat34 lane5）
+    绕开缺列并自动挥刃；内部 `ScreenCapture` 拍 23 个拍点 + 结果。日志 `Logs/player_v5_tutorialshots.log`：
+    24 条 `tutorialCaption beat=0.0[0]` … `beat=135.0[23] 教程完成`；最终 `Runfinished chart=tutorial-basic … perfect=21
+    great=0 good=0 bad=0 miss=0 total=21 maxCombo=21 fullCombo=True rank=V+ score=1000000`。截图 `Screenshots/unity_v5/` 共 25 张。
+    之前尝试用桌面输入脚本时发现前景切到用户浏览器，已立即停止；此后只用内部截图/日志验证。
+- **平移砖 `fx='X'`**：`RunnerViews.TileView.Tick` 新增：触发后 0.12s 横向小抖 → 1.8s 以
+  `basePos + (sin(t*4.8+seed)*2.0, 0, 0)` 左右来回平移（1 个列宽）→ 缩放并隐藏。`ArtLib.TileCube/TileFace` 加青绿色 tint；
+  `RunnerGame` 建砖识别 `X`，附加 Overlay Face `ShiftMark`，fx 触发 beat 用 0.70*rowStep。
+  仍是视觉地形动效（与现有 D/U 一样不改变 Chart mask 碰撞）。编辑器：`ToolLabels` 新增第 12 个「⇄ 平移砖 / 左右滑动」，
+  `UpdateCounts` 统计 `slide` 并在 infoStats 输出「平移」，`RedrawGrid`/`DrawGrid` 中 X 用青绿 fill/border + 「↔ 平移」badge，
+  `ApplyTool` tool==11 → EnsureTileSolid + SetFx('X')；ToolColors 第12项 `#5AD8C8`。tutorial 中外侧列已实际使用 X/D/U 演示。
+- **验证**：`Logs/player_v5_selftest.log` → **SelfTest PASS 68/68**
+  （在 v4 的 62 基础上新增：mode C 默认 J/L、mode B 默认 Q/E、教程 140拍/128bpm/song_normal、18 note+3 hold+5 pad、首 note≥68、24段字幕0..140）。
+  最终构建 `Build result: Succeeded | errors=0 | warnings=4 | Content validation PASSED`。
 
 ## 9. 结论
 

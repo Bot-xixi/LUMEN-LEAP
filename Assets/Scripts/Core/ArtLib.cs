@@ -193,6 +193,7 @@ namespace LumenLeap
             if (_standardMats.TryGetValue("tilecube_" + kind, out m)) return m;
             if (kind == "D") m = MakeStandard(Palette.H("#452716"), Palette.Orange, 0.15f, 0.45f, 0.9f);
             else if (kind == "U") m = MakeStandard(Palette.H("#2A205F"), Palette.Violet, 0.15f, 0.5f, 0.95f);
+            else if (kind == "X") m = MakeStandard(Palette.H("#0E3B46"), Palette.H("#1FBCC8"), 0.20f, 0.55f, 0.95f);
             else m = MakeStandard(Palette.H("#132052"), Palette.H("#154887"), 0.25f, 0.58f, 0.85f);
             _standardMats["tilecube_" + kind] = m;
             return m;
@@ -208,6 +209,7 @@ namespace LumenLeap
             Color tint = Color.white;
             if (kind == "D") tint = new Color(1.28f, 0.74f, 0.42f, 1f);
             else if (kind == "U") tint = new Color(0.94f, 0.72f, 1.28f, 1f);
+            else if (kind == "X") tint = new Color(0.56f, 1.12f, 1.18f, 1f);
             else if (kind == "PAD") tint = new Color(1.05f, 1.10f, 0.96f, 1f);
             m.SetColor("_Color", tint);
             m.SetFloat("_Emission", 1f);

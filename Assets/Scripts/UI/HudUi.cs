@@ -10,6 +10,9 @@ namespace LumenLeap
         private RectTransform _root, _scoreRt, _comboRt, _judgeRt, _countRt, _progFill, _progressBg;
         private Text _title, _meta, _score, _comboNum, _comboLabel, _acc, _time, _counts, _judgeText, _judgePoints, _countText;
         private Image _missFlash, _progFillImg, _progressBgImg, _progressOutline;
+        private RectTransform _tutRt;
+        private Text _tutStep, _tutText;
+        private bool _tutVisible;
         private CanvasGroup _comboGroup;
         private ChartData _chart;
         private float _judgeT = 9f, _countT = 9f, _missT = 9f, _scorePulse = 0f;
@@ -106,6 +109,18 @@ namespace LumenLeap
             _missFlash.raycastTarget = false;
             _missFlash.transform.SetAsFirstSibling();
             topShade.SetAsFirstSibling();
+
+            // ---------- tutorial subtitles (non-modal, gameplay keeps running) ----------
+            _tutRt = UiKit.Rect(_root, "TutorialCaption", 0.5f, 0f, 0.5f, 0f, 0, 108f, 1520f, 136f);
+            UiKit.Round(_tutRt, new Color(0.015f, 0.028f, 0.08f, 0.93f), false);
+            UiKit.AddOutline(_tutRt, new Color(0.26f, 0.78f, 1f, 0.8f));
+            var tutBar = UiKit.TL(_tutRt, "Accent", 12f, 18f, 6f, 100f);
+            UiKit.Round(tutBar, Palette.Cyan, false);
+            _tutStep = UiKit.LabelTL(_tutRt, "Step", "", 30f, 10f, 1440f, 26f, 19f, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            _tutText = UiKit.LabelTL(_tutRt, "Text", "", 30f, 38f, 1450f, 88f, 28f, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Normal, true);
+            _tutText.lineSpacing = 1.12f;
+            _tutRt.gameObject.SetActive(false);
+            _tutVisible = false;
         }
 
         public void Show(ChartData chart)
@@ -113,6 +128,7 @@ namespace LumenLeap
             _chart = chart;
             _root.gameObject.SetActive(true);
             _visible = true;
+            HideTutorialCaption();
 
             _lastScore = -1; _lastCombo = -1; _lastAcc = -999; _lastAccCombo = -1;
             _lastP = _lastGr = _lastGo = _lastBa = _lastMiss = -1;
@@ -142,7 +158,27 @@ namespace LumenLeap
         public void Hide()
         {
             _visible = false;
+            _tutVisible = false;
             if (_root != null) _root.gameObject.SetActive(false);
+        }
+
+        /// <summary>In-run tutorial subtitle. Purely informational: no raycast target, never pauses the game.</summary>
+        public void ShowTutorialCaption(string step, string text)
+        {
+            if (_tutRt == null) return;
+            if (!_tutVisible)
+            {
+                _tutVisible = true;
+                _tutRt.gameObject.SetActive(true);
+            }
+            _tutStep.text = step ?? "";
+            _tutText.text = text ?? "";
+        }
+
+        public void HideTutorialCaption()
+        {
+            _tutVisible = false;
+            if (_tutRt != null) _tutRt.gameObject.SetActive(false);
         }
 
         private static string FormatTime(float sec)

@@ -317,10 +317,15 @@ namespace LumenLeap
         public int controlMode = 0;
         public string slashBlue = "Q";
         public string slashRed = "E";
+        // Dual-keyboard mode C uses its own defaults so the right hand rests on J/L (left hand keeps A/D moving).
+        public string slashBlueC = "J";
+        public string slashRedC = "L";
 
         public float OffsetSec => offsetMs * 0.001f;
         public bool MoveByMouse => controlMode == 1 || controlMode == 3;       // B / D
         public bool SlashByKeyboard => controlMode == 1 || controlMode == 2;   // B / C
+        public string SlashBlueKey => controlMode == 2 ? slashBlueC : slashBlue;
+        public string SlashRedKey => controlMode == 2 ? slashRedC : slashRed;
     }
 
     public class ResultData

@@ -467,7 +467,7 @@ namespace LumenLeap
                 UiKit.MakeButton(panel, "Mode" + mi, modeLabels[mi], 0, 1, 0, 1, 252 + mi * 194, -642, 188, 44,
                     () => SetControlMode(captured), s.controlMode == mi ? BtnStyle.Cyan : BtnStyle.Secondary, 18);
             }
-            UiKit.LabelTL(panel, "ModeHint", "A 键移+鼠刃 ｜ B 鼠移+键刃 ｜ C 键移+键刃 ｜ D 鼠移+鼠刃 · 移动灵敏度四模式通用", 58, 688, 964, 24, 17, Palette.Muted);
+            UiKit.LabelTL(panel, "ModeHint", "A 键移+鼠刃 ｜ B 鼠移+键刃（Q/E） ｜ C 双键盘默认 A/D + J/L ｜ D 鼠移+鼠刃 · 灵敏度四模式通用", 58, 688, 964, 24, 17, Palette.Muted);
 
             // ---- key slots shown only for the selected mode's keyboard-controlled parts ----
             UiKit.LabelTL(panel, "KeyBindHint", "点击键位后按新键 · Esc 取消 · Backspace 清除 · 重复键互换", 500, 712, 520, 24, 16, Palette.Muted, TextAnchor.MiddleRight);
@@ -510,7 +510,8 @@ namespace LumenLeap
                 {
                     s.sensitivity = 1.2f; s.runSpeed = 1f; s.master = 0.88f; s.music = 0.84f; s.sfx = 0.86f; s.offsetMs = 0f;
                     s.leftKey1 = "A"; s.leftKey2 = "LeftArrow"; s.rightKey1 = "D"; s.rightKey2 = "RightArrow";
-                    s.controlMode = 0; s.slashBlue = "Q"; s.slashRed = "E";
+                s.controlMode = 0; s.slashBlue = "Q"; s.slashRed = "E";
+                    s.slashBlueC = "J"; s.slashRedC = "L";
                     _rebindSlot = -1;
                     _app.ApplySettings();
                     ShowSettings();
@@ -531,7 +532,7 @@ namespace LumenLeap
             if (_rebindSlot == i) return "请按键…";
             var s = _app.Settings;
             string raw = i == 0 ? s.leftKey1 : i == 1 ? s.leftKey2 : i == 2 ? s.rightKey1 : i == 3 ? s.rightKey2 :
-                i == 4 ? s.slashBlue : s.slashRed;
+                i == 4 ? s.SlashBlueKey : s.SlashRedKey;
             return MoveKeys.Label(MoveKeys.Parse(raw, KeyCode.None));
         }
 
@@ -543,8 +544,8 @@ namespace LumenLeap
                 case 1: return s.leftKey2;
                 case 2: return s.rightKey1;
                 case 3: return s.rightKey2;
-                case 4: return s.slashBlue;
-                default: return s.slashRed;
+                case 4: return s.SlashBlueKey;
+                default: return s.SlashRedKey;
             }
         }
 
@@ -556,8 +557,8 @@ namespace LumenLeap
                 case 1: s.leftKey2 = v; break;
                 case 2: s.rightKey1 = v; break;
                 case 3: s.rightKey2 = v; break;
-                case 4: s.slashBlue = v; break;
-                default: s.slashRed = v; break;
+                case 4: if (s.controlMode == 2) s.slashBlueC = v; else s.slashBlue = v; break;
+                default: if (s.controlMode == 2) s.slashRedC = v; else s.slashRed = v; break;
             }
         }
 
@@ -1059,12 +1060,9 @@ namespace LumenLeap
         // Beginner tutorial (guide pages + 4-mode practice)
         // ==================================================================
 
-        private int _tutorialPage = 0;
-
         public void ShowTutorial(int page)
         {
             if (_app == null) return;
-            _tutorialPage = Mathf.Clamp(page, 0, 3);
             ClearOverlay();
             var root = UiKit.Stretch(_overlayRoot, "TutorialOverlay");
             var dim = UiKit.Stretch(root, "Dim");
@@ -1079,99 +1077,43 @@ namespace LumenLeap
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             UiKit.MakeIconButton(panel, "TutClose", "×", 1, 1, 1, 1, -32, -24, 54, 54, () => _app.CloseOverlay(), BtnStyle.Ghost, 34);
 
-            if (_tutorialPage == 0)
+            UiKit.LabelTL(panel, "H1", "选择一种键位模式，开始完整实机教程", 68, 128, 1100, 46, 32, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.LabelTL(panel, "Intro", "点击下面任意一张大卡片，就会以该模式开始。教程中字幕直接显示在游戏画面上，音乐和游戏全程不暂停；讲解期间不会出现音符。",
+                68, 174, 1160, 30, 20, Palette.Muted);
+            string[] names = { "A  键盘移动 · 鼠标挥刃", "B  鼠标移动 · 键盘挥刃", "C  键盘移动 · 键盘挥刃", "D  鼠标移动 · 鼠标挥刃" };
+            string[] descs = {
+                "默认模式。A / ← / D / → 横移；鼠标左键 = 蓝刃，右键 = 红刃。",
+                "移动鼠标左右横移（指针会锁定）；键盘 Q = 蓝刃，E = 红刃。",
+                "左手 A / ← / D / → 横移，右手 J = 蓝刃，L = 红刃。全程只用键盘，左右手分工。",
+                "移动鼠标左右横移（指针锁定）；鼠标左 / 右键挥刃。"
+            };
+            string[] keys = { "A/←  D/→  ·  鼠标左键 / 右键", "鼠标左右移动  ·  Q / E", "A/←  D/→  ·  J / L", "鼠标左右移动  ·  鼠标左键 / 右键" };
+            for (int i = 0; i < 4; i++)
             {
-                UiKit.LabelTL(panel, "H1", "先学会看谱，再迎着节拍挥刃", 68, 148, 900, 54, 38, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-                string body =
-                    "1. 光块来到你面前的一瞬间，用对应颜色的光剑击中它。\n" +
-                    "   蓝色光块 → 蓝刃（左手）；红色光块 → 红刃（右手）。\n\n" +
-                    "2. 判定窗口：Perfect ±60ms ／ Great ±100ms ／ Good ±160ms ／ BAD ±180ms。\n" +
-                    "   超过 ±180ms 仍未击中 → MISS。用错颜色仍会击碎光块，但判定降一级。\n\n" +
-                    "3. 你脚下的光轨会不断向前延伸；跑过的地砖会消失，别掉出边缘。\n\n" +
-                    "4. 长条 HOLD：在起点按住对应手，并留在那一列直到尾端。\n" +
-                    "   按住时单手每 0.19s 连砍；整条只结算一次，起手时机就是判定时机。\n\n" +
-                    "5. 跳板：踩上后会腾空；空中的光块也要用对应手击打。\n" +
-                    "   跳板的判定宽度是地砖宽度的 1.2 倍，靠近边缘也能起跳。\n\n" +
-                    "6. 暂停后继续，会有 3 秒倒计时和卡点音效，再继续演奏。\n\n" +
-                    "7. 设置里的「偏移测试」可用真实游玩画面校准你的判定偏移。";
-                var bodyText = UiKit.LabelTL(panel, "TutBody0", body, 70, 210, 1160, 620, 24, new Color(0.82f, 0.87f, 0.97f), TextAnchor.UpperLeft, FontStyle.Normal, true);
-                bodyText.lineSpacing = 1.16f;
+                int mode = i;
+                float cx = 64f + (i % 2) * 596f;
+                float cy = 214f + (i / 2) * 248f;
+                var card = UiKit.TL(panel, "TutModeCard" + i, cx, cy, 580f, 230f);
+                Color mc = i == 0 ? Palette.Cyan : (i == 1 ? Palette.Gold : (i == 2 ? new Color(0.55f, 0.80f, 1f) : new Color(0.80f, 0.63f, 1f)));
+                var bg = UiKit.Round(card, new Color(0.03f, 0.05f, 0.125f, 0.95f), true);
+                UiKit.AddOutline(card, new Color(mc.r, mc.g, mc.b, 0.65f));
+                UiKit.LabelTL(card, "Name", names[i], 24, 16, 530, 40, 26, mc, TextAnchor.MiddleLeft, FontStyle.Bold);
+                var dd = UiKit.LabelTL(card, "Desc", descs[i], 24, 60, 530, 72, 21, new Color(0.82f, 0.87f, 0.97f), TextAnchor.UpperLeft, FontStyle.Normal, true);
+                dd.lineSpacing = 1.10f;
+                UiKit.LabelTL(card, "ModeKeyHint", keys[i], 24, 138, 400, 26, 17, Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+                UiKit.LabelTR(card, "StartHint", "点击卡片开始完整教程  ▸", 24, 182, 360, 34, 21, mc, TextAnchor.MiddleRight, FontStyle.Bold);
+                var btn = card.gameObject.AddComponent<Button>();
+                btn.targetGraphic = bg;
+                btn.transition = Selectable.Transition.None;
+                btn.navigation = new Navigation { mode = Navigation.Mode.None };
+                btn.onClick.AddListener(() => _app.StartTutorialPractice(mode));
+                var fx = card.gameObject.AddComponent<UiButtonFx>();
+                fx.Bind(btn, bg, new Color(0.03f, 0.05f, 0.125f, 0.95f));
             }
-            else if (_tutorialPage == 1)
-            {
-                UiKit.LabelTL(panel, "H1", "四种键位模式，都要会一点", 68, 128, 1000, 46, 32, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-                string[] names = { "A  键盘移动 · 鼠标挥刃", "B  鼠标移动 · 键盘挥刃", "C  键盘移动 · 键盘挥刃", "D  鼠标移动 · 鼠标挥刃" };
-                string[] descs = {
-                    "默认模式。A / ← / D / → 横移；鼠标左键 = 蓝刃，右键 = 红刃。",
-                    "移动鼠标左右横移（指针会锁定）；键盘 Q = 蓝刃，E = 红刃。",
-                    "键盘 A / ← / D / → 横移；键盘 Q / E 挥刃。全程不用鼠标。",
-                    "移动鼠标左右横移（指针锁定）；鼠标左 / 右键挥刃。"
-                };
-                for (int i = 0; i < 4; i++)
-                {
-                    int mode = i;
-                    float cx = 64f + (i % 2) * 596f;
-                    float cy = 184f + (i / 2) * 246f;
-                    var card = UiKit.TL(panel, "TutModeCard" + i, cx, cy, 580f, 228f);
-                    Color mc = i == 0 ? Palette.Cyan : (i == 1 ? Palette.Gold : (i == 2 ? new Color(0.55f, 0.80f, 1f) : new Color(0.80f, 0.63f, 1f)));
-                    UiKit.Round(card, new Color(0.03f, 0.05f, 0.125f, 0.95f), false);
-                    UiKit.AddOutline(card, new Color(mc.r, mc.g, mc.b, 0.55f));
-                    UiKit.LabelTL(card, "Name", names[i], 24, 16, 530, 40, 26, mc, TextAnchor.MiddleLeft, FontStyle.Bold);
-                    var dd = UiKit.LabelTL(card, "Desc", descs[i], 24, 60, 530, 76, 21, new Color(0.82f, 0.87f, 0.97f), TextAnchor.UpperLeft, FontStyle.Normal, true);
-                    dd.lineSpacing = 1.12f;
-                    UiKit.LabelTL(card, "ModeKeyHint", i == 0 ? "A/←  D/→    ·    鼠标左键/右键" : (i == 1 ? "鼠标左右移动   ·    Q / E" : (i == 2 ? "A/←  D/→    ·    Q / E" : "鼠标左右移动   ·    鼠标左键/右键")),
-                        24, 142, 400, 26, 17, Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-                    UiKit.MakeButton(card, "Try" + i, "用模式 " + (char)('A' + i) + " 练习", 0, 1, 0, 1, 356, -166, 200, 44, () => _app.StartTutorialPractice(mode), BtnStyle.Secondary, 19);
-                }
-                UiKit.LabelTL(panel, "ModeFoot", "键位可在「设置」中自由修改；移动灵敏度对四种模式通用。", 70, 676, 1160, 30, 20, Palette.Muted);
-            }
-            else if (_tutorialPage == 2)
-            {
-                UiKit.LabelTL(panel, "H1", "长条、跳板与暂停，细节决定能不能全连", 68, 148, 1000, 50, 32, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-                string body =
-                    "◆ 长条 HOLD\n" +
-                    "   • 长条起点被判定的一瞬间，起点的水晶会立即消失，只剩延展的光带。\n" +
-                    "   • 按住对应手并保持在同一列；松手或移开会直接中断。\n\n" +
-                    "◆ 跳板 JUMP PAD\n" +
-                    "   • 踩到跳板会腾空约 2 拍；空中的光块依然要挥刃。\n" +
-                    "   • 判定宽度 = 地砖宽度 × 1.2，站在边缘也能起跳。\n\n" +
-                    "◆ 暂停 / 继续\n" +
-                    "   • 暂停时音乐停下；按「继续演奏」后会显示 3 → 2 → 1 → GO 的倒计时并播放卡点音。\n\n" +
-                    "◆ 偏移校准\n" +
-                    "   • 设置 → 偏移测试：进入与正式游玩一致的场景，80 BPM 第 3 拍单音符测试。\n" +
-                    "   • 测得的 δ = 点击时刻 − 第三拍；采用 ±5ms 档建议后会立即保存。\n\n" +
-                    "◆ 评级\n" +
-                    "   • 按分数：F / D / C / B / A / S / V / V+。V+ 为蓝色，全连无论等级都为紫色。";
-                var bodyText = UiKit.LabelTL(panel, "TutBody2", body, 70, 216, 1160, 600, 24, new Color(0.82f, 0.87f, 0.97f), TextAnchor.UpperLeft, FontStyle.Normal, true);
-                bodyText.lineSpacing = 1.12f;
-            }
-            else
-            {
-                UiKit.LabelTL(panel, "H1", "现在轮到你了：完整地上手一遍", 68, 150, 1000, 54, 38, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-                string body =
-                    "点击「开始练习」会进入真实游玩画面：\n\n" +
-                    "    · 谱面「新手教程 · 上手练习」：100 BPM，24 拍，15 个光块 + 2 条长条 + 1 个跳板。\n" +
-                    "    · 蓝红块交替出现，并包含两个长条与跳板，覆盖基础的全部操作。\n" +
-                    "    · 没有虚空缺口，放心练习移动和挥刃。\n\n" +
-                    "按当前操作模式开始；也可以回到上一页，四种模式分别练习。\n" +
-                    "练习中按 Esc 可暂停，暂停菜单可以重新开始、回主菜单或返回曲选。\n\n" +
-                    "练完之后，去选曲界面挑选一首曲子的 Off 难度开始第一场正式演奏吧！";
-                var bt = UiKit.LabelTL(panel, "TutBody3", body, 70, 226, 1160, 380, 25, new Color(0.82f, 0.87f, 0.97f), TextAnchor.UpperLeft, FontStyle.Normal, true);
-                bt.lineSpacing = 1.18f;
-                UiKit.MakeButton(panel, "TutStart", "开始练习（当前模式）", 0, 1, 0, 1, 70, -640, 480, 80, () => _app.StartTutorialPractice(-1), BtnStyle.Primary, 30);
-                UiKit.MakeButton(panel, "TutPickMode", "查看四种模式", 0, 1, 0, 1, 568, -642, 260, 76, () => ShowTutorial(1), BtnStyle.Secondary, 24);
-            }
-
-            if (_tutorialPage > 0)
-                UiKit.MakeButton(panel, "TutPrev", "‹ 上一页", 0, 1, 0, 1, 64, -844, 220, 56, () => ShowTutorial(_tutorialPage - 1), BtnStyle.Secondary, 23);
-            if (_tutorialPage < 3)
-                UiKit.MakeButton(panel, "TutNext", "下一页 ›", 1, 1, 1, 1, -64, -844, 220, 56, () => ShowTutorial(_tutorialPage + 1), BtnStyle.Primary, 23);
-            else
-                UiKit.MakeButton(panel, "TutFinish", "关闭教程", 1, 1, 1, 1, -64, -844, 220, 56, () => _app.CloseOverlay(), BtnStyle.Ghost, 23);
-            UiKit.LabelTL(panel, "TutPage", (_tutorialPage + 1) + " / 4", 580, 856, 140, 34, 20, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
+            UiKit.LabelTL(panel, "ModeFoot", "键位可在「设置」里修改；移动灵敏度对四种模式通用。选哪种都可以完成整段教程。", 70, 742, 1160, 30, 20, Palette.Muted);
+            UiKit.LabelTL(panel, "ModeFoot2", "教程内容：左右移动 → 地形变化（飞走 / 下沉 / 左右平移）→ 跳板 → 蓝音符 → 红音符 → 红蓝双押 → 长条 → 综合段 → 结语", 70, 780, 1160, 30, 19, Palette.Dim);
+            UiKit.LabelTL(panel, "ModeFoot3", "教程结束后会回到结算页；可以随时按 Esc 暂停/退出，音乐不会因为字幕而停下。", 70, 816, 1160, 30, 19, Palette.Dim);
         }
-
-        // ==================================================================
         // Character skin picker (only one skin for now, but fully interactive)
         // ==================================================================
 

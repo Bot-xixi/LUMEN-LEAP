@@ -198,7 +198,19 @@ namespace LumenLeap
         public static Button MakeIconButton(Transform parent, string name, string symbol, float ax, float ay, float px, float py,
             float x, float y, float w, float h, Action onClick, BtnStyle style = BtnStyle.Secondary, float fontSize = 28)
         {
-            return MakeButton(parent, name, symbol, ax, ay, px, py, x, y, w, h, onClick, style, fontSize);
+            var b = MakeButton(parent, name, symbol, ax, ay, px, py, x, y, w, h, onClick, style, fontSize);
+            // The generic button label has asymmetric insets and the glyph's optical centre sits a little
+            // above its line box.  Use a full symmetric rect and nudge the icon up so "×" is dead-centre.
+            var lr = b.transform.Find("Label") as RectTransform;
+            if (lr != null)
+            {
+                lr.offsetMin = Vector2.zero;
+                lr.offsetMax = Vector2.zero;
+                lr.anchoredPosition = new Vector2(0f, 6f);
+                var txt = lr.GetComponent<Text>();
+                if (txt != null) txt.alignment = TextAnchor.MiddleCenter;
+            }
+            return b;
         }
 
         public static Image Pill(Transform parent, string name, string text, float ax, float ay, float px, float py,

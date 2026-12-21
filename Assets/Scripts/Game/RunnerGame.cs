@@ -350,8 +350,9 @@ namespace LumenLeap
             _keyR1 = MoveKeys.Parse(_settings.rightKey1, KeyCode.D);
             _keyR2 = MoveKeys.Parse(_settings.rightKey2, KeyCode.RightArrow);
             _controlMode = Mathf.Clamp(_settings.controlMode, 0, 3);
-            _slashBlue = MoveKeys.Parse(_settings.slashBlue, KeyCode.Q);
-            _slashRed = MoveKeys.Parse(_settings.slashRed, KeyCode.E);
+            // mode C (dual keyboard) has its own default J / L pair; mode B keeps Q / E.
+            _slashBlue = MoveKeys.Parse(_settings.SlashBlueKey, KeyCode.J);
+            _slashRed = MoveKeys.Parse(_settings.SlashRedKey, KeyCode.L);
         }
         private static bool KeyHeld(KeyCode k) => k != KeyCode.None && Input.GetKey(k);
         private static bool KeyDown(KeyCode k) => k != KeyCode.None && Input.GetKeyDown(k);
@@ -475,7 +476,7 @@ namespace LumenLeap
                 {
                     if ((mask & (1 << lane)) == 0) continue;
                     char kind = fxs[lane];
-                    if (kind != 'D' && kind != 'U') kind = 'S';
+                    if (kind != 'D' && kind != 'U' && kind != 'X') kind = 'S';
                     bool isPad = false;
                     List<PadData> padList;
                     if (padsByRow.TryGetValue(r, out padList))
@@ -492,6 +493,7 @@ namespace LumenLeap
                     ArtLib.TopQuad(root.transform, "TopFace", ArtLib.TileFace(isPad ? "PAD" : kind.ToString()), new Vector3(0f, 0.013f, 0f),
                         new Vector2(1.94f, 1.94f * _runMul));
                     if (kind == 'D') ArtLib.TopQuad(root.transform, "DropMark", ArtLib.TileFace("D"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
+                    if (kind == 'X') ArtLib.TopQuad(root.transform, "ShiftMark", ArtLib.TileFace("X"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
                     var tv = new TileView
                     {
                         go = root, tr = root.transform, row = r, lane = lane, kind = kind, basePos = basePos,
@@ -499,9 +501,9 @@ namespace LumenLeap
                     };
                     _tiles.Add(tv);
                     _tileMap[r * 11 + lane] = tv;
-                    if (kind == 'D' || kind == 'U')
+                    if (kind == 'D' || kind == 'U' || kind == 'X')
                     {
-                        float triggerBeat = Chart.BeatOfRow(r) + (kind == 'D' ? 0.76f : 0.55f) * _rowStep;
+                        float triggerBeat = Chart.BeatOfRow(r) + (kind == 'D' ? 0.76f : (kind == 'U' ? 0.55f : 0.70f)) * _rowStep;
                         _fxEvents.Add(new KeyValuePair<float, TileView>(triggerBeat, tv));
                     }
 
@@ -719,6 +721,15 @@ namespace LumenLeap
                 if (center < _startBeat - 0.001f) continue;
                 temp.Add(new AutoTarget { beat = center, lane = p.lane, kind = "pad" });
                 temp.Add(new AutoTarget { beat = center + _jumpAir, lane = p.lane, kind = "land" });
+            }
+            // Tutorial autoplay guide (dev QA only): steer around the two missing-side sections, then return to centre.
+            if (Chart.id == "tutorial-basic")
+            {
+                temp.Add(new AutoTarget { beat = 1f, lane = 7, kind = "tut-guide" });
+                temp.Add(new AutoTarget { beat = 21.9f, lane = 7, kind = "tut-guide" });
+                temp.Add(new AutoTarget { beat = 24f, lane = 4, kind = "tut-guide" });
+                temp.Add(new AutoTarget { beat = 31.8f, lane = 4, kind = "tut-guide" });
+                temp.Add(new AutoTarget { beat = 34f, lane = 5, kind = "tut-guide" });
             }
             temp.Sort((a, b) => a.beat.CompareTo(b.beat));
             for (int i = 0; i < temp.Count; i++)
@@ -1276,6 +1287,11 @@ namespace LumenLeap
         private void BeginFall(string reason)
         {
             if (_falling || _finished) return;
+            if (GameApp.DevDiag)
+            {
+                string nt = _autoTargetIndex < _autoTargets.Count ? ("beat=" + _autoTargets[_autoTargetIndex].beat + ",lane=" + _autoTargets[_autoTargetIndex].lane) : "none";
+                Debug.Log("[LumenLeap] fall reason=" + reason + " beat=" + _beat.ToString("0.00") + " x=" + _playerX.ToString("0.00") + " nearest=" + Nearest(_playerX) + " row=" + Chart.RowOfBeat(_beat) + " inAir=" + _inAir + " nextTarget=" + nt);
+            }
             if (_holdNote != null) FailHold();
             _falling = true;
             _failReason = reason;

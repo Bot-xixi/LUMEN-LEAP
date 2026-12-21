@@ -15,12 +15,12 @@ namespace LumenLeap
             "◆ 蓝块\n左手 · 蓝刃", "◆ 红块\n右手 · 红刃", "◇ 双色和弦\n蓝 + 红",
             "× 擦除\n清光块/跳板", "▲ 跳板\n腾空 2 拍", "■ 实心砖\n保留地砖",
             "□ 虚空\n踩空失败", "↓ 掉落砖\n会坠入深渊", "↑ 飞天砖\n会升上星海",
-            "▮ 蓝长条\n长按 · 1拍", "▮ 红长条\n长按 · 1拍"
+            "▮ 蓝长条\n长按 · 1拍", "▮ 红长条\n长按 · 1拍", "⇄ 平移砖\n左右滑动"
         };
         private static readonly string[] ToolNames =
         {
             "蓝刃光块", "红刃光块", "双色和弦", "擦除", "跳板", "实心砖", "虚空", "掉落砖", "飞天砖",
-            "蓝色长条（HOLD）", "红色长条（HOLD）"
+            "蓝色长条（HOLD）", "红色长条（HOLD）", "平移砖"
         };
         private static readonly string[] ToolDescs =
         {
@@ -34,12 +34,13 @@ namespace LumenLeap
             "变成掉落砖：跑过之后会摇晃并坠入深渊。",
             "变成飞天砖：跑过之后会旋转升入星海。",
             "放置 1 拍长的蓝色长条：按住左键并留在该列直到尾端；松手或移开会 MISS。只记 1 个音符。",
-            "放置 1 拍长的红色长条：按住右键并留在该列直到尾端；松手或移开会 MISS。只记 1 个音符。"
+            "放置 1 拍长的红色长条：按住右键并留在该列直到尾端；松手或移开会 MISS。只记 1 个音符。",
+            "平移砖：跑过之后会在原地左右来回平移约 1.8 秒，然后滑出消失（纯地形动效，不改变地砖判定）。"
         };
         private static readonly Color[] ToolColors =
         {
             Palette.Cyan, Palette.Red, Palette.HotPink, Palette.Muted, Palette.Gold,
-            Palette.Cyan, Palette.H("#6C82BC"), Palette.Orange, Palette.Violet, Palette.Cyan, Palette.Red
+            Palette.Cyan, Palette.H("#6C82BC"), Palette.Orange, Palette.Violet, Palette.Cyan, Palette.Red, Palette.H("#5AD8C8")
         };
 
         private GameApp _app;
@@ -404,7 +405,7 @@ namespace LumenLeap
             int pads = _chart.pads != null ? _chart.pads.Length : 0;
             int lmin = _chart.LaneMin, lmax = _chart.LaneMax;
             _countsTop.text = "光块 " + (notes + holds) + " · 跳板 " + pads + " · " + _chart.LaneCount + " 列";
-            int drop = 0, fly = 0, gapCells = 0, gapRows = 0;
+            int drop = 0, fly = 0, slide = 0, gapCells = 0, gapRows = 0;
             int rows = Mathf.Min(_chart.RowCount, Mathf.CeilToInt(_chart.lengthBeats / _chart.rowStepBeats));
             for (int r = 0; r < rows; r++)
             {
@@ -416,6 +417,7 @@ namespace LumenLeap
                     if ((m & (1 << l)) == 0) { gapCells++; hasGap = true; }
                     else if (fx[l] == 'D') drop++;
                     else if (fx[l] == 'U') fly++;
+                    else if (fx[l] == 'X') slide++;
                 }
                 if (hasGap) gapRows++;
             }
@@ -425,7 +427,7 @@ namespace LumenLeap
                 _infoStats.text = Mathf.RoundToInt(_chart.bpm) + " BPM  ·  " + _chart.difficulty + "  ·  " + sec.ToString("0.0") + " 秒\n" +
                     "光块 " + notes + " + 长条 " + holds + " · 跳板 " + pads + "\n" +
                     _chart.LaneCount + " 列（左扩 " + _chart.ClampedLeft + " / 右扩 " + _chart.ClampedRight + "，上限 11）\n" +
-                    "掉落 " + drop + " · 飞天 " + fly + " · 空心格 " + gapCells;
+                    "掉落 " + drop + " · 飞天 " + fly + " · 平移 " + slide + " · 空心格 " + gapCells;
             }
             if (_zoomInfo != null) _zoomInfo.text = "网格行高 " + Mathf.RoundToInt(_rowHeight) + " px  ·  显示 " + _visibleRows + " 行";
             if (_extendLeftText != null) _extendLeftText.text = "左扩 " + _chart.ClampedLeft + "/3";
@@ -564,6 +566,11 @@ namespace LumenLeap
                         fill = new Color(0.16f, 0.115f, 0.32f, 0.96f);
                         border = new Color(0.61f, 0.48f, 1f, 0.66f);
                     }
+                    else if (f == 'X')
+                    {
+                        fill = new Color(0.075f, 0.215f, 0.23f, 0.96f);
+                        border = new Color(0.36f, 0.85f, 0.8f, 0.7f);
+                    }
                     else if (hasPad)
                     {
                         fill = new Color(0.20f, 0.17f, 0.075f, 0.96f);
@@ -593,6 +600,11 @@ namespace LumenLeap
                         {
                             var badge = UiKit.TR(cell, "BadgeU", 8, 2, 108, 22);
                             UiKit.AddText(badge, "↑ 飞天", 15, Palette.Violet, TextAnchor.MiddleRight, FontStyle.Bold);
+                        }
+                        else if (f == 'X')
+                        {
+                            var badge = UiKit.TR(cell, "BadgeX", 8, 2, 108, 22);
+                            UiKit.AddText(badge, "↔ 平移", 15, Palette.H("#5AD8C8"), TextAnchor.MiddleRight, FontStyle.Bold);
                         }
                         if (hasPad)
                         {
@@ -876,6 +888,13 @@ namespace LumenLeap
                 SetFx(row, lane, 'U');
                 msg = "已设为飞天砖：跑过之后旋转升入星海。";
                 msgCol = Palette.Violet;
+            }
+            else if (_tool == 11) // horizontal slide
+            {
+                EnsureTileSolid(row, lane);
+                SetFx(row, lane, 'X');
+                msg = "已设为平移砖：跑过之后会在原地左右来回平移，然后消失。";
+                msgCol = Palette.H("#5AD8C8");
             }
             else if (_tool == 9 || _tool == 10) // v2 HOLD brushes (1 beat long)
             {

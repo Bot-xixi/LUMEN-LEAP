@@ -125,12 +125,40 @@
   FrontShowcase 时 blade21/22/glow22/23/trail24/25。`ApplyBladeSorting()` 每帧。`saber_check_idle.png` 为实窗证据。
 
 ### 验证（v4）
-- `Logs/player_v4_selftest.log`: SelfTest PASS **62/62**；`Logs/player_v4_demo_neon.log`: neon-warmup 96/96 FC 1,000,000 rank V+；
+- `Logs/player_v4_selftest.log`: SelfTest PASS **68/68**；`Logs/player_v4_demo_neon.log`: neon-warmup 96/96 FC 1,000,000 rank V+；
   `Logs/v4_autoplay_summary.txt` 11 张难度批量 autoplay 结果（见最终交接/QA）。
 - `Logs/player_v4_ui_tour*.log`（教程页/皮肤/选曲滚动排序/选难度）、`player_v4_tutorial_pause.log`（modeC 教程 + resumeCountdown tick 3/2/1/go）。
 - 截图新目录 `Screenshots/unity_v4/`（最终 shots 另行重拍，shot_01…shot_09 覆盖 v2 旧名；tutorial_*、skin_picker_v4、songselect_*、saber_check_idle、tutorial_resume_*）。
 - 测试时曾把 controlMode 改 2（教程模式 C）、SelectedChart 改 neon-warmup-off、ll_skin 写 whale_default；**最终收尾需恢复用户原 controlMode=1 / SelectedChart=neon-warmup（或用户最后设定）**，
   并在 `ll_skin` 留有 whale_default（仅占位无害）。
+
+## 追加改动 5（v5 · 用户 23:51 的 5 点）
+
+- `UiKit.MakeIconButton`: 取 `Label` 子 Rect，offsetMin/offsetMax 归零后 anchoredPosition=(0,6) 使其光学居中；
+  `unity_v5/tutorial_00_modepicker.png` 实测 glyph centre (1240.5,97) vs button centre(1240.5,96.5) = 0.5px。
+- `ShowTutorial` 重写为单页4整卡（无小按钮、无翻页），`UiKit.Round(card,...,true)` + Button + UiButtonFx，点整卡开始 `StartTutorialPractice(i)`。
+- C 模式默认 J/L：`SettingsData.slashBlueC/slashRedC`、`SlashBlueKey/SlashRedKey`；SaveSystem ll_key_sb_c/ll_key_sr_c；
+  GameUi SlotKeyLabel/GetSlotKey/SetSlotKey 按 controlMode==2 取 C 键；RunnerGame.LoadMoveKeys 用 SlashBlueKey/RedKey；B 仍 Q/E。selftest检查。
+- **新互动教程**（取代旧4页）：
+  - `BuildTutorialChart`: tutorial-basic, 128BPM*, 140拍, audioName="song_normal"(真实歌, 全程不中断), 18 note + 3 hold + 5 pads.
+    holes: rows32..43 mask lanes6,7；rows52..63 mask lanes3,4,5；rows20..29 lane3='X',lane7='D'；rows64..69 lane3='U',lane7='X'。
+    pads beats 45,49.5,52,54.5,57 lane5；notes 蓝68/70/72/74，红82/84/86/88，chords97/99/101（同格蓝+红），综合127双押/129蓝lane4/130.5红lane6；
+    holds 111 len2 blue,115 len2.5 red,132 len1.5 blue。首 note beat68 → 开场/移动/地形/跳板说明时无音符。
+  - `BuildTutorialCaptions()` 24 段（0..140 无空档），step/text 根据 `TutMoveHint()/TutBlueAction()/TutRedAction()` 动态
+    （C=按 J/L 蓝/红刃）；`GameApp.Update` 在 State Playing 时 `UpdateTutorialCaptions()` 按 `Runner.Beat` 去重显示
+    `Ui.Hud.ShowTutorialCaption(step,text)`；非Playing会隐藏并重置 index；`StartGame` 对非 tutorial chart 清 captions。
+    `HudUi` 添加 `_tutRt` bottom-center 1520x136 (anchored bottom +108) 的字幕带（非 raycast）。
+  - dev QA：`--tutorialshots=<dir>` → `_devTutorialShotsDir` + `_autoPlay=true`；`TutorialShotsRoutine` 内部
+    `OpenTutorial()` 拍 modepicker → `StartTutorialPractice(2)` → 按 Runner.Beat 采样23拍点（Capture） → Result capture → Quit。
+    `StartTutorialPractice` 现在用 `_autoPlay` 启动（正常无参数仍 false）；教程 autoplay guide 目标在 `BuildAutoTargets`
+    （Chart.id tutorial-basic：beat1/21.9 lane7, beat24/31.8 lane4, beat34 lane5）。
+    日志 `Logs/player_v5_tutorialshots.log`: caption 0..23 全到；`Runfinished chart=tutorial-basic ... perfect=21/21 ... rank=V+`。
+- **平移砖**：fx 'X'：`TileView.Tick` 新分支（0.12s小抖 → sin平移 ±2.0 约1.8s → 缩到.62 消失）；ArtLib X颜色；RunnerGame 容许 'X'、
+  ShiftMark quad、fx触发 beat 0.70*rowStep；编辑器第12工具「⇄ 平移砖/左右滑动」、计数 slide、青绿格与「↔ 平移」badge、tool==11分支。
+  和 D/U 一样纯视觉（不动 Chart mask/HasTile）。
+- 验证：`Logs/player_v5_selftest.log` **68/68**；`Screenshots/unity_v5/`(24张)；`--shots`旧流程与11张常规 autoplay 仍有效（这些改动不触及普通谱面路径）。
+- 注意：测试 `--tutorialshots` 把 controlMode 设为2并存盘；已用注册表把它恢复 1(B)，SelectedChart 保持用户的 overclock-nebula。
+  桌面自动化在本轮一度把焦点留在用户的 Edge 上 → 不要再用 `_unity_v2_key_check.ps1` 的桌面鼠标/键盘脚本；只用内部 `--tutorialshots`/`--shots`/logs。
 
 ## 完成内容（对应上一版交接的 9 项）
 

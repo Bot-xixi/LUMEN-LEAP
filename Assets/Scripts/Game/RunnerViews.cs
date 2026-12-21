@@ -51,6 +51,19 @@ namespace LumenLeap
                         angular = new Vector3(200f + 110f * Mathf.Sin(seed), 80f + 60f * Mathf.Cos(seed * 2f), 260f + 120f * Mathf.Sin(seed * 3f));
                     }
                 }
+                else if (kind == 'X')
+                {
+                    // horizontal slider: a short warning shake, then it glides left/right in place
+                    tr.localPosition = basePos + new Vector3(Mathf.Sin(timer * 84f + seed * 9f) * 0.10f, 0f, 0f);
+                    tr.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(timer * 70f + seed) * 3.0f);
+                    if (timer >= 0.12f)
+                    {
+                        state = 1;
+                        moveTimer = 0f;
+                        tr.localPosition = basePos;
+                        tr.localRotation = Quaternion.identity;
+                    }
+                }
                 else
                 {
                     float p = Mathf.Clamp01(timer / 0.11f);
@@ -79,6 +92,20 @@ namespace LumenLeap
                     go.SetActive(false);
                 }
             }
+            else if (kind == 'X')
+            {
+                // v5: slide left and right around the original spot for ~1.8s, then slip away.
+                float t = moveTimer;
+                float dx = Mathf.Sin(t * 4.8f + seed) * 2.0f;   // one lane width either side
+                tr.localPosition = basePos + new Vector3(dx, 0f, 0f);
+                tr.localRotation = Quaternion.identity;
+                tr.localScale = baseScale * Mathf.Lerp(1f, 0.62f, Mathf.Clamp01(t / 1.8f));
+                if (t >= 1.8f)
+                {
+                    active = false;
+                    go.SetActive(false);
+                }
+            }
             else
             {
                 vel.y += 14.5f * dt;
@@ -95,7 +122,6 @@ namespace LumenLeap
             }
         }
     }
-
     /// <summary>A blue or red light crystal in the world.</summary>
     public class NoteView
     {

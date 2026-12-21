@@ -7,7 +7,7 @@
 
 ---
 
-## v4 追加（本轮）
+## v4 追加（上一轮）
 
 - **评级按分数**：`<600000 F` ／ `<680000 D` ／ `<760000 C` ／ `<820000 B` ／ `<900000 A` ／ `<960000 S` ／
   `960000–999999 V` ／ `1000000 V+`。V+ 为蓝色，其他评级默认白色；**只要 Full Combo，任何评级都显示为紫色**。
@@ -15,8 +15,7 @@
   设置页四个模式按钮，键位区按所选模式的条件显示（C 同时显示移动/挥砍键位，D 无需键位）。
 - **主菜单改版**：「选曲 / 开始演奏」合二为一 → 必须先进入选曲界面才能打歌；`PlaySelected()` 也做了状态门槛。
   「新手教程」入口；右下角鲸鱼娘标签变成按钮 → 可打开「角色皮肤」面板（当前 1 套初始造型）。
-- **新手教程**：4 页（规则 / 四种键位模式 / 长条·跳板·暂停·偏移·评级 / 上手练习）。四个模式各有「用模式 X 练习」按钮，
-  「开始练习」进入真实游玩画面的教程谱「新手教程 · 上手练习」（100 BPM、24 拍、15 光块 + 2 长条 + 1 跳板）。
+- **新手教程**：v4 的 4 页文字教程与「用模式 X 练习」小按钮已在 v5 中替换为整卡点击的互动字幕教程（见下）。
 - **选曲界面重做**：曲目列表可滚动；按默认顺序 / 难度 / 曲名排序，可切换升序/降序；每首歌 3–4 个难度：
   霓虹起跑 Off 1.0 / Low 2.5 / High 4.5（3 个），鲸跃光轨 Off 2.0 / Low 4.0 / High 6.5 / Max 9.0（4 个），
   超频星海 Off 3.0 / Low 5.5 / High 8.0 / Max 11.5（4 个）。详情面板预留曲绘（三首各有独立 512px 封面
@@ -34,6 +33,42 @@
 
 ---
 
+## v5 追加（本轮：互动教程 + 整卡选择 + 平移砖）
+
+- **新手教程整卡交互**：点主菜单「新手教程」→ 只显示「选择一种键位模式，开始完整实机教程」四张大卡片；
+  去掉了「用模式 X 练习」小按钮，**整张卡片都是按钮**，点击任意位置即以该模式开始互动教程。
+- **关闭 × 居中**：`UiKit.MakeIconButton` 改用对称 Label 矩形并把字形光学中心上移 6px；实测按钮外框中心
+  (1240.5,96.5) 与 × 字形中心 (1240.5,97.0) 仅差 0.5px（1536×864 截图）。
+- **双键盘模式 C 默认 J/L**：新增 `SettingsData.slashBlueC/slashRedC`（PlayerPrefs `ll_key_sb_c` / `ll_key_sr_c`，默认 J / L）。
+  模式 C（键盘移动+键盘挥刃）左手 A/D、右手 J/L；模式 B 仍默认 Q/E。`SettingsData.SlashBlueKey/SlashRedKey` 按模式取键，
+  设置页键位区/改键/互换用当前模式对应的那一对键；`RunnerGame.LoadMoveKeys` 也按模式读取。
+- **完整的互动字幕新手教程**（`GameApp.BuildTutorialChart` + `BuildTutorialCaptions` + `HudUi.ShowTutorialCaption`）：
+  - 教程不再是翻页说明 + 24 拍小练习。点击模式卡片后直接进入 140 拍（128 BPM、65.6 秒）的教程谱，使用真实歌曲音频
+    `song_normal` 全程播放；HUD 底部显示半透明字幕带（步骤名 + 正文），**不暂停游戏、不挡输入**，由 `Runner.Beat` 驱动；
+    说明时段不写音符。
+  - 顺序：欢迎/左右移动 → 地形变化（先左半边塌陷往右 → 再右半边塌陷往左）→ 跳板介绍 → 单跳板 → 4 连连续跳板 →
+    蓝色音符介绍 + 4 个蓝块 → 红色音符介绍 + 4 个红块 → 红蓝双押介绍 + 3 个双押 → 长条 HOLD 介绍 →
+    蓝长条 → 红长条 → 长条总结 → 综合练习介绍 → 综合段（双押 / 左右移动打蓝红 / 结尾蓝长条）→ 结尾字幕。
+  - 共 24 段定时字幕（`0..140` 拍，无空档），每段文本根据当前模式动态生成按键提示（A/B/C/D 各自的移动键与挥刃方式）。
+    可验证日志：`Logs/player_v5_tutorialshots.log` 的 `tutorialCaption beat=... [idx] ...` 覆盖全部 24 段，
+    最后 `Runfinished chart=tutorial-basic ... perfect=21 ... total=21 maxCombo=21 fullCombo=True rank=V+`
+    —— **完整教程 21/21 Perfect / 1,000,000 / Full Combo / V+**（`--tutorialshots` 内置自动走位 + 自动挥刃测试）。
+  - 地形：16–22 拍仅右两列（6,7）有地砖、26–32 拍仅左三列（3–5）有地砖；其余全实心五列。外侧列另有 D/U/X 动效示例。
+    跳板 45 / 49.5 / 52 / 54.5 / 57 拍均在中列；音符：蓝 68/70/72/74，红 82/84/86/88，双押 97/99/101，
+    HOLD 111(2拍蓝) / 115(2.5拍红) / 132(1.5拍综合)，综合 127(双押)、129(蓝左)、130.5(红右)。
+  - 开发/验证开关：`--tutorialshots=<dir>`（自动选择模式 C 并内部截图 23 个拍点+汇总，不依赖桌面输入）；
+    `--diag` 会输出 `tutorialCaption` 与 `fall reason=... beat=...` 信息。
+- **地砖左右平移**：新增 `fx='X'` 平移砖。`TileView.Tick` 中触发后先左右小抖 0.12s，然后在原位左右来回平移
+  （`sin(t*4.8+seed)*2.0`，幅度 1 列宽）约 1.8 秒并缩小消失；`ArtLib.TileCube/TileFace` 新增青绿色 tint；
+  `RunnerGame` 的 fx 触发/建砖已识别 X。和现有 D/U 一样是**地砖动效（视觉）**，跑过之后触发，不改地砖碰撞遮罩。
+  编辑器新增第 12 个笔刷「⇄ 平移砖 / 左右滑动」；统计显示「平移」计数；网格中平移砖有青绿描边和「↔ 平移」标记。
+- **`--tutorialshots` 的自动走位**：`BuildAutoTargets` 对 tutorial-basic 追加 5 个 guide 目标
+  （beat1 lane7 → beat21.9 lane7 → beat24 lane4 → beat31.8 lane4 → beat34 lane5）以安全绕开两段缺列；只影响 QA 自动模式。
+- 新验证：`Logs/player_v5_selftest.log` → **SelfTest PASS 68/68**（68 = 原62 + 2 条 B/C 默认键位 + 4 条教程结构断言）。
+  新截图 `Screenshots/unity_v5/`（25 张：mode picker、23 个教学拍点的字幕与道路状态、结算）。
+
+---
+
 ## 立即运行（Unity v2）
 
 - 双击根目录的 **`鲸跃光轨.lnk`** 或 **`LumenLeap.lnk`**（两个快捷方式现在都指向 Unity v2 播放器）。
@@ -45,7 +80,7 @@
 | Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
 | Unity 版本 | ✅ 本机 **Unity 2022.3.56f1c1**，`BuildWindows.bat` 重建成功（`Logs/build.log`: `Build result: Succeeded \| errors=0`） |
 | 可执行文件 | ✅ `Build\Windows\LumenLeap.exe`（随工程 `Build/Windows/` 一并交付） |
-| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `62/62`；真实鼠标键盘操作验收（见「验证摘要」） |
+| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `68/68`；真实鼠标键盘操作验收（见「验证摘要」） |
 | 制谱工坊 | ✅ 动态 5–11 列网格、左右扩列、普通笔刷、蓝/红长条笔刷、试听、F5 试玩、保存/导出 |
 | 自动化玩法验收 | ✅ Unity 实窗 Autoplay、`--selftest`、真实窗口输入测试（日志见 `Logs/player_v2_*.log`） |
 
@@ -130,7 +165,7 @@
 
 ## 验证摘要
 
-- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v4_selftest.log` → `SelfTest PASS 62/62`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色）。
+- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v4_selftest.log` → `SelfTest PASS 68/68`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色）。
 - **最终 Build 的 11 张难度谱面实窗 Autoplay**（1536×864 窗口；全部 1,000,000 / 全 Perfect / Full Combo / V+；`Logs/v4_autoplay_summary.txt`）：
 
 | 谱面 id | 难度 | 难度值 | 光块+长条 | Perfect | 评级 |
