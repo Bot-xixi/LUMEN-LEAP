@@ -17,9 +17,16 @@ namespace LumenLeap
         private int _songSortMode = 0;
         private bool _songSortDesc = false;
         private float _songScroll = 0f;
+        private float _songScrollTarget = 0f;
         private float _songMaxScroll = 0f;
         private RectTransform _songListContent;
         private Text _songScrollLabel;
+        private List<SongGroupView> _songGroupsView;
+        // ---- ~3s loading animation between song select and gameplay ----
+        private RectTransform _loadingFill, _loadingSpin;
+        private CanvasGroup _loadingGroup;
+        private Text _loadingPct;
+        private float _loadingBarWidth = 760f;
         private const int SongPerPage = 3;
         private int _rebindSlot = -1; // 0..3 while waiting for a new movement key
         public bool IsRebinding => _rebindSlot >= 0;
@@ -231,36 +238,123 @@ namespace LumenLeap
             _songScroll = 0f;
         }
 
+        /// <summary>Wheel up/down switches the selected song; selected song stays vertically centred in the left pane.</summary>
         public void ScrollSongList(float delta)
         {
-            float next = Mathf.Clamp(_songScroll + delta, 0f, _songMaxScroll);
-            if (Mathf.Abs(next - _songScroll) < 0.01f) return;
-            _songScroll = next;
-            if (_songListContent != null) _songListContent.anchoredPosition = new Vector2(0f, _songScroll);
-            if (_songScrollLabel != null) _songScrollLabel.text = "滚轮位置 " + Mathf.RoundToInt(_songScroll) + " / " + Mathf.RoundToInt(_songMaxScroll) + " px   ·   滚轮上下滚动（左半屏任意位置）";
+            if (Mathf.Abs(delta) < 0.01f) return;
+            StepSongSelection(delta < 0f ? -1 : 1);
+        }
+
+        private int CurrentSongGroupIndex()
+        {
+            if (_songGroupsView == null || _app == null || _app.SelectedChart == null) return -1;
+            for (int i = 0; i < _songGroupsView.Count; i++)
+                for (int j = 0; j < _songGroupsView[i].charts.Count; j++)
+                    if (_songGroupsView[i].charts[j].id == _app.SelectedChart.id) return i;
+            return -1;
+        }
+
+        private void StepSongSelection(int dir)
+        {
+            if (_songGroupsView == null || _songGroupsView.Count == 0) return;
+            int idx = CurrentSongGroupIndex();
+            if (idx < 0) idx = 0;
+            int next = Mathf.Clamp(idx + dir, 0, _songGroupsView.Count - 1);
+            if (next == idx) return;
+            _app.SelectChart(DefaultChartForGroup(_songGroupsView[next]));
+        }
+
+        public void SelectSongAtEdge(bool toTop)
+        {
+            if (_songGroupsView == null || _songGroupsView.Count == 0) return;
+            int target = toTop ? 0 : _songGroupsView.Count - 1;
+            if (target == CurrentSongGroupIndex()) return;
+            _app.SelectChart(DefaultChartForGroup(_songGroupsView[target]));
+        }
+
+        /// <summary>Smoothly slides the selected card to the vertical centre of the left pane.</summary>
+        public void UpdateSongScroll(float dt)
+        {
+            if (_songListContent == null) return;
+            if (Mathf.Abs(_songScrollTarget - _songScroll) < 0.05f) return;
+            _songScroll = Mathf.Lerp(_songScroll, _songScrollTarget, 1f - Mathf.Exp(-dt * 13f));
+            if (Mathf.Abs(_songScrollTarget - _songScroll) < 0.35f) _songScroll = _songScrollTarget;
+            _songListContent.anchoredPosition = new Vector2(0f, _songScroll);
         }
 
         private void SetSongSortMode(int mode)
         {
             _songSortMode = Mathf.Clamp(mode, 0, 2);
             _songSortDesc = false;
-            _songScroll = 0f;
             ShowSongSelect(SaveSystem.LoadAllCharts(), _app.SelectedChart);
         }
 
         private void ToggleSongSortDir()
         {
             _songSortDesc = !_songSortDesc;
-            _songScroll = 0f;
             ShowSongSelect(SaveSystem.LoadAllCharts(), _app.SelectedChart);
         }
-
         private static ChartData DefaultChartForGroup(SongGroupView g)
         {
             ChartData fallback = g.charts.Count > 0 ? g.charts[g.charts.Count - 1] : null;
             for (int i = 0; i < g.charts.Count; i++)
                 if (string.Equals(g.charts[i].difficultyKey, "high", StringComparison.OrdinalIgnoreCase)) return g.charts[i];
             return fallback;
+        }
+
+        // ==================================================================
+        // Loading animation: song select -> ~3s presentation -> gameplay
+        // ==================================================================
+
+        public void ShowLoading(ChartData chart)
+        {
+            if (chart == null) return;
+            ClearScreen();
+            ClearOverlay();
+            _hud.Hide();
+            var root = UiKit.Stretch(_screenRoot, "LoadingScreen");
+            _loadingGroup = root.gameObject.AddComponent<CanvasGroup>();
+            _loadingGroup.alpha = 0f;
+            UiKit.AddImage(root, new Color(0.009f, 0.014f, 0.04f, 1f), false, true);
+            Color accent = GameConstants.Hex(chart.colorHex);
+            var halo = UiKit.Center(root, "LoadHalo", 0, 40, 760, 760);
+            var haloImg = UiKit.AddImage(halo, new Color(accent.r, accent.g, accent.b, 0.22f), false, false, ArtLib.Spr("glow_soft"));
+            haloImg.preserveAspect = true;
+            var ring = UiKit.Center(root, "LoadRing", 0, 40, 470, 470);
+            UiKit.AddImage(ring, new Color(accent.r, accent.g, accent.b, 0.38f), false, false, ArtLib.CircleOutline);
+            _loadingSpin = UiKit.Center(root, "LoadSpinner", 0, 40, 470, 470);
+            var dotGlow = UiKit.Center(_loadingSpin, "DotGlow", 0, 196, 76, 76);
+            UiKit.AddImage(dotGlow, new Color(accent.r, accent.g, accent.b, 0.80f), false, false, ArtLib.Spr("glow_soft"));
+            var dot = UiKit.Center(_loadingSpin, "Dot", 0, 196, 24, 24);
+            UiKit.AddImage(dot, Color.white, false, false, ArtLib.Circle);
+            var cover = UiKit.Center(root, "LoadCover", 0, 40, 320, 320);
+            var cimg = UiKit.AddImage(cover, Color.white, false, false, ArtLib.Spr(string.IsNullOrEmpty(chart.jacket) ? "logo" : chart.jacket));
+            cimg.preserveAspect = true;
+            UiKit.AddOutline(cover, new Color(accent.r, accent.g, accent.b, 0.85f), 3f);
+
+            UiKit.LabelCenter(root, "LoadOverline", "N O W   L O A D I N G   /   光 轨 准 备 中", 0, -222, 1200, 30, 19, accent,
+                TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
+            UiKit.LabelCenter(root, "LoadTitle", chart.title, 0, -278, 1280, 66, 52, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.LabelCenter(root, "LoadMeta", chart.subtitle + "   ·   " + chart.difficulty + " " + chart.difficultyValue.ToString("0.0") + "   ·   " + Mathf.RoundToInt(chart.bpm) + " BPM",
+                0, -338, 1280, 30, 21, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
+            var bar = UiKit.Center(root, "LoadBar", 0, -388, 760, 12);
+            UiKit.Round(bar, new Color(accent.r * 0.22f, accent.g * 0.22f, accent.b * 0.22f, 0.95f), false);
+            UiKit.AddOutline(bar, new Color(accent.r, accent.g, accent.b, 0.5f));
+            _loadingFill = UiKit.Rect(bar, "Fill", 0f, 0.5f, 0f, 0.5f, 0f, 0f, 0f, 8f);
+            UiKit.Round(_loadingFill, accent, false);
+            _loadingBarWidth = 760f;
+            _loadingPct = UiKit.LabelCenter(root, "LoadPct", "0%", 0, -416, 300, 34, 25, accent, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            UiKit.LabelCenter(root, "LoadHint", "正在校准节拍与光轨……马上出发", 0, -456, 900, 28, 19, Palette.Dim);
+        }
+
+        public void UpdateLoading(float t01, ChartData chart = null)
+        {
+            float p = Mathf.Clamp01(t01);
+            if (_loadingGroup != null)
+                _loadingGroup.alpha = Mathf.Clamp01(p / 0.14f) * Mathf.Clamp01((1f - p) / 0.10f);
+            if (_loadingFill != null) _loadingFill.sizeDelta = new Vector2(_loadingBarWidth * p, 8f);
+            if (_loadingPct != null) _loadingPct.text = Mathf.RoundToInt(p * 100f) + "%";
+            if (_loadingSpin != null) _loadingSpin.localRotation = Quaternion.Euler(0f, 0f, -p * 540f);
         }
 
         public void ShowSongSelect(List<ChartData> charts, ChartData selected)
@@ -272,6 +366,7 @@ namespace LumenLeap
             if (selected == null) selected = charts.Count > 0 ? charts[0] : null;
             if (selected == null) return;
             var groups = BuildSongGroups(charts);
+            _songGroupsView = groups;
 
             var root = UiKit.Stretch(_screenRoot, "SongSelect");
             var dim = UiKit.Stretch(root, "Dim");
@@ -295,16 +390,17 @@ namespace LumenLeap
 
             // ---- top "回到顶部" button above the list ----
             UiKit.MakeButton(root, "ScrollToTop", "▲ 回到顶部", 0, 1, 0, 1, 56, -162, 160, 34,
-                () => ScrollSongList(-100000f), BtnStyle.Ghost, 17);
+                () => SelectSongAtEdge(true), BtnStyle.Ghost, 17);
 
             // ---- left half: full-height scrollable list (mouse wheel anywhere over the left half) ----
-            const float viewX = 56f, viewY = 200f, viewW = 848f, viewH = 628f;
+            const float viewX = 56f, viewY = 226f, viewW = 848f, viewH = 628f;   // centre y = 540 (screen middle)
             var viewport = UiKit.TL(root, "SongListViewport", viewX, viewY, viewW, viewH);
             viewport.gameObject.AddComponent<RectMask2D>();
             var viewBg = UiKit.Stretch(viewport, "ListBg");
             UiKit.AddImage(viewBg, new Color(0.02f, 0.035f, 0.09f, 0.7f), false, false);
             const float rowH = 260f, rowInner = 240f;
-            float contentH = Mathf.Max(viewH, groups.Count * rowH);
+            float padY = viewH * 0.5f - rowInner * 0.5f;   // first/last card can also sit at the vertical centre
+            float contentH = Mathf.Max(viewH, padY * 2f + Mathf.Max(0, groups.Count - 1) * rowH + rowInner);
             _songMaxScroll = Mathf.Max(0f, contentH - viewH);
             _songScroll = Mathf.Clamp(_songScroll, 0f, _songMaxScroll);
             var content = UiKit.TL(viewport, "SongListContent", 0f, 0f, viewW, contentH);
@@ -314,6 +410,7 @@ namespace LumenLeap
             for (int gi = 0; gi < groups.Count; gi++)
                 for (int ci = 0; ci < groups[gi].charts.Count; ci++)
                     if (groups[gi].charts[ci].id == selected.id) selGroup = gi;
+            _songScrollTarget = selGroup >= 0 ? Mathf.Clamp(selGroup * rowH, 0f, _songMaxScroll) : 0f;
 
             for (int gi = 0; gi < groups.Count; gi++)
             {
@@ -321,7 +418,7 @@ namespace LumenLeap
                 var gsel = gi == selGroup;
                 ChartData any = DefaultChartForGroup(g);
                 Color accent = GameConstants.Hex(any != null ? any.colorHex : "#3EDCFF");
-                var row = UiKit.TL(content, "SongRow_" + gi, 0f, gi * rowH, viewW, rowInner);
+                var row = UiKit.TL(content, "SongRow_" + gi, 0f, padY + gi * rowH, viewW, rowInner);
                 Color rowFill = gsel ? new Color(0.075f, 0.11f, 0.25f, 0.98f) : new Color(0.045f, 0.07f, 0.16f, 0.94f);
                 var rowBg = UiKit.Round(row, rowFill, true);
                 UiKit.AddOutline(row, gsel ? accent : new Color(0.22f, 0.31f, 0.56f, 0.8f));
@@ -361,9 +458,9 @@ namespace LumenLeap
             }
 
             // ---- bottom "回到底部" button under the list ----
-            UiKit.MakeButton(root, "ScrollToBottom", "▼ 回到底部", 0, 1, 0, 1, 56, -836, 160, 34,
-                () => ScrollSongList(100000f), BtnStyle.Ghost, 17);
-            _songScrollLabel = UiKit.LabelTL(root, "ScrollHint", "滚轮位置 " + Mathf.RoundToInt(_songScroll) + " / " + Mathf.RoundToInt(_songMaxScroll) + " px   ·   在左半屏任意位置滚动鼠标滚轮", 232, 840, 600, 34, 16, Palette.Dim);
+            UiKit.MakeButton(root, "ScrollToBottom", "▼ 回到底部", 0, 1, 0, 1, 56, -862, 160, 34,
+                () => SelectSongAtEdge(false), BtnStyle.Ghost, 17);
+            _songScrollLabel = UiKit.LabelTL(root, "ScrollHint", "滚轮上/下切换曲目 · 选中曲目始终居中 · 也可点击相邻曲目或上/下按钮", 232, 862, 660, 30, 16, Palette.Dim);
 
             // ---- right: selected chart detail / jacket ----
             Color selAccent = GameConstants.Hex(selected.colorHex);

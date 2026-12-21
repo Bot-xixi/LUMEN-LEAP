@@ -101,6 +101,42 @@
 
 ---
 
+## v7 追加（本轮：居中字幕 / 先读后出现 / 塌陷特效 / 3 秒加载 / 选曲居中轮播）
+
+- **新手教程字幕移到屏幕正中**：`HudUi` 的 `TutorialCaption` 从 bottom anchor 改为 anchor/pivot 0.5,0.5、
+  `anchoredPosition=(0,0)`，仍为 1520×136 的半透明步骤名+正文带（非交互，不暂停游戏）。
+- **塌陷现在有真实特效，且讲解先于配置**：
+  - `BuildTutorialChart` 不再一开始就挖掉两段地砖——教程开局整条道都是完整的。字幕 `09..16 拍` 先解释「左半边会塌陷，提前移到右半边」；
+    到 **16.0 拍**才由 `RunnerGame.UpdateTutorialCollapse()` 触发：把 rows32..43 的 lanes3..5 的 mask 清掉（碰撞立即生效），并把这些 `TileView`
+    切到已有 `kind='D'` 的掉落动画（抖动→失重翻转下坠→消失）。同理 `21..26 拍` 先读「右半边也会塌陷，准备往左」，
+    到 **26.0 拍**再让 rows52..63 的 lanes6..7 塌陷。`--diag` 会打 `tutorialCollapse beat=16 rows32..43 lanes3..5` / `beat=26 ...6..7`。
+  - 所有练习配置也改为**字幕结束/练习开始后**才出现：`RunnerGame.TutorialRevealBeat` 隐藏 `NoteView.go`（含 hold 头部，hold 光带也同步隐藏），
+    PadVisual 的箭头+光晕同样在 `45 拍` 前隐藏。规则：蓝色 68 / 红色 82 / 双押 97；长条 111 与 115 在各自演示段出现；综合段 127；
+    跳板 45（跳板介绍 35..41 先讲完，单跳板字幕 41..46 也在读完后才出现）。自动游玩判定不依赖可见性，不受影响。
+  - 新验证截图：`Screenshots/unity_v7_tutorial/`（25 张）；b12 字幕居中且还是完整地面；b18 左三列正在翻转掉落；b28 右二列掉落；
+    b43 尚未显示跳板；b48 出现跳板；b100 双押光晕仍正常。
+- **约 3 秒加载动画**：新增 `AppState.Loading`。`PlaySelected()` 现在 `StartCoroutine(LoadingThenStart(chart))`：
+  停试听 → `Ui.ShowLoading(chart)`（全屏深色、居中曲绘+外圈、绕轨旋转的发光点、`NOW LOADING / 光轨准备中`、曲名/BPM/难度、
+  760px 进度条 + 0..100% 数字、提示语，CanvasGroup 淡入/末段淡出）→ 以 `Time.unscaledDeltaTime` 累计 **3.0s**，
+  每帧 `Ui.UpdateLoading(t)`（填充宽度、百分比、轨道点旋转）→ 结束后 `StartGame(chart,false,0,_autoPlay)` 进入原有倒计时/谱面。
+  Loading 状态时 `GameApp.Update` 的输入 switch 直接 break，不响应 Enter/Esc，不可重复触发；截图 `unity_v7/v7_07..v7_09_loading_*.png`。
+- **选曲始终居中 + 滚轮/点击切换**：
+  - 左列表改为选中卡轮播：视口上移到 y=226（中心 (56+…, 226+628/2)=**y540 = 屏幕正中**），
+    `padY=viewH/2-rowInner/2=194`，`contentH=max(viewH, padY*2+(N-1)*rowH+rowInner)`；
+    选中组 targetScroll = `index*rowH`，所以每张被选卡片的矩形中心都精确落在 y=540。
+  - `UpdateSongScroll(dt)` 在 `GameApp.Update` 的 SongSelect 每帧调用：`Lerp(_songScroll,_songScrollTarget,1-exp(-dt*13))` 平滑滑到居中；
+    `ScrollSongList(delta)` 不再自由滚像素，而是滚轮上/下=上一首/下一首（`StepSongSelection`→`SelectChart(DefaultChartForGroup(g))`），
+    边界不循环；`SelectSongAtEdge(top/bottom)` 让「回到顶部/回到底部」跳到第一首/最后一首（同样动画居中）。
+    点击相邻曲目卡片也走 `_app.SelectChart`，重建后以同一机制滑到中央。排序/切换难度保留选中；排序后 target 按新顺序重新算并滑到中心。
+  - 提示文字改为「滚轮上/下切换曲目 · 选中曲目始终居中 · 也可点击相邻曲目或上/下按钮」。
+- **验证**：新增内部 `--v7shots=<dir>`（无桌面输入）自动依次捕获当前居中、回顶、滚轮下切换的中段滑动帧、居中下一首、滚轮回上、回底、
+  点击「开始演奏」后 0.25s / 1.15s / 2.35s 加载帧、加载完成后 0.45s 的倒计时与 2.2s 后游戏画面。`Logs/player_v7_shots.log` 末尾
+  `v7 auto shots complete state=Playing`，`Screenshots/unity_v7/` 共 11 张。`Logs/player_v7_tutorialshots.log`：两次 `tutorialCollapse`
+  + `Runfinished chart=tutorial-basic … perfect=21 … rank=V+`。`Logs/player_v7_selftest.log` → **SelfTest PASS 71/71**。
+  跑完已把 controlMode 恢复为 0(A)、SelectedChart 恢复为用户原来的 overclock-nebula-high（chordGlow 保持开）。
+
+---
+
 ## 立即运行（Unity v2）
 
 - 双击根目录的 **`鲸跃光轨.lnk`** 或 **`LumenLeap.lnk`**（两个快捷方式现在都指向 Unity v2 播放器）。

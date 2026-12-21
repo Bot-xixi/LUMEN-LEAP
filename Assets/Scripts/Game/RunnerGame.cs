@@ -73,6 +73,7 @@ namespace LumenLeap
         private bool _skipCountdown;
         private float _resumeCountdownLeft;
         private int _resumeCountPhase = -1;
+        private bool _tutTilesCollapse1, _tutTilesCollapse2;
         private float _fallTime;
         private float _fallVelocity;
         private float _fallVx;
@@ -521,11 +522,17 @@ namespace LumenLeap
                         var halo = ArtLib.AddSpriteChild(root.transform, "PadHalo", "glow_soft",
                             new Color(1f, 0.82f, 0.36f, 0.42f), new Vector3(0f, 0.08f, 0f), 2.9f, 8, ArtLib.GlowMat("glow_soft"));
                         halo.transform.localScale = new Vector3(2.9f, 1.8f, 1f);
+                        float padReveal = Chart.id == "tutorial-basic" ? 45f : 0f;
                         _padVisuals.Add(new PadVisual
                         {
                             index = _padVisuals.Count, data = padList.Find(p => p.lane == lane), row = r, lane = lane,
-                            arrow = arrow.transform, halo = halo, phase = r * 0.87f + lane
+                            arrow = arrow.transform, halo = halo, phase = r * 0.87f + lane, revealBeat = padReveal
                         });
+                        if (padReveal > 0f)
+                        {
+                            arrow.SetActive(false);
+                            halo.gameObject.SetActive(false);
+                        }
                     }
                 }
             }
@@ -565,6 +572,8 @@ namespace LumenLeap
                     root.transform.SetParent(_noteRoot, false);
                     float y = n.height;
                     root.transform.localPosition = new Vector3(LaneCenterX(n.lane), y, Chart.ZOfBeat(n.beat) * _runMul);
+                    float revealBeat = TutorialRevealBeat(n.beat);
+                    if (revealBeat > 0f) root.SetActive(false);
                     Color main = n.color == 0 ? Palette.Cyan : Palette.Red;
                     var cube = ArtLib.Cube(root.transform, "CrystalCube", ArtLib.NoteCube(n.color), Vector3.zero,
                         new Vector3(0.56f, 0.56f, 0.56f), Quaternion.Euler(35f, 45f, 0f));
@@ -586,7 +595,7 @@ namespace LumenLeap
                     {
                         index = i, data = n, go = root, tr = root.transform, cube = cube.transform,
                         halo = halo, core = core, state = 0, baseY = y, phase = i * 0.73f, mainColor = main,
-                        chord = chord, chordAura = chordAura
+                        chord = chord, chordAura = chordAura, revealBeat = revealBeat
                     });
                 }
             }
@@ -601,6 +610,8 @@ namespace LumenLeap
                     var root = new GameObject("Hold_" + i + "_" + h.color);
                     root.transform.SetParent(_noteRoot, false);
                     root.transform.localPosition = new Vector3(LaneCenterX(h.lane), nd.height, Chart.ZOfBeat(h.beat) * _runMul);
+                    float revealBeat = TutorialRevealBeat(h.beat);
+                    if (revealBeat > 0f) root.SetActive(false);
                     Color main = h.color == 0 ? Palette.Cyan : Palette.Red;
                     var cube = ArtLib.Cube(root.transform, "CrystalCube", ArtLib.NoteCube(h.color), Vector3.zero,
                         new Vector3(0.56f, 0.56f, 0.56f), Quaternion.Euler(35f, 45f, 0f));
@@ -611,7 +622,8 @@ namespace LumenLeap
                     var holdView = new NoteView
                     {
                         index = 1000 + i, data = nd, hold = h, go = root, tr = root.transform, cube = cube.transform,
-                        halo = halo, core = core, state = 0, baseY = nd.height, phase = i * 0.73f, mainColor = main
+                        halo = halo, core = core, state = 0, baseY = nd.height, phase = i * 0.73f, mainColor = main,
+                        revealBeat = revealBeat
                     };
                     _noteViews.Add(holdView);
 
@@ -823,6 +835,7 @@ namespace LumenLeap
             _beat = _chartTime / _spb;
             float judgeNow = _chartTime - _settings.OffsetSec;
             _z = Chart.ZOfBeat(_beat) * _runMul;
+            UpdateTutorialCollapse();
 
             // ---- lateral input ----
             float moveSpeed = GameConstants.BaseMoveSpeed * _settings.sensitivity;
@@ -1441,6 +1454,10 @@ namespace LumenLeap
             {
                 var pv = _padVisuals[i];
                 if (pv.arrow == null) continue;
+                bool revealed = pv.revealBeat <= 0f || _beat >= pv.revealBeat;
+                if (pv.arrow.gameObject.activeSelf != revealed) pv.arrow.gameObject.SetActive(revealed);
+                if (pv.halo != null && pv.halo.gameObject.activeSelf != revealed) pv.halo.gameObject.SetActive(revealed);
+                if (!revealed) continue;
                 pv.flash = Mathf.Max(0f, pv.flash - dt * 2.5f);
                 float s = 1.72f + 0.075f * Mathf.Sin(_stageTime * 6.2f + pv.phase) + pv.flash * 0.25f;
                 pv.arrow.localScale = new Vector3(s, 1f, s);
@@ -1457,6 +1474,12 @@ namespace LumenLeap
             for (int i = 0; i < _noteViews.Count; i++)
             {
                 var nv = _noteViews[i];
+                if (nv.revealBeat > 0f)
+                {
+                    bool revealed = _beat >= nv.revealBeat;
+                    if (nv.go.activeSelf != revealed) nv.go.SetActive(revealed);
+                    if (!revealed) continue;
+                }
                 if (nv.state == 0 || nv.state == 3)
                 {
                     bool holding = nv.state == 3;
@@ -1519,10 +1542,60 @@ namespace LumenLeap
             return false;
         }
 
+        /// <summary>Tutorial staging: practice objects stay hidden until the matching explanation subtitle has finished.
+        /// Returns 0 for normal charts (always visible).</summary>
+        private float TutorialRevealBeat(float beat)
+        {
+            if (Chart.id != "tutorial-basic") return 0f;
+            if (beat < 80f) return 68f;    // blue-note practice (intro caption 62..68)
+            if (beat < 90f) return 82f;    // red-note practice (intro 76..82)
+            if (beat < 105f) return 97f;   // chord practice (intro 90..96)
+            if (beat < 122f) return beat;  // holds 111 / 115: appear when their own hold walk-through starts
+            return 127f;                   // mixed finale (intro 122..127)
+        }
+
+        /// <summary>v7 tutorial: the terrain is full until the subtitle has been readable; then the two hole strips
+        /// actually collapse (drop-animation tiles + collision mask removed at once) instead of having never existed.</summary>
+        private void UpdateTutorialCollapse()
+        {
+            if (Chart.id != "tutorial-basic") return;
+            if (!_tutTilesCollapse1 && _beat >= 16f)
+            {
+                _tutTilesCollapse1 = true;
+                CollapseTutorialTiles(32, 44, 3, 5);   // left three columns
+                if (GameApp.DevDiag) Debug.Log("[LumenLeap] tutorialCollapse beat=16 rows32..43 lanes3..5");
+            }
+            if (!_tutTilesCollapse2 && _beat >= 26f)
+            {
+                _tutTilesCollapse2 = true;
+                CollapseTutorialTiles(52, 64, 6, 7);   // right two columns
+                if (GameApp.DevDiag) Debug.Log("[LumenLeap] tutorialCollapse beat=26 rows52..63 lanes6..7");
+            }
+        }
+
+        private void CollapseTutorialTiles(int rowFrom, int rowTo, int laneFrom, int laneTo)
+        {
+            for (int i = 0; i < _tiles.Count; i++)
+            {
+                var tv = _tiles[i];
+                if (tv == null || !tv.active) continue;
+                if (tv.row < rowFrom || tv.row >= rowTo || tv.lane < laneFrom || tv.lane > laneTo) continue;
+                if (tv.row < Chart.rows.Length)
+                    Chart.rows[tv.row].mask &= ~(1 << tv.lane);
+                // Reuse the existing drop animation (wobble -> gravity fall + rotation -> hidden).
+                tv.kind = 'D';
+                tv.triggered = false;
+                tv.state = 0;
+                tv.timer = 0f;
+                tv.moveTimer = 0f;
+                tv.Trigger();
+            }
+        }
+
         private void UpdateHoldRibbon(NoteView nv)
         {
             if (nv.ribbon == null) return;
-            bool show = nv.state == 0 || nv.state == 3;
+            bool show = (nv.revealBeat <= 0f || _beat >= nv.revealBeat) && (nv.state == 0 || nv.state == 3);
             if (nv.ribbon.gameObject.activeSelf != show) nv.ribbon.gameObject.SetActive(show);
             if (!show) return;
             float x = LaneCenterX(nv.data.lane);

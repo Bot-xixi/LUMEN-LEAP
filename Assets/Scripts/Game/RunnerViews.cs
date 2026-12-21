@@ -134,6 +134,7 @@ namespace LumenLeap
         public SpriteRenderer core;
         public bool chord;
         public Transform chordAura;
+        public float revealBeat;      // v7 tutorial: hide the note until its explanation subtitle has finished
         public int state; // 0 pending, 1 hit, 2 missed
         public float stateTime;
         public float baseY;
@@ -156,5 +157,6 @@ namespace LumenLeap
         public SpriteRenderer halo;
         public float phase;
         public float flash;
+        public float revealBeat;      // v7 tutorial: hide jump pads until the pad-intro subtitle has finished
     }
 }

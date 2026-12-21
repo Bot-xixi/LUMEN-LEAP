@@ -182,6 +182,26 @@
 - 设置保存：本次测试用 `--tutorialshots` 暂时改 controlMode=2 → 之后已按测试前状态恢复 **controlMode=0 (A)**；
   chordGlow=1 写入（默认新设置）；SelectedChart 保持用户的 overclock-nebula-high。
 
+## 追加改动 7（v7 · 用户 00:45 的 4 点）
+
+- `HudUi`: TutorialCaption anchor/pivot center 0.5/0.5, pos(0,0),1520×136。字幕中心改到屏幕正中。
+- 教程塌陷：`BuildTutorialChart` 不再预先挖掉 rows32..43 /52..63；开局全实心。`RunnerGame.UpdateTutorialCollapse()`（在 Update 算出 `_beat`/`_z` 后调用）：
+  beat>=16 → CollapseTutorialTiles(32,44,3,5); beat>=26 → (52,64,6,7)。方法清 row.mask 位并复用 TileView 'D' Trigger (kind D, state0…)，有下坠翻转特效。
+  `UpdateTutorialCollapse` 挂于 Update 主流程 `_z=…;`之后。字段 `_tutTilesCollapse1/2`。
+- 教程练习配置延后：`TutorialRevealBeat(beat)` → 68/82/97/beat(111,115)/127；NoteView.revealBeat: root 初始 inactive，UpdateNotesVisuals 按 beat SetActive；
+  UpdateHoldRibbon show 也检查 revealBeat。PadVisual.revealBeat=45；Build 里 arrow/halo SetActive(false)，UpdatePadVisuals 每帧按 beat 启用。
+  （`RunnerViews.cs` NoteView/PadVisual 加 revealBeat 字段）。
+- 加载：AppModels enum AppState.Loading (between SongSelect and Playing); GameApp.PlaySelected→StartCoroutine(LoadingThenStart)；
+  GameUi.ShowLoading/UpdateLoading 实现全屏加载动画（曲绘、旋转点、进度条 760×12→fill、百分比、淡入淡出）；3.0s unscaled；Update case Loading break。
+  New ParseArgs `--v7shots=` and `V7ShotsRoutine` (QA only) 捕获选曲居中/轮播/加载/倒计时/游戏共 11 张并 Quit。
+- 选曲轮播：viewY=226（中心540），padY=314-rowInner/2=194，contentH=max(628,padY*2+(N-1)*260+rowInner)（n=3 ->1148, maxScroll520）；
+  targetScroll=selIndex*260；`_songGroupsView`/`_songScrollTarget`；`UpdateSongScroll(dt)` exp平滑（GameApp.Update 每帧调）；
+  ScrollSongList(delta)=上下切换选曲 StepSongSelection(±1)；SelectSongAtEdge(top) 首/尾曲绑定原 top/bottom 按钮；
+  点击邻近卡片走 old Button onClick -> SelectChart → 新 ShowSongSelect target→平滑居中；排序后不重置 scroll。
+- 验证：logs/player_v7_selftest.log 71/71；logs/player_v7_tutorialshots.log 有 tutorialCollapse x2 + tutorial 21/21 V+；logs/player_v7_shots.log v7 auto shots complete state=Playing；
+  Screenshots/unity_v7/(11 shots), unity_v7_tutorial/(25 shots)。已恢复 selected=overclock-nebula-high、control_mode=0(A)；chordGlow=1。
+  若要复测：`--v7shots=<dir> --diag`（会真的走 PlaySelected 3s 加载+自动开局；结束时改变选中曲目，测后恢复注册表）。
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

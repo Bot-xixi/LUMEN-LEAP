@@ -111,7 +111,7 @@ namespace LumenLeap
             topShade.SetAsFirstSibling();
 
             // ---------- tutorial subtitles (non-modal, gameplay keeps running) ----------
-            _tutRt = UiKit.Rect(_root, "TutorialCaption", 0.5f, 0f, 0.5f, 0f, 0, 108f, 1520f, 136f);
+            _tutRt = UiKit.Rect(_root, "TutorialCaption", 0.5f, 0.5f, 0.5f, 0.5f, 0f, 0f, 1520f, 136f);
             UiKit.Round(_tutRt, new Color(0.015f, 0.028f, 0.08f, 0.93f), false);
             UiKit.AddOutline(_tutRt, new Color(0.26f, 0.78f, 1f, 0.8f));
             var tutBar = UiKit.TL(_tutRt, "Accent", 12f, 18f, 6f, 100f);

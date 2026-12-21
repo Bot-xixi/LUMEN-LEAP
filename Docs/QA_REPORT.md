@@ -585,6 +585,37 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
 autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`Logs/player_v6_tutorialshots.log` → tutorial 21/21 1,000,000 FC V+。
 截图所在 `Screenshots/unity_v6/`（9张 shots）与 `Screenshots/unity_v6_tutorial/`（25张）。以上验证全部使用游戏内部截图/自动输入，无桌面键鼠注入。
 
+### 8.12 反馈追加 7：居中字幕 / 先读后出现 / 塌陷特效 / 3 秒加载 / 选曲居中轮播（v7）
+
+- **字幕居中**：`HudUi.cs` `_tutRt = UiKit.Rect(...,0.5f,0.5f,0.5f,0.5f,0f,0f,1520f,136f);`（原 anchor bottom 108）。
+  截图为 `Screenshots/unity_v7_tutorial/` b03/b12 可见字幕带在屏幕 y≈432（1536×864）正中，步骤名/正文完整可读。
+- **地形塌陷特效与延后**：`BuildTutorialChart` 去掉两段初始 mask 设置，初始全部实心。`RunnerGame.UpdateTutorialCollapse()` 每帧（仅 tutorial-basic）：
+  `_tutTilesCollapse1 && _beat>=16` → `CollapseTutorialTiles(32,44,3,5)`；`_tutTilesCollapse2 && _beat>=26` → `(52,64,6,7)`。
+  `CollapseTutorialTiles` 找到 `_tiles` 对应 row/lane：`Chart.rows[row].mask &= ~(1<<lane)`（立即不支撑/掉坑判定）并设 `tv.kind='D'; triggered=false; state=0; timer=0; moveTimer=0; Trigger()`，
+  复用掉落动画（0.12s 抖 → 翻转下坠 → 隐藏）。字幕 9..16 原先讲「前方左半边会塌陷…提前移到右半边」，16 才开始塌；
+  21..26 讲「接下来右半边也会塌陷…往左」，26 才塌。截图 b18/b28 显示翻倒下坠中的地砖；`Logs/player_v7_tutorialshots.log` 两条 `tutorialCollapse` 日志。
+- **其他练习配置也在读完字幕后出现**：`TutorialRevealBeat(beat)`：68(蓝 notes 68..74)/82(红 82..88)/97(chord97,99,101)/111、115(蓝/红 hold 在各自 walkthrough 段；值为 beat)/127(综合127..132)。
+  `NoteView.revealBeat`：Build 时 root.SetActive(false)；UpdateNotesVisuals 每帧按 `_beat>=revealBeat` SetActive；`UpdateHoldRibbon` show 也要求 revealed。
+  PadVisual.revealBeat=45（仅 tutorial）：Build 时 arrow/halo SetActive(false)；`UpdatePadVisuals` 每帧 reveal 后启用。截图 b43 无跳板、b48 已有连续跳板；
+  b12 无未来笔记（远距离干净），b72 蓝块出现。自动判定/自动走位仍正常：`Runfinished chart=tutorial-basic ... perfect=21 ... fullCombo=True rank=V+`。
+  普通歌曲所有 revealBeat=0，无行为变化。
+- **3 秒加载动画**：`AppState.Loading`（GameModels）。`GameApp.PlaySelected()` → `StartCoroutine(LoadingThenStart(SelectedChart))`：
+  State=Loading；Audio.StopPreview；光标可见；`Ui.ShowLoading(chart)`；`while(t<3){ t+=Time.unscaledDeltaTime; Ui.UpdateLoading(t/3,chart); yield null; }` 后 `StartGame(chart,false,0,_autoPlay)`。
+  `GameUi.ShowLoading`：全屏深蓝底、居中 320 曲绘+470 圆环+CoverHalo、`LoadSpinner` 内含围绕圆轨道转动的发光点、`NOW LOADING / 光轨准备中`、
+  chart title/subtitle/difficulty/BPM、760×12 底条与随进度伸长的 Round Fill、百分比文本、`正在校准节拍与光轨……马上出发`。
+  `UpdateLoading`：CanvasGroup alpha 淡入(0..14%)/淡出(末尾10%)、fill.sizeDelta.x=760*t、百分比取整、spinner.localRotation Z=-540*t；末尾清为1后进 StartGame。
+  GameApp Update 加 `case Loading: break;`（不响应输入、防重入/跳过）。`unity_v7/v7_08_loading_115.png` 显示 41% 时的完整加载现场。
+- **选曲居中轮播**：`GameUi.ShowSongSelect`：viewY 226（viewH628，中心 226+314=540）；`padY=314-rowInner/2=194`；
+  contentH=max(628,388+(N-1)*260+240)；`_songScrollTarget=selIndex*260`；rows y=padY+gi*260。
+  新增 `_songGroupsView`、`_songScrollTarget`；`UpdateSongScroll(dt)` 用 `1-exp(-13dt)` 指数平滑到 target（GameApp.Update 的 SongSelect 每帧在滚轮前调用）。
+  `ScrollSongList(delta)` 改 `StepSongSelection(sign)`：以 `_songGroupsView` 找当前 selected 的组 index → ±1 → `SelectChart(DefaultChartForGroup(...))`（不自由滚动）。
+  `SelectSongAtEdge(true/false)` 选第一/最后一首，绑定 ScrollToTop/Bottom（按钮文案不变但语义为首尾曲）。
+  点击相邻卡片：原 Button onClick → SelectChart → ShowSongSelect 重建，target 按新的 index 设并平滑居中。排序后不重置 `_songScroll`，由 Update 平滑滑到新顺序的中心。
+  `--v7shots` 验证：v7_01 overclock 选中居中；v7_02 回顶 neon 居中；v7_03 滚下后 0.10s 中间滑动；v7_04 lumen 居中；v7_05 滚回 neon；
+  v7_06 回底 overclock；v7_07/08/09 依次 25%/41%/68% 左右加载；v7_10 倒计时 3；v7_11 游戏；日志 `v7 auto shots complete state=Playing`。
+  selfTest 仍 `PASS 71/71`；tutorialshots 仍 21/21、两段 collapse 日志；`unity_v7_tutorial`25张、`unity_v7`11张。
+  已按测试前值恢复注册表 selected=overclock-nebula-high、controlMode=0(A)。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

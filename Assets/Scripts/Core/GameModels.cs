@@ -9,6 +9,7 @@ namespace LumenLeap
         Boot,
         Menu,
         SongSelect,
+        Loading,
         Playing,
         Paused,
         Result,

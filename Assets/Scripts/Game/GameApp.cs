@@ -42,6 +42,7 @@ namespace LumenLeap
         private string _devLabChart;
         private string _devShotsDir;
         private string _devTutorialShotsDir;
+        private string _devV7ShotsDir;
         private bool _devSelfTest;
         private int _devShotIndex;
         private float _devClock;
@@ -138,6 +139,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--lab=")) _devLabChart = a.Substring("--lab=".Length);
                 else if (a.StartsWith("--shots=")) _devShotsDir = a.Substring("--shots=".Length).Trim('"');
                 else if (a.StartsWith("--tutorialshots=")) { _devTutorialShotsDir = a.Substring("--tutorialshots=".Length).Trim('"'); _devAutoPlay = true; }
+                else if (a.StartsWith("--v7shots=")) { _devV7ShotsDir = a.Substring("--v7shots=".Length).Trim('"'); _devAutoPlay = true; }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--diag") DevDiag = true;
             }
@@ -147,6 +149,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devTutorialShotsDir);
                 _devShotsDir = _devTutorialShotsDir;
                 StartCoroutine(TutorialShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devV7ShotsDir))
+            {
+                Directory.CreateDirectory(_devV7ShotsDir);
+                _devShotsDir = _devV7ShotsDir;
+                StartCoroutine(V7ShotsRoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -228,7 +236,27 @@ namespace LumenLeap
         {
             if (State != AppState.SongSelect) return; // v4: a chart can only be started from the song-select screen
             if (SelectedChart == null) return;
-            StartGame(SelectedChart, false, 0f, _autoPlay);
+            StartCoroutine(LoadingThenStart(SelectedChart));
+        }
+
+        /// <summary>~3s loading animation between "开始演奏" and the gameplay scene (no input during it).</summary>
+        private IEnumerator LoadingThenStart(ChartData chart)
+        {
+            State = AppState.Loading;
+            Audio.StopPreview();
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            Ui.ShowLoading(chart);
+            float t = 0f;
+            const float dur = 3f;
+            while (t < dur)
+            {
+                t += Time.unscaledDeltaTime;
+                Ui.UpdateLoading(Mathf.Clamp01(t / dur), chart);
+                yield return null;
+            }
+            Ui.UpdateLoading(1f, chart);
+            StartGame(chart, false, 0f, _autoPlay);
         }
 
         public void OpenEditorForSelected()
@@ -604,9 +632,8 @@ namespace LumenLeap
             c.rows = new RowData[rows];
             string fx = c.DefaultFx();
             for (int r = 0; r < rows; r++) c.rows[r] = new RowData { mask = c.ActiveMask(), fx = fx };
-            // Terrain change lesson: left side missing (16..22), then right side missing (26..32). Everything else full.
-            for (int r = 32; r < 44; r++) c.rows[r].mask = (1 << 6) | (1 << 7);      // only right two lanes 6..7
-            for (int r = 52; r < 64; r++) c.rows[r].mask = (1 << 3) | (1 << 4) | (1 << 5); // only left three lanes 3..5
+            // Terrain starts as a full deck. At beats 16 and 26 the left / right strips collapse with a drop
+            // animation (RunnerGame.UpdateTutorialCollapse), only AFTER the preceding subtitle has been readable.
             // Show the three tile-motion effects on safe outer lanes while the text explains terrain.
             for (int r = 20; r < 30; r++) { var f = c.rows[r].fx.ToCharArray(); f[3] = 'X'; f[7] = 'D'; c.rows[r].fx = new string(f); }
             for (int r = 64; r < 70; r++) { var f = c.rows[r].fx.ToCharArray(); f[3] = 'U'; f[7] = 'X'; c.rows[r].fx = new string(f); }
@@ -780,11 +807,14 @@ namespace LumenLeap
                     if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) OpenSongSelect();
                     break;
                 case AppState.SongSelect:
+                    Ui.UpdateSongScroll(Time.unscaledDeltaTime);
                     // whole left half of the screen is the scroll surface
                     if (Input.mousePosition.x < Screen.width * 0.5f && Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
                         Ui.ScrollSongList(-Mathf.Sign(Input.mouseScrollDelta.y) * 70f);
                     if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) PlaySelected();
                     else if (Input.GetKeyDown(KeyCode.Escape)) { Audio.PlayBack(); ReturnToMenu(); }
+                    break;
+                case AppState.Loading:
                     break;
                 case AppState.Playing:
                     if (_offsetCalibrating)
@@ -967,6 +997,48 @@ namespace LumenLeap
             yield return Capture("tutorial_99_result");
             Debug.Log("[LumenLeap] tutorial auto shots complete state=" + State + " k=" + k);
             yield return new WaitForSecondsRealtime(0.8f);
+            Application.Quit();
+        }
+
+        /// <summary>--v7shots=&lt;dir&gt;: internal QA for the carousel song-select + 3s loading transition (no desktop input).</summary>
+        private IEnumerator V7ShotsRoutine()
+        {
+            yield return new WaitForSecondsRealtime(2.2f);
+            if (State != AppState.Menu) yield break;
+            OpenSongSelect();
+            yield return new WaitForSecondsRealtime(0.9f);
+            yield return Capture("v7_01_songselect_current_center");
+            Ui.SelectSongAtEdge(true);
+            yield return new WaitForSecondsRealtime(0.9f);
+            yield return Capture("v7_02_songselect_top_center");
+            Ui.ScrollSongList(70f);              // same path as wheel down: next song
+            yield return new WaitForSecondsRealtime(0.10f);
+            yield return Capture("v7_03_slide_mid");
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capture("v7_04_next_center");
+            Ui.ScrollSongList(-70f);             // wheel up: previous song
+            yield return new WaitForSecondsRealtime(0.9f);
+            yield return Capture("v7_05_back_center");
+            Ui.SelectSongAtEdge(false);
+            yield return new WaitForSecondsRealtime(0.9f);
+            yield return Capture("v7_06_bottom_center");
+            Ui.SelectSongAtEdge(true);
+            yield return new WaitForSecondsRealtime(0.9f);
+            PlaySelected();                      // shows loading, then StartGame after 3s
+            yield return new WaitForSecondsRealtime(0.25f);
+            yield return Capture("v7_07_loading_025");
+            yield return new WaitForSecondsRealtime(0.9f);
+            yield return Capture("v7_08_loading_115");
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Capture("v7_09_loading_235");
+            float w = 0f;
+            while (State == AppState.Loading && w < 5f) { w += 0.05f; yield return new WaitForSecondsRealtime(0.05f); }
+            yield return new WaitForSecondsRealtime(0.45f);
+            yield return Capture("v7_10_after_loading");
+            yield return new WaitForSecondsRealtime(2.2f);
+            yield return Capture("v7_11_gameplay");
+            Debug.Log("[LumenLeap] v7 auto shots complete state=" + State);
+            yield return new WaitForSecondsRealtime(0.6f);
             Application.Quit();
         }
 
