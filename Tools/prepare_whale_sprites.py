@@ -210,6 +210,24 @@ def lean(im: Image.Image, deg: float, dy: int = 0, pivot=(256, 470)) -> Image.Im
     return out
 
 
+def back_swing(im: Image.Image, deg: float, cut: int = 432, ramp: int = 18, pivot=(256, 418)) -> Image.Image:
+    """Rear-view stride: swing the lower body (both visible legs + tail fluke) around the hip.
+
+    The top edge is feathered over ``ramp`` pixels so the moving legs emerge from under
+    the skirt without a cut line.  8 angles per cycle give a fluid, visible leg stride.
+    """
+    arr = np.array(im.convert("RGBA"))
+    h = arr.shape[0]
+    w = np.zeros((h, arr.shape[1]), dtype=np.float32)
+    w[cut:] = np.clip((np.arange(h)[cut:] - cut) / float(ramp), 0, 1)[:, None]
+    lower = arr.copy()
+    lower[..., 3] = (lower[..., 3].astype(np.float32) * w).astype(np.uint8)
+    lower = Image.fromarray(lower, "RGBA").rotate(deg, resample=Image.Resampling.BICUBIC, center=pivot)
+    top = arr.copy()
+    top[..., 3] = (top[..., 3].astype(np.float32) * (1 - w)).astype(np.uint8)
+    return Image.alpha_composite(Image.fromarray(top, "RGBA"), lower)
+
+
 def lift_legs(base: Image.Image, lift_l: int, lift_r: int) -> Image.Image:
     """Shorten one/both legs by moving the lower part up under the skirt."""
     im = base.copy()
@@ -317,14 +335,15 @@ def build_all() -> None:
     back = make_back_base()
     back.save(OUT / "fish_back_idle_0.png")
     shift_rgba(back, 0, 2).save(OUT / "fish_back_idle_1.png")
-    # gentle side-to-side lean + two-beat vertical bounce (front leg lifts are hidden by the tail)
-    for i, (deg, dy) in enumerate(((-1.6, 0), (-0.4, -3), (1.6, 0), (0.4, -3))):
-        lean(back, deg, dy).save(OUT / f"fish_back_run_{i}.png")
+    # 8-frame rear stride: the visible legs and tail fluke swing around the hip,
+    # alternating left/right like a run cycle. (Replaces the old almost-static lean.)
+    for i, deg in enumerate((-5.2, -3.4, -0.8, 2.2, 5.2, 3.4, 0.8, -2.2)):
+        back_swing(back, deg).save(OUT / f"fish_back_run_{i}.png")
     lean(back, 0.0, -2).save(OUT / "fish_back_jump.png")
     lean(back, -1.1, -1).save(OUT / "fish_back_swing_blue.png")
     lean(back, 1.1, -1).save(OUT / "fish_back_swing_red.png")
     back.save(OUT / "fish_back_fail.png")
-    print("  wrote fish_back_idle_0/1, fish_back_run_0..3, fish_back_jump, fish_back_swing_blue/red, fish_back_fail")
+    print("  wrote fish_back_idle_0/1, fish_back_run_0..7, fish_back_jump, fish_back_swing_blue/red, fish_back_fail")
     print("  next: python Tools/generate_art.py (logo/icon) or call make_logo_and_icon()")
 
 

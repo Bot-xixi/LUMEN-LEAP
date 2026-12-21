@@ -215,6 +215,40 @@ StartPreview.bat
 - **诚实说明**：窗口版仍由系统 Microsoft Edge 的 Chromium 引擎渲染本地预览页（类似 WebView / Electron 应用窗口），**不是 Unity 播放器**，也不是一个独立的原生游戏引擎。它不依赖浏览器标签页，但依赖 Windows 自带的 Edge（或已安装的 Chrome；快捷方式生成脚本会优先找 Edge）。本机 Unity 许可证仍未激活，`BuildWindows.bat` 仍无法生成 Unity exe；若要真正的 Unity 可执行文件仍需在 Unity Hub 激活许可证后构建。
 - 注意：测试过程中曾尝试用 .NET WinExe 包装器，但在此环境的进程链里 Edge 只启动主/GPU/工具进程而不启动渲染进程，窗口会空白，因此该实验性 exe 已删除，不随工程交付。现在的入口只有已验证可用的 `.lnk` 快捷方式与 `StartPreview.bat`；`Preview/index.html` 仍可手动用浏览器打开作调试。
 
+## 8.4 玩法大改 v2（2026-12-21 晚，可立即运行的窗口版）
+
+**范围**：本次改动实装在 `Preview/js/app.js` / `Preview/js/world.js`、`Tools/prepare_whale_sprites.py` 与新增的 `Screenshots/12-14`。**Unity C# 的旧四轨/旧判定逻辑没有同步**，Unity 静态编译仍是此前结果；`Tools/prepare_whale_sprites.py` 已重新生成 8 帧 `fish_back_run_0..7.png`（Unity 目前只会用到其中 0..3）。Unity 播放器构建仍被许可证阻断。
+
+### 已实现
+
+- **入场**：主曲目倒计时前 0.85 s 角色从上方落到身后 4 行出发灯带（`.showIntroDeck`，world.js 画 3 行 + 前景光晕），落点粒子 + `sfx_land`；不再从虚空直接开始。已截 `Screenshots/12_intro_v2.png`：角色在空中，但其脚下/身后已有数行实体灯带；随后站回灯带。测试起点/试玩跳过倒计时时不播入场，不画装饰台。
+- **无抖动、流畅**：全局删除 `World.drawGame` 的相机 shake 注入与 `g.shake` 更新；设置删除「镜头震动」。`prepare_whale_sprites.py` 新 `back_swing()` 用 8 个角度帧（-5.2° … +5.2°）摆动下半身（双腿 + 尾鳍）并羽化接缝；前后端奔跑帧率 11→16fps 并取 `&7`。
+- **光剑与碎晶**：`triggerSlash` + `g.slashes` 月牙弧（canvas 逐帧绘制，按下即出，长条每 0.19s 连续挥砍）；命中 spawnShatter 产生 9 片带旋转/重力/弹地/淡出的碎晶（`g.shards`）。MISS 仍旧淡出。
+- **新判定**：`judgeWindowsAt(dx)` 同格 ±60/100/160/180ms；相邻格内侧 1/3 从 ±60/100/160/180 线性收窄至 **±40/80/120/140**（bad 的 140 为本稿对未指定值的连续化假设）；超过 1+1/3 列宽不再允许。错色 `ti=min(3,ti+1)`。BAD 消耗方块且 combo=0、acc=0。
+- **长条**：`chart.holds` 新数据；`judgeCandidate` 长条不因 g.hold 重复选；`startHold`/`failHold`/`completeHold`；按住起始键并保持在该列（容差同位移规则 1+1/3 列宽）直至 `beat+lengthBeats` 才结算一次，松手/移开/坠空只记一次 MISS；长条每 0.19s 自动 `g.attack[side]=0` 做单手续砍。三首内置谱面内置开场两个教学长条（蓝 beat1 长 2 拍；红 beat4 长 2 拍，lane5 中心列）。**长条 Miss 的解释**：起手后松手/移开/坠空 → 整条记一次 MISS（没有进度 Miss tick，不会同一条多次 Miss）；「长条没有 Miss 判定」按此实现，若你指完全不会 Miss 请告诉我。
+- **计分**：`computeScore = round(50000*maxCombo/total + 950000*acc)`，`gameAcc = (P + .8G + .65Good)/total`（BAD/MISS 0）；实时 HUD 每次 registerJudgement 后重算。总分上限 clamp 1,000,000。评级仍按 acc：S≥.95,A≥.88,B≥.78,C≥.62。
+- **HUD**：重写 renderHud/updateHud。左上加粗时间（当前/总）、其下小头像卡；右上大 SCORE 卡、其下 ACC + 连击分与进度条；顶部中央连击；移除 `.hud-hint` 左下 A/D 鼠标提示；右下计数加 BAD。结算模板改为 3 列：P/GREAT/GOOD、BAD/MISS/NOTES、最大连击/连击分。
+- **设置**：`DEFAULT_SETTINGS.runSpeed=1.0`，范围 0.60–1.60，设置页新增滑条；`createGame` 采样 `runMul`，世界 z 统一乘 `runMul`（`g.zOfBeat`、world.js 铺砖 z、相机 z 偏移、终点、空气柱、速度 FOV 全部按 runMul），不改 `judgeNow`/spb 判定。`sensitivity` 仍在。
+- **列槽位**：内部 11 列（中心 lane5，`laneX=(lane-5)*2`），chart `format:2`，默认 `leftExtra:rightExtra:0` 激活 lane3..7（5 列）；编辑器「左扩 / 右扩」按钮各最多 3 次 → 11 列。旧 4 轨谱面在 `normalizeChart` 里 `upgradeChart`：旧 lane0..3→lane3..6，补满 lane7，`fmt 11 位 fx`，notes/pads lane +3。`fxAt` 11 位、padSet/fxTime 键 `row*11+lane`、所有 world 铺砖/音符/空气柱 lane 改动态区间。边缘可坠落：`isOutOfTrackX` 判断 `x` 超出最外列外侧半列即 `beginFall('滑出光轨边缘，坠入虚空')`，手动移动范围放宽到外列外 0.74 列宽（无护栏）。
+- **制谱器**：网格动态 `laneMin..laneMax` 与 `colW=1024/cols`；11 支笔刷（新增 蓝长条 / 红长条，`e.tool 9/10`，1 拍长）；`holds` 在格子中画色条；擦除/放置普通光块会移除同格长条；`ensureGroundTilesEditor` 为长条全程补实心砖；顶栏 edExtendLeft/Right 可扩列（扩列自动给新列所有行补实心砖和 fx）。`edRefreshHeader` 统计动态列与长条数。
+- **新增文件**：`Assets/Resources/Art/fish_back_run_4..7.png`、`Screenshots/12_intro_v2.png`、`13_hold_v2.png`、`14_gameplay_v2.png`；`README.md` 玩法规则段落已改 v2。
+
+### 实测（无头 Edge 1600×900，CDP 调用 `__preview`）
+
+- 加载：`state=menu`、无 JS 异常；chart 视图 3 首均 `holds=2`，注意旧 4 轨→新 lane3..6，升级后 min lane=3。
+- **全曲 Autoplay（skipCountdown）**：霓虹 96/96（94+2长条）Perfect、FC、S、score 1,000,000；鲸跃 168/168，1,000,000；超频 331/331，1,000,000。g.bad=0,g.miss=0,g.maxCombo=total。
+- **长条**：begin 1.0 拍 `handleHand`→state holding、combo 0（未提前计）；到 beat3.008 自动完成 → state hit、perfect 1、combo 1、maxCombo 1、score 5952（总168：50000/168+950000/168 四舍五入）。第二个长条 beat4 开始按住后 4.4 拍松手 → state missed、miss 1、combo 0、不再多计；后续到 8.2 拍仍只有 p1/miss1。长条仅占1个total。
+- **判定/颜色/位移**：用合成单音符测试，0ms 蓝块 perfect；+50ms 同格 perfect，+80ms great，+160ms good，+175ms bad（bad=1,combo=0）；+181ms 仍 pending（之后会被 miss）。错色右键 +50ms → great（降一级）。目标 lane5，玩家 x=-1.3333（离目标1.333=1/6 lane）：+50ms perfect，+52ms great；x=-1.6667 边界 +40ms 因浮点边界落入 great（临界等值），+41ms great，+120/121ms→bad（浮点临界同因）；x=-1.7 超出阈值 → 不消耗、不判定。
+- **边缘坠落**：skipCountdown 后设 playerX=-5.15（默认左外列中心 -4 外侧半列是 -5），一步 update 后 `falling=true, failedReason='滑出光轨边缘，坠入虚空'`。
+- **编辑器**：enterEditor(selectedChart)；连点 左扩 ×3 → leftExtra=3, laneCount=8, row.mask=255(0..7)；第 4 次点击提示上限 3 不再扩；右扩 ×3 → 11 列；`edApplyTool(20,0,false)` 且 tool=9 添加蓝长条 → holds 3，最后一条 `{beat:10,lane:0,lengthBeats:1}`，row20 bit0 实心。
+- **入场/HUD 截图**：`12_intro_v2.png` 显示 0.24s 空中入场帧（下方有实体灯带）；`14_gameplay_v2.png` 显示左上 00:03、右上 11,905、ACC 1.2%/连击分、中央 combo2、左下说明已消失、底部 BAD 计数；`13_hold_v2.png` 显示红色 HOLD 长条与剑刃连砍姿态。
+
+### 未完成/需知
+
+- **Unity C# 未同步 v2**（仍是旧四轨、旧 ±60/112/170、1000/700/400 分与镜头震动设置）。本次窗口版已验证；Unity 的对应实现需要后续移植并在激活许可证后实测。不要将本节视为 Unity 已通过。
+- 本稿对「长条没有 Miss 判定」取「只有松手/移开/坠空时整条一次 MISS、没有逐帧 Miss」；BAD 的邻近格末阈值取 140ms（线性 180→140），如与原意不同可一行改 `judgeWindowsAt` 的 `deg`。
+- 旧 `Docs/QA_REPORT.md` 中第 2-7 节的历史数据/截图描述的是 v1 规则，保留作历史记录，不代表当前窗口版判定。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版，功能完整，三首曲目、完整 UI 流程与制谱器已通过端到端测试。

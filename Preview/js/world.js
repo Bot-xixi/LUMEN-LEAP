@@ -8,6 +8,7 @@
     'glow_soft', 'spark', 'ring', 'fish_idle_0', 'fish_idle_1', 'fish_run_0', 'fish_run_1', 'fish_run_2', 'fish_run_3',
     'fish_jump', 'fish_swing_blue', 'fish_swing_red', 'fish_fail',
     'fish_back_idle_0', 'fish_back_idle_1', 'fish_back_run_0', 'fish_back_run_1', 'fish_back_run_2', 'fish_back_run_3',
+    'fish_back_run_4', 'fish_back_run_5', 'fish_back_run_6', 'fish_back_run_7',
     'fish_back_jump', 'fish_back_swing_blue', 'fish_back_swing_red', 'fish_back_fail',
     'blade_blue', 'blade_red', 'sky_panorama', 'ui_circle', 'ui_circle_outline'];
   const ART_BASE = '../Assets/Resources/Art/';
@@ -195,7 +196,7 @@
     else if (pose === 'jump') spriteName = prefix + 'jump';
     else if (pose === 'swing_blue') spriteName = prefix + 'swing_blue';
     else if (pose === 'swing_red') spriteName = prefix + 'swing_red';
-    else if (pose === 'run') spriteName = prefix + 'run_' + (Math.floor(stageTime * 11) & 3);
+    else if (pose === 'run') spriteName = prefix + 'run_' + (Math.floor(stageTime * 16) & 7);
     const swing = pose === 'swing_blue' ? -0.10 : (pose === 'swing_red' ? 0.10 : 0);
     const bobPx = (pose === 'run' ? Math.abs(Math.sin(stageTime * 17.27)) * 0.035 : (pose === 'idle' ? Math.sin(stageTime * 2.2) * 0.028 : 0)) * pc.s;
     ctx.save();
@@ -348,6 +349,77 @@
   // =====================================================================
   // Gameplay scene
   // =====================================================================
+  function drawHoldBar(ctx, cam, g, nv) {
+    const x = (nv.data.lane - 5) * 2, h = nv.data.height || 1.32;
+    const b0 = nv.data.beat, b1 = b0 + nv.data.lengthBeats;
+    const nowBeat = g.beat;
+    const passed = nv.state === 'holding' ? clamp(nowBeat, b0, b1) : b0;
+    const col = nv.data.color === 0 ? '62,220,255' : '255,76,112';
+    const base = nv.data.color === 0 ? COL.cyan : COL.red;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    const pts = [];
+    for (let i = 0; i <= 18; i++) {
+      const b = passed + (b1 - passed) * i / 18;
+      const p = project(cam, [x, h, g.zOfBeat(b)]);
+      if (p) pts.push(p);
+    }
+    if (pts.length > 1) {
+      const mid = pts[Math.floor(pts.length / 2)];
+      const w = Math.max(5, 0.46 * mid.s);
+      ctx.shadowColor = base; ctx.shadowBlur = 20;
+      ctx.strokeStyle = 'rgba(' + col + ',.38)'; ctx.lineWidth = w * 1.7;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(' + col + ',.9)'; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.72)'; ctx.lineWidth = Math.max(1.5, w * 0.18);
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+    }
+    ctx.restore();
+    // 尾端水晶（长条起点）与亮边
+    const hp = project(cam, [x, h, g.zOfBeat(b0)]);
+    if (hp) drawNote(ctx, cam, x, h, g.zOfBeat(b0), nv.data.color, 1.02, nv.state === 'holding' ? 0.55 : 1);
+    // 终点微光标记
+    const ep = project(cam, [x, h, g.zOfBeat(b1)]);
+    if (ep) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8;
+      const gr = ctx.createRadialGradient(ep.x, ep.y, 0, ep.x, ep.y, Math.max(6, 0.42 * ep.s));
+      gr.addColorStop(0, base); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(ep.x, ep.y, Math.max(6, 0.42 * ep.s), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+  }
+  function drawShards(ctx, cam, g) {
+    if (!g.shards || !g.shards.length) return;
+    ctx.save();
+    for (const s of g.shards) {
+      const pr = project(cam, [s.x, s.y, s.z]); if (!pr) continue;
+      const a = clamp(s.life / s.maxLife, 0, 1), sz = Math.max(2, s.size * pr.s);
+      ctx.save(); ctx.translate(pr.x, pr.y); ctx.rotate(s.rot); ctx.globalAlpha = a;
+      ctx.fillStyle = s.color; ctx.shadowColor = s.color; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.moveTo(0, -sz); ctx.lineTo(sz * 0.86, sz * 0.42); ctx.lineTo(-sz * 0.2, sz * 0.28); ctx.lineTo(-sz * 0.72, sz * 0.78); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = Math.max(1, sz * 0.09); ctx.beginPath(); ctx.moveTo(0, -sz); ctx.lineTo(0, sz * 0.35); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  function drawSlashFX(ctx, cam, g) {
+    if (!g.slashes || !g.slashes.length) return;
+    for (const s of g.slashes) {
+      const p = project(cam, [s.x, s.y, s.z]); if (!p) continue;
+      const u = clamp(s.t / s.dur, 0, 1), a = 1 - u, dir = s.side === 0 ? -1 : 1;
+      const rad = Math.max(12, p.s * 1.08 * (0.86 + 0.22 * u));
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(dir * 0.46);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * (s.strength || 1); ctx.lineCap = 'round';
+      const col = s.side === 0 ? COL.cyan : COL.red;
+      ctx.shadowColor = col; ctx.shadowBlur = 26;
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, rad * 0.16); ctx.beginPath();
+      if (dir > 0) ctx.arc(0, 0, rad, -1.22, 0.25 + 0.45 * u); else ctx.arc(0, 0, rad, Math.PI - 0.25 - 0.45 * u, Math.PI + 1.22);
+      ctx.stroke();
+      ctx.shadowBlur = 6; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = Math.max(1, rad * 0.045); ctx.beginPath();
+      if (dir > 0) ctx.arc(0, 0, rad * 1.025, -1.12, 0.16 + 0.45 * u); else ctx.arc(0, 0, rad * 1.025, Math.PI - 0.16 - 0.45 * u, Math.PI + 1.12);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   function drawGame(ctx, g) {
     drawSky(ctx, g.stageTime);
     const cam = makeCamera(g.camPos, g.camLook, g.camFov);
@@ -374,19 +446,32 @@
       ctx.restore();
     }
 
+    const laneLo = 3 - (chart.leftExtra || 0), laneHi = 7 + (chart.rightExtra || 0), rmu = g.runMul || 1;
+    // 入场出发台：主曲目开场时在身后补 4 行实心灯带，角色落在台上而不是悬在虚空
+    if (g.showIntroDeck && chart === g.chart) {
+      for (let r = -3; r <= -1; r++) for (let lane = laneHi; lane >= laneLo; lane--)
+        drawTile(ctx, cam, (lane - 5) * 2, (r * 2 + 1) * rmu, 'S', false, { alpha: 0.96 });
+      const dp = project(cam, [g.playerX, 0.04, -2.2 * rmu]);
+      if (dp) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const gr = ctx.createRadialGradient(dp.x, dp.y, 0, dp.x, dp.y, dp.s * 2.6);
+        gr.addColorStop(0, 'rgba(110,235,255,.34)'); gr.addColorStop(0.55, 'rgba(90,120,255,.13)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(dp.x, dp.y, dp.s * 2.8, dp.s * 0.96, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+    }
     // tiles: far → near, with drop/fly and disappear animations
     for (let r = rowEnd; r >= rowStart; r--) {
       const row = chart.rows[r];
       if (!row || row.mask === 0) continue;
-      const fx = (row.fx || 'SSSS').padEnd(4, 'S');
-      for (let lane = 3; lane >= 0; lane--) {
+      const fx = (row.fx || 'SSSSSSSSSSS').padEnd(11, 'S');
+      for (let lane = laneHi; lane >= laneLo; lane--) {
         if (!(row.mask & (1 << lane))) continue;
         const kind = fx[lane] === 'D' ? 'D' : (fx[lane] === 'U' ? 'U' : 'S');
-        const pad = g.padSet.has(r * 4 + lane);
+        const pad = g.padSet.has(r * 11 + lane);
         let yOff = 0, sc = 1, jx = 0, alpha = 1, drawIt = true;
         if (kind !== 'S') {
           const trigBeat = r * rowStep + (kind === 'D' ? 0.76 : 0.55) * rowStep;
-          const dec = g.fxTime.get(r * 4 + lane);
+          const dec = g.fxTime.get(r * 11 + lane);
           const elapsed = dec === undefined ? -1 : g.stageTime - dec;
           if (elapsed >= 0) {
             if (kind === 'D') {
@@ -406,16 +491,16 @@
             }
           }
         }
-        if (drawIt) drawTile(ctx, cam, (lane - 1.5) * 2, r * 2 + 1, kind, pad, { yOff, scale: sc, jx, alpha });
+        if (drawIt) drawTile(ctx, cam, (lane - 5) * 2, (r * 2 + 1) * rmu, kind, pad, { yOff, scale: sc, jx, alpha });
       }
     }
     // pylons and finish gate
     for (let r = Math.floor((rowEnd + 6) / 8) * 8; r >= 0; r -= 8) {
       if (r > rowEnd + 8) continue;
-      drawPylon(ctx, cam, -5.35, r * 2 + 1, COL.cyan, g.stageTime);
-      drawPylon(ctx, cam, 5.35, r * 2 + 1, COL.hotpink, g.stageTime);
+      drawPylon(ctx, cam, (laneLo - 5) * 2 - 1.35, (r * 2 + 1) * rmu, COL.cyan, g.stageTime);
+      drawPylon(ctx, cam, (laneHi - 5) * 2 + 1.35, (r * 2 + 1) * rmu, COL.hotpink, g.stageTime);
     }
-    drawFinishGate(ctx, cam, g.zOfBeat(chart.lengthBeats) + 2.0, g.stageTime);
+    drawFinishGate(ctx, cam, g.zOfBeat(chart.lengthBeats) + 2.0 * rmu, g.stageTime);
 
     // air beams
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -423,7 +508,7 @@
       if (nv.state !== 'pending' || nv.data.height < 1.9) continue;
       const bt = nv.data.beat * g.spb;
       if (bt < g.chartTime - 0.5 || bt > g.chartTime + 4.5) continue;
-      const x = (nv.data.lane - 1.5) * 2;
+      const x = (nv.data.lane - 5) * 2;
       const a = project(cam, [x, 0.1, g.zOfBeat(nv.data.beat)]), b = project(cam, [x, nv.data.height, g.zOfBeat(nv.data.beat)]);
       if (a && b) {
         const grad = ctx.createLinearGradient(0, a.y, 0, b.y);
@@ -437,18 +522,27 @@
     // notes (pending + missed fading)
     const visibleNotes = g.notes.slice().sort((a, b) => b.data.beat - a.data.beat);
     for (const nv of visibleNotes) {
-      if (nv.state === 'hit') continue;
+      if (nv.state === 'hit' || nv.state === 'bad') continue;
       const z = g.zOfBeat(nv.data.beat);
-      if (z < cam.pos[2] + 0.8 || z > cam.pos[2] + 64) continue;
+      if (z > cam.pos[2] + 70 * rmu || g.zOfBeat(nv.data.beat + (nv.data.lengthBeats || 0)) < cam.pos[2] + 0.6) { if (nv.state !== 'holding') continue; }
+      if (nv.data.hold) {
+        if (nv.state === 'pending' || nv.state === 'holding') drawHoldBar(ctx, cam, g, nv);
+        else if (nv.state === 'missed' && g.stageTime - nv.stateTime < 0.24) {
+          const u = clamp((g.stageTime - nv.stateTime) / 0.24, 0, 1);
+          drawNote(ctx, cam, (nv.data.lane - 5) * 2, nv.data.height - u * 0.3, z, nv.data.color, 1 - u * 0.6, 1 - u);
+        }
+        continue;
+      }
       if (nv.state === 'pending') {
         const bob = Math.sin(g.stageTime * 2.6 + nv.phase) * 0.075;
         const pulse = 1 + 0.045 * Math.sin(g.stageTime * 4 + nv.phase);
-        drawNote(ctx, cam, (nv.data.lane - 1.5) * 2, nv.data.height + bob, z, nv.data.color, pulse, 1);
+        drawNote(ctx, cam, (nv.data.lane - 5) * 2, nv.data.height + bob, z, nv.data.color, pulse, 1);
       } else if (nv.state === 'missed' && g.stageTime - nv.stateTime < 0.3) {
         const u = clamp((g.stageTime - nv.stateTime) / 0.3, 0, 1);
-        drawNote(ctx, cam, (nv.data.lane - 1.5) * 2, nv.data.height - u * 0.4, z, nv.data.color, 1 - u * 0.7, 1 - u);
+        drawNote(ctx, cam, (nv.data.lane - 5) * 2, nv.data.height - u * 0.4, z, nv.data.color, 1 - u * 0.7, 1 - u);
       }
     }
+    drawShards(ctx, cam, g);
 
     // particles (additive)
     if (g.particles.length) {
@@ -471,8 +565,9 @@
     if (g.attack[0] >= 0 && g.attack[0] < 0.17) pose = 'swing_blue';
     else if (g.attack[1] >= 0 && g.attack[1] < 0.17) pose = 'swing_red';
     const fallRot = g.falling ? clamp(g.fallTime * 1.35, 0, 1) * (-0.56) + Math.sin(g.stageTime * 13) * 0.06 : 0;
-    drawHero(ctx, cam, g.playerX, g.playerY, g.z, 1.0, pose,
+    drawHero(ctx, cam, g.playerX, g.playerY + (g.introY || 0), g.z, 1.0, pose,
       g.attack[0], g.attack[1], g.stageTime, fallRot, 0, g.trails, true);
+    drawSlashFX(ctx, cam, g);
   }
 
   window.World = { W, H, drawMenu, drawGame, makeCamera, project, drawNote, drawHero, drawTile, drawSky, COL };
