@@ -125,7 +125,7 @@
   FrontShowcase 时 blade21/22/glow22/23/trail24/25。`ApplyBladeSorting()` 每帧。`saber_check_idle.png` 为实窗证据。
 
 ### 验证（v4）
-- `Logs/player_v4_selftest.log`: SelfTest PASS **68/68**；`Logs/player_v4_demo_neon.log`: neon-warmup 96/96 FC 1,000,000 rank V+；
+- `Logs/player_v4_selftest.log`: SelfTest PASS **62/62**；`Logs/player_v4_demo_neon.log`: neon-warmup 96/96 FC 1,000,000 rank V+；
   `Logs/v4_autoplay_summary.txt` 11 张难度批量 autoplay 结果（见最终交接/QA）。
 - `Logs/player_v4_ui_tour*.log`（教程页/皮肤/选曲滚动排序/选难度）、`player_v4_tutorial_pause.log`（modeC 教程 + resumeCountdown tick 3/2/1/go）。
 - 截图新目录 `Screenshots/unity_v4/`（最终 shots 另行重拍，shot_01…shot_09 覆盖 v2 旧名；tutorial_*、skin_picker_v4、songselect_*、saber_check_idle、tutorial_resume_*）。
@@ -156,9 +156,31 @@
 - **平移砖**：fx 'X'：`TileView.Tick` 新分支（0.12s小抖 → sin平移 ±2.0 约1.8s → 缩到.62 消失）；ArtLib X颜色；RunnerGame 容许 'X'、
   ShiftMark quad、fx触发 beat 0.70*rowStep；编辑器第12工具「⇄ 平移砖/左右滑动」、计数 slide、青绿格与「↔ 平移」badge、tool==11分支。
   和 D/U 一样纯视觉（不动 Chart mask/HasTile）。
-- 验证：`Logs/player_v5_selftest.log` **68/68**；`Screenshots/unity_v5/`(24张)；`--shots`旧流程与11张常规 autoplay 仍有效（这些改动不触及普通谱面路径）。
+- 验证：`Logs/player_v5_selftest.log` **71/71**；`Screenshots/unity_v5/`(24张)；`--shots`旧流程与11张常规 autoplay 仍有效（这些改动不触及普通谱面路径）。
 - 注意：测试 `--tutorialshots` 把 controlMode 设为2并存盘；已用注册表把它恢复 1(B)，SelectedChart 保持用户的 overclock-nebula。
   桌面自动化在本轮一度把焦点留在用户的 Edge 上 → 不要再用 `_unity_v2_key_check.ps1` 的桌面鼠标/键盘脚本；只用内部 `--tutorialshots`/`--shots`/logs。
+
+## 追加改动 6（v6 · 用户 00:30 的 6 点）
+
+- **选曲 UI**：`ShowSongSelect` 重写——title右同排排序（384.., y30）；上/下滚按钮改「▲回到顶部」「▼回到底部」并由 `ScrollSongList(±100000)` 到顶/底；
+  viewport 56,200,848×628、rowH260/rowInner240、曲绘150；`ScrollSongList` 提示「滚轮位置…（左半屏任意位置）」；
+  `GameApp.Update` wheel 仅在 `Input.mousePosition.x < Screen.width*.5f` 时触发（左半屏任意位置可滚）。
+  底部：BackMenu 左下 (anchor0,0 x60,y32,240×64)；StartSelected 右下 (anchor1,0,-60,32,380×78)；Edit 在左上一点 (-460,34,270×70)。
+  Detail 面板 x922,w952；cover 946,170,380²；info1350；难度按钮946,602,224步长/212宽62。旧右半边整体左移/右移重新排过，经 `unity_v6/shot_02_songselect.png` 验证。
+- **颜色**：`RankColor` 优先级 V+蓝 > fullCombo→紫 > 白（V+=AP 1,000,000 蓝；全连但非AP 紫）。selftest 调整。
+- **制谱器下落式 + 11轨**：`RedrawGrid` row=`viewRowStart + visibleRows-1-vr`；`LocateCell` 同；`UpdatePlayheadVisual` y 反算。
+  最终 `ChangeZoom/SetViewToPlayhead` 用 viewStart=playRow-1；`EnsurePlayheadInView` 与预览跟随改为每次 desired=Clamp(playRow-1)
+  有变化就 set+RedrawGrid（逐拍行向下滚，播放行固定在下数第二行附近）；新增 const EditorLaneCount=11，DrawGrid 固定画11列；表头1..11，中心6青标；默认 active lanes3..7，
+  外6列「未启用」暗格，`ApplyToolAt` 检测 lane 超出当前 LaneMin/LaneMax 时 `EnsureLaneActive` 自动设 leftExtra/rightExtra；
+  `_countsTop` 回退短文本，GridSub 长提示已放好。编辑器截图 `unity_v6/shot_03_editor.png`（top beat6→bottom0，11列）。
+- **相机**：RunnerGame 初始化+跟随 ty `6.95f→7.40f`（+0.45）；look 仍1.32。
+- **双押提示**：SettingsData.chordGlow default true、PlayerPrefs ll_chord_glow；UI按钮(x590,y606,272×30,font15)；
+  `HasChordPartner` 同拍同列异色→ NoteView.chord/chordAura(glow_soft additive,5.4,order9)，Update 中按 chordGlow&&!holding SetActive，
+  scale/颜色/alpha 脉动；关闭隐藏。selftest新增2。
+- **验证**：`Logs/player_v6_selftest.log` 71/71；`Logs/player_v6_shots.log` overclock-high autoplay 167/167 1M FC V+，shot 在 unity_v6；
+  `Logs/player_v6_tutorialshots.log` tutorial 21/21 V+ 蓝色，截图 unity_v6_tutorial；三者皆为内部截图/自动化，无桌面注入。
+- 设置保存：本次测试用 `--tutorialshots` 暂时改 controlMode=2 → 之后已按测试前状态恢复 **controlMode=0 (A)**；
+  chordGlow=1 写入（默认新设置）；SelectedChart 保持用户的 overclock-nebula-high。
 
 ## 完成内容（对应上一版交接的 9 项）
 

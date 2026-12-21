@@ -237,7 +237,7 @@ namespace LumenLeap
             if (Mathf.Abs(next - _songScroll) < 0.01f) return;
             _songScroll = next;
             if (_songListContent != null) _songListContent.anchoredPosition = new Vector2(0f, _songScroll);
-            if (_songScrollLabel != null) _songScrollLabel.text = "滚动位置 " + Mathf.RoundToInt(_songScroll) + " / " + Mathf.RoundToInt(_songMaxScroll) + " px   ·   鼠标滚轮或 ▲▼";
+            if (_songScrollLabel != null) _songScrollLabel.text = "滚轮位置 " + Mathf.RoundToInt(_songScroll) + " / " + Mathf.RoundToInt(_songMaxScroll) + " px   ·   滚轮上下滚动（左半屏任意位置）";
         }
 
         private void SetSongSortMode(int mode)
@@ -277,29 +277,33 @@ namespace LumenLeap
             var dim = UiKit.Stretch(root, "Dim");
             UiKit.AddImage(dim, new Color(0.018f, 0.027f, 0.078f, 0.92f), false, true);
 
-            UiKit.LabelTL(root, "Title", "选择曲目", 70, 28, 500, 72, 56, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(root, "Sub", "S E L E C T   T R A C K   ·   C H O O S E   Y O U R   R I D E", 74, 96, 720, 28, 18, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-            UiKit.LabelTL(root, "Desc", groups.Count + " 首曲目 · " + charts.Count + " 张难度谱面 · 滚轮滚动 · 选择难度后开始演奏", 74, 132, 720, 26, 19, Palette.Muted);
+            UiKit.LabelTL(root, "Title", "选择曲目", 62, 22, 320, 72, 56, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.LabelTL(root, "Sub", "S E L E C T   T R A C K   ·   C H O O S E   Y O U R   R I D E", 66, 92, 700, 28, 18, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            UiKit.LabelTL(root, "Desc", groups.Count + " 首曲目 · " + charts.Count + " 张难度谱面 · 左侧整屏可滚轮滚动 · 选择难度后开始演奏", 66, 130, 820, 26, 19, Palette.Muted);
 
-            // ---- sort controls ----
-            UiKit.LabelTL(root, "SortLabel", "排序", 1124, 58, 70, 36, 22, Palette.Muted, TextAnchor.MiddleRight);
-            UiKit.MakeButton(root, "SortOrder", "默认顺序", 0, 1, 0, 1, 1204, -56, 132, 40, () => SetSongSortMode(0),
-                _songSortMode == 0 ? BtnStyle.Cyan : BtnStyle.Ghost, 19);
-            UiKit.MakeButton(root, "SortDiff", "按难度", 0, 1, 0, 1, 1344, -56, 118, 40, () => SetSongSortMode(1),
-                _songSortMode == 1 ? BtnStyle.Cyan : BtnStyle.Ghost, 19);
-            UiKit.MakeButton(root, "SortTitle", "按曲名", 0, 1, 0, 1, 1470, -56, 118, 40, () => SetSongSortMode(2),
-                _songSortMode == 2 ? BtnStyle.Cyan : BtnStyle.Ghost, 19);
-            UiKit.MakeButton(root, "SortDir", _songSortDesc ? "降序 ↓" : "升序 ↑", 0, 1, 0, 1, 1640, -56, 112, 40, () => ToggleSongSortDir(), BtnStyle.Secondary, 19);
+            // ---- sort controls: right beside the 选择曲目 title ----
+            UiKit.LabelTL(root, "SortLabel", "排序", 384, 30, 66, 40, 21, Palette.Muted, TextAnchor.MiddleLeft);
+            UiKit.MakeButton(root, "SortOrder", "默认顺序", 0, 1, 0, 1, 454, -30, 118, 40, () => SetSongSortMode(0),
+                _songSortMode == 0 ? BtnStyle.Cyan : BtnStyle.Ghost, 18);
+            UiKit.MakeButton(root, "SortDiff", "按难度", 0, 1, 0, 1, 578, -30, 104, 40, () => SetSongSortMode(1),
+                _songSortMode == 1 ? BtnStyle.Cyan : BtnStyle.Ghost, 18);
+            UiKit.MakeButton(root, "SortTitle", "按曲名", 0, 1, 0, 1, 688, -30, 104, 40, () => SetSongSortMode(2),
+                _songSortMode == 2 ? BtnStyle.Cyan : BtnStyle.Ghost, 18);
+            UiKit.MakeButton(root, "SortDir", _songSortDesc ? "降序 ↓" : "升序 ↑", 0, 1, 0, 1, 798, -30, 104, 40, () => ToggleSongSortDir(), BtnStyle.Secondary, 18);
             UiKit.LabelTL(root, "SortNow", "当前：" + (_songSortMode == 0 ? "默认顺序" : (_songSortMode == 1 ? "按难度值" : "按曲名")) + (_songSortDesc ? " · 降序" : " · 升序"),
-                1204, 98, 560, 28, 17, Palette.Dim, TextAnchor.MiddleRight);
+                454, 74, 460, 24, 16, Palette.Dim, TextAnchor.MiddleLeft);
 
-            // ---- scrolling list viewport ----
-            const float viewX = 70f, viewY = 168f, viewW = 716f, viewH = 520f;
+            // ---- top "回到顶部" button above the list ----
+            UiKit.MakeButton(root, "ScrollToTop", "▲ 回到顶部", 0, 1, 0, 1, 56, -162, 160, 34,
+                () => ScrollSongList(-100000f), BtnStyle.Ghost, 17);
+
+            // ---- left half: full-height scrollable list (mouse wheel anywhere over the left half) ----
+            const float viewX = 56f, viewY = 200f, viewW = 848f, viewH = 628f;
             var viewport = UiKit.TL(root, "SongListViewport", viewX, viewY, viewW, viewH);
-            var mask = viewport.gameObject.AddComponent<RectMask2D>();
+            viewport.gameObject.AddComponent<RectMask2D>();
             var viewBg = UiKit.Stretch(viewport, "ListBg");
             UiKit.AddImage(viewBg, new Color(0.02f, 0.035f, 0.09f, 0.7f), false, false);
-            const float rowH = 214f, rowInner = 196f;
+            const float rowH = 260f, rowInner = 240f;
             float contentH = Mathf.Max(viewH, groups.Count * rowH);
             _songMaxScroll = Mathf.Max(0f, contentH - viewH);
             _songScroll = Mathf.Clamp(_songScroll, 0f, _songMaxScroll);
@@ -323,29 +327,29 @@ namespace LumenLeap
                 UiKit.AddOutline(row, gsel ? accent : new Color(0.22f, 0.31f, 0.56f, 0.8f));
                 if (gsel)
                 {
-                    var stripe = UiKit.TL(row, "SelStripe", 0f, 22f, 5f, rowInner - 44f);
+                    var stripe = UiKit.TL(row, "SelStripe", 0f, 26f, 5f, rowInner - 52f);
                     UiKit.Round(stripe, accent, false);
                 }
-                // cover thumbnail
-                var thumb = UiKit.TL(row, "Thumb", 20f, 36f, 128f, 128f);
+                // jacket thumbnail
+                var thumb = UiKit.TL(row, "Thumb", 24f, 42f, 150f, 150f);
                 string jname = string.IsNullOrEmpty(g.jacket) ? "logo" : g.jacket;
                 var thumbImg = UiKit.AddImage(thumb, Color.white, false, false, ArtLib.Spr(jname));
                 thumbImg.preserveAspect = true;
                 UiKit.AddOutline(thumb, new Color(accent.r, accent.g, accent.b, 0.65f));
-                // title / artist
-                var ttl = UiKit.LabelTL(row, "Title", g.title, 170f, 18f, 480f, 52f, 40, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-                ttl.resizeTextForBestFit = true; ttl.resizeTextMinSize = 24; ttl.resizeTextMaxSize = 40;
-                UiKit.LabelTL(row, "Sub", (string.IsNullOrEmpty(any.subtitle) ? "ORIGINAL TRACK" : any.subtitle) + "  ·  " + any.artist, 172f, 68f, 500f, 26f, 18, accent,
+                // title / artist / meta
+                var ttl = UiKit.LabelTL(row, "Title", g.title, 194f, 22f, 580f, 56f, 44, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+                ttl.resizeTextForBestFit = true; ttl.resizeTextMinSize = 26; ttl.resizeTextMaxSize = 44;
+                UiKit.LabelTL(row, "Sub", (string.IsNullOrEmpty(any.subtitle) ? "ORIGINAL TRACK" : any.subtitle) + "  ·  " + any.artist, 196f, 78f, 600f, 28f, 19, accent,
                     TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-                UiKit.LabelTL(row, "Bpm", Mathf.RoundToInt(any.bpm) + " BPM   ·   " + Mathf.RoundToInt(any.lengthBeats * 60f / any.bpm) + " 秒", 172f, 96f, 300f, 24f, 17, Palette.Muted);
+                UiKit.LabelTL(row, "Bpm", Mathf.RoundToInt(any.bpm) + " BPM   ·   " + Mathf.RoundToInt(any.lengthBeats * 60f / any.bpm) + " 秒", 196f, 110f, 360f, 24f, 17, Palette.Muted);
                 for (int di = 0; di < g.charts.Count; di++)
                 {
                     var dc = g.charts[di];
                     bool dsel = dc.id == selected.id;
-                    UiKit.LabelTL(row, "DiffChip" + di, dc.difficulty + " " + dc.difficultyValue.ToString("0.0"), 172f + di * 108f, 136f, 104f, 34f, 24,
+                    UiKit.LabelTL(row, "DiffChip" + di, dc.difficulty + " " + dc.difficultyValue.ToString("0.0"), 196f + di * 112f, 158f, 108f, 34f, 24,
                         dsel ? accent : Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
                 }
-                UiKit.LabelTR(row, "Counts", g.charts.Count + " 个难度   ·   " + (gsel ? "已选" : "点击选择"), 24f, 154f, 260f, 28f, 17f, gsel ? accent : Palette.Dim, TextAnchor.MiddleRight);
+                UiKit.LabelTR(row, "Counts", g.charts.Count + " 个难度   ·   " + (gsel ? "已选" : "点击选择"), 24f, 198f, 300f, 28f, 17, gsel ? accent : Palette.Dim, TextAnchor.MiddleRight);
                 var btn = row.gameObject.AddComponent<Button>();
                 btn.targetGraphic = rowBg;
                 btn.transition = Selectable.Transition.None;
@@ -356,67 +360,63 @@ namespace LumenLeap
                 fx.Bind(btn, rowBg, rowFill);
             }
 
-            // scroll buttons + hint
-            UiKit.MakeButton(root, "ScrollUp", "▲ 上滚", 0, 1, 0, 1, 70, -700, 126, 38, () => ScrollSongList(-130f), BtnStyle.Ghost, 18);
-            UiKit.MakeButton(root, "ScrollDown", "▼ 下滚", 0, 1, 0, 1, 204, -700, 126, 38, () => ScrollSongList(130f), BtnStyle.Ghost, 18);
-            _songScrollLabel = UiKit.LabelTL(root, "ScrollHint", "滚动位置 " + Mathf.RoundToInt(_songScroll) + " / " + Mathf.RoundToInt(_songMaxScroll) + " px   ·   鼠标滚轮或 ▲▼", 344, 702, 440, 34, 17, Palette.Dim);
+            // ---- bottom "回到底部" button under the list ----
+            UiKit.MakeButton(root, "ScrollToBottom", "▼ 回到底部", 0, 1, 0, 1, 56, -836, 160, 34,
+                () => ScrollSongList(100000f), BtnStyle.Ghost, 17);
+            _songScrollLabel = UiKit.LabelTL(root, "ScrollHint", "滚轮位置 " + Mathf.RoundToInt(_songScroll) + " / " + Mathf.RoundToInt(_songMaxScroll) + " px   ·   在左半屏任意位置滚动鼠标滚轮", 232, 840, 600, 34, 16, Palette.Dim);
 
-            // ---- selected chart detail / jacket ----
+            // ---- right: selected chart detail / jacket ----
             Color selAccent = GameConstants.Hex(selected.colorHex);
-            var detailBg = UiKit.TL(root, "DetailBackplate", 818f, 132f, 1052f, 620f);
+            var detailBg = UiKit.TL(root, "DetailBackplate", 922f, 132f, 952f, 620f);
             UiKit.Round(detailBg, new Color(0.024f, 0.038f, 0.092f, 0.90f), false);
             UiKit.AddOutline(detailBg, new Color(0.22f, 0.31f, 0.56f, 0.75f));
-            UiKit.LabelTL(root, "CoverLabel", "曲绘  /  JACKET", 830, 138, 500, 24, 16, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-            var cover = UiKit.TL(root, "SelectedJacket", 830f, 168f, 400f, 400f);
+            UiKit.LabelTL(root, "CoverLabel", "曲绘  /  JACKET", 946f, 137f, 500f, 24f, 16f, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            var cover = UiKit.TL(root, "SelectedJacket", 946f, 170f, 380f, 380f);
             var coverImg = UiKit.AddImage(cover, Color.white, false, false, ArtLib.Spr(string.IsNullOrEmpty(selected.jacket) ? "logo" : selected.jacket));
             coverImg.preserveAspect = true;
             UiKit.AddOutline(cover, new Color(selAccent.r, selAccent.g, selAccent.b, 0.8f), 2f);
-            // details to the right of the jacket
-            UiKit.LabelTL(root, "SelSubtitle", string.IsNullOrEmpty(selected.subtitle) ? "ORIGINAL TRACK" : selected.subtitle, 1258f, 164f, 520f, 28f, 20, selAccent,
+            UiKit.LabelTL(root, "SelSubtitle", string.IsNullOrEmpty(selected.subtitle) ? "ORIGINAL TRACK" : selected.subtitle, 1350f, 160f, 500f, 28f, 20f, selAccent,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-            var selTitle = UiKit.LabelTL(root, "SelTitle", selected.title, 1256f, 192f, 560f, 64f, 50, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            selTitle.resizeTextForBestFit = true; selTitle.resizeTextMinSize = 30; selTitle.resizeTextMaxSize = 50;
-            UiKit.LabelTL(root, "SelArtist", selected.artist, 1258f, 258f, 520f, 28f, 20, Palette.Muted);
+            var selTitle = UiKit.LabelTL(root, "SelTitle", selected.title, 1348f, 188f, 520f, 64f, 50f, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            selTitle.resizeTextForBestFit = true; selTitle.resizeTextMinSize = 28; selTitle.resizeTextMaxSize = 50;
+            UiKit.LabelTL(root, "SelArtist", selected.artist, 1350f, 252f, 500f, 28f, 20f, Palette.Muted);
             UiKit.LabelTL(root, "SelBpm", Mathf.RoundToInt(selected.bpm) + " BPM   ·   " + Mathf.RoundToInt(selected.lengthBeats * 60f / selected.bpm) + " 秒   ·   " + selected.notes.Length + " 光块 + " + selected.holds.Length + " 长条   ·   " + selected.pads.Length + " 跳板",
-                1258f, 294f, 580f, 28f, 19, Palette.Muted);
-            UiKit.LabelTL(root, "SelDiffLabel", "当前难度", 1258f, 334f, 160f, 28f, 20, Palette.Muted);
-            UiKit.LabelTL(root, "SelDiffName", selected.difficulty, 1258f, 358f, 250f, 58f, 44, selAccent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            UiKit.LabelTL(root, "SelDiffNumLbl", "难度值", 1510f, 342f, 120f, 26f, 19, Palette.Muted);
-            UiKit.LabelTL(root, "SelDiffNum", selected.difficultyValue.ToString("0.0"), 1508f, 360f, 220f, 64f, 52, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            var descText = UiKit.LabelTL(root, "SelDesc", selected.description, 1258f, 430f, 560f, 92f, 21, new Color(0.78f, 0.84f, 0.96f), TextAnchor.UpperLeft, FontStyle.Normal, true);
+                1350f, 286f, 520f, 28f, 18f, Palette.Muted);
+            UiKit.LabelTL(root, "SelDiffLabel", "当前难度", 1350f, 324f, 160f, 28f, 20f, Palette.Muted);
+            UiKit.LabelTL(root, "SelDiffName", selected.difficulty, 1350f, 346f, 250f, 58f, 44f, selAccent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            UiKit.LabelTL(root, "SelDiffNumLbl", "难度值", 1604f, 332f, 120f, 26f, 19f, Palette.Muted);
+            UiKit.LabelTL(root, "SelDiffNum", selected.difficultyValue.ToString("0.0"), 1602f, 350f, 220f, 64f, 52f, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            var descText = UiKit.LabelTL(root, "SelDesc", selected.description, 1350f, 418f, 500f, 92f, 20f, new Color(0.78f, 0.84f, 0.96f), TextAnchor.UpperLeft, FontStyle.Normal, true);
             descText.lineSpacing = 1.1f;
             var best = SaveSystem.GetBest(selected.id);
             if (best.hasRecord)
             {
-                UiKit.LabelTL(root, "BestTag", "最佳成绩   " + best.score.ToString("N0") + "   ·   准确率 " + (best.accuracy * 100f).ToString("0.00") + "%   ·   最大连击 " + best.maxCombo, 1258f, 528f, 520f, 30f, 21, Palette.Muted);
-                UiKit.LabelTL(root, "BestRank2", best.rank, 1258f, 554f, 140f, 64f, 52f, RankColor(best.rank, best.fullCombo), TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+                UiKit.LabelTL(root, "BestTag", "最佳成绩   " + best.score.ToString("N0") + "   ·   准确率 " + (best.accuracy * 100f).ToString("0.00") + "%   ·   最大连击 " + best.maxCombo, 1350f, 512f, 510f, 30f, 20f, Palette.Muted);
+                UiKit.LabelTL(root, "BestRank2", best.rank, 1350f, 540f, 140f, 64f, 52f, RankColor(best.rank, best.fullCombo), TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             }
-            else UiKit.LabelTL(root, "BestNone", "这张谱面还没有最佳成绩", 1258f, 536f, 520f, 32f, 21, Palette.Dim);
+            else UiKit.LabelTL(root, "BestNone", "这张谱面还没有最佳成绩", 1350f, 522f, 500f, 32f, 21f, Palette.Dim);
 
             // difficulty buttons for the selected song
             var curGroup = groups[Mathf.Max(0, selGroup)];
-            float dbx = 830f, dby = 630f;
+            float dbx = 946f, dby = 602f;
             for (int di = 0; di < curGroup.charts.Count; di++)
             {
                 var dc = curGroup.charts[di];
                 bool dsel = dc.id == selected.id;
                 UiKit.MakeButton(root, "DiffBtn" + di, dc.difficulty + "  ·  " + dc.difficultyValue.ToString("0.0"), 0, 1, 0, 1,
-                    dbx + di * 232f, -dby, 222f, 66f, () => _app.SelectChart(dc), dsel ? BtnStyle.Cyan : BtnStyle.Secondary, 24);
+                    dbx + di * 224f, -dby, 212f, 62f, () => _app.SelectChart(dc), dsel ? BtnStyle.Cyan : BtnStyle.Secondary, 23);
             }
-            UiKit.LabelTL(root, "DiffHint", "每个难度有独立谱面与最佳成绩；切换难度会立刻试听对应 BPM 的曲目。", 830f, 704f, 960f, 28f, 18, Palette.Dim);
+            UiKit.LabelTL(root, "DiffHint", "每个难度有独立谱面与最佳成绩；切换难度会立刻试听对应 BPM 的曲目。", 946f, 680f, 900f, 28f, 18f, Palette.Dim);
 
-            // ---- bottom actions ----
-            UiKit.MakeButton(root, "StartSelected", "开始演奏   ▶", 0, 1, 0, 1, 830f, -900f, 380f, 78f,
-                () => _app.PlaySelected(), BtnStyle.Primary, 33);
-            UiKit.MakeButton(root, "EditSelected", "在制谱工坊中编辑", 0, 1, 0, 1, 1224f, -902f, 280f, 74f,
-                () => _app.OpenEditorForSelected(), BtnStyle.Secondary, 24);
-            UiKit.MakeButton(root, "BackMenu", "返回主菜单", 1, 1, 1, 1, -70f, -904f, 230f, 70f,
+            // ---- bottom corners ----
+            UiKit.MakeButton(root, "BackMenu", "‹  返回主菜单", 0, 0, 0, 0, 60, 32, 240, 64,
                 () => _app.ReturnToMenu(), BtnStyle.Ghost, 24);
-            UiKit.LabelTL(root, "HotkeyHint", "点击曲目 / 难度选择  ·  Enter 开始演奏  ·  Esc 返回  ·  滚轮滚动列表", 830f, 996f, 980f, 34f, 18, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            UiKit.MakeButton(root, "StartSelected", "开始演奏   ▶", 1, 0, 1, 0, -60, 32, 380, 78,
+                () => _app.PlaySelected(), BtnStyle.Primary, 33);
+            UiKit.MakeButton(root, "EditSelected", "在制谱工坊中编辑", 1, 0, 1, 0, -460, 34, 270, 70,
+                () => _app.OpenEditorForSelected(), BtnStyle.Secondary, 23);
+            UiKit.LabelTL(root, "HotkeyHint", "选择曲目 / 难度后可立即开始 · Enter 开始演奏 · Esc 返回", 390, 1008, 700, 34, 17, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
         }
-        // Settings overlay
-        // ==================================================================
-
         public void ShowSettings()
         {
             ClearOverlay();
@@ -447,7 +447,7 @@ namespace LumenLeap
             AddSliderRow(panel, "音乐音量", "原曲与菜单试听音乐的音量", y, 0f, 1f, s.music, Palette.HotPink,
                 v => { s.music = v; _app.ApplySettings(); }, v => Mathf.RoundToInt(v * 100f) + "%");
             y += 86;
-            AddSliderRow(panel, "音效音量", "挥刃、命中、漏击与界面提示音", y, 0f, 1f, s.sfx, Palette.Red,
+            AddSliderRow(panel, "音效音量", "命中、漏击与界面提示音（空挥无声）", y, 0f, 1f, s.sfx, Palette.Red,
                 v => { s.sfx = v; _app.ApplySettings(); }, v => Mathf.RoundToInt(v * 100f) + "%");
             y += 86;
             AddSliderRow(panel, "判定偏移", "按得太早 → 调低；总是太晚 → 调高（±120 ms）", y, -120f, 120f, s.offsetMs, Palette.Gold,
@@ -457,6 +457,10 @@ namespace LumenLeap
                     return (iv >= 0 ? "+" : "") + iv + " ms";
                 }, true);
             UiKit.MakeButton(panel, "OffsetTestButton", "偏移测试 ▸", 0, 1, 0, 1, 874, -606, 146, 30, () => ShowOffsetTest(), BtnStyle.Cyan, 17);
+            UiKit.MakeButton(panel, "ChordGlowToggle", s.chordGlow ? "双押提示：开（红蓝同格发光）" : "双押提示：关",
+                0, 1, 0, 1, 590, -606, 272, 30,
+                () => { s.chordGlow = !s.chordGlow; _app.ApplySettings(); ShowSettings(); },
+                s.chordGlow ? BtnStyle.Cyan : BtnStyle.Secondary, 15);
 
             // ---- control scheme: 4 combinations of movement source x slash source ----
             UiKit.LabelTL(panel, "ModeLabel", "操作模式", 58, 640, 160, 36, 28, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -509,6 +513,7 @@ namespace LumenLeap
                 () =>
                 {
                     s.sensitivity = 1.2f; s.runSpeed = 1f; s.master = 0.88f; s.music = 0.84f; s.sfx = 0.86f; s.offsetMs = 0f;
+                    s.chordGlow = true;
                     s.leftKey1 = "A"; s.leftKey2 = "LeftArrow"; s.rightKey1 = "D"; s.rightKey2 = "RightArrow";
                 s.controlMode = 0; s.slashBlue = "Q"; s.slashRed = "E";
                     s.slashBlueC = "J"; s.slashRedC = "L";
@@ -937,11 +942,11 @@ namespace LumenLeap
         // Results
         // ==================================================================
 
-        /// <summary>Grade colour: full combo is always purple; otherwise V+ blue, all other grades white.</summary>
+        /// <summary>V+ (all-perfect / 1,000,000) is blue. Full-combo grades that are NOT all-perfect are purple; everything else is white.</summary>
         public static Color RankColor(string rank, bool fullCombo)
         {
-            if (fullCombo) return new Color(0.72f, 0.52f, 1f);
-            if (rank == "V+") return new Color(0.30f, 0.66f, 1f);
+            if (rank == "V+") return new Color(0.30f, 0.66f, 1f);   // AP/perfect score stays blue, never purple
+            if (fullCombo) return new Color(0.72f, 0.52f, 1f);    // full combo but not AP = purple
             return Palette.Text;
         }
 

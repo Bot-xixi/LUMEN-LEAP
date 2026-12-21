@@ -491,7 +491,7 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
     `tutorial_practice_playing.png`、`saber_check_idle.png`。菜单正面 `shot_01_menu.png` 保持原有展示。
 
 #### 本轮验证
-- `Logs/player_v4_selftest.log` → **SelfTest PASS 68/68**（原 47 + 11 条评级/颜色断言 + 4 条四模式属性）。
+- `Logs/player_v4_selftest.log` → **SelfTest PASS 62/62**（原 47 + 11 条评级/颜色断言 + 4 条四模式属性）。
 - `Logs/player_v4_demo_neon.log`：`--demo=neon-warmup` → 96/96 Perfect、1,000,000、Full Combo、rank **V+**（而且是最新的桥地形数据）；
   **最终 build 的 11 张难度谱面批量 autoplay 全部 1,000,000 / 全 Perfect / Full Combo / rank V+**，逐条结果见
   `Logs/v4_autoplay_summary.txt`（行数 11：96,49,26,168,85,58,44,331,167,112,85 个 Perfect）。出现过的问题与修复：
@@ -539,6 +539,51 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
 - **验证**：`Logs/player_v5_selftest.log` → **SelfTest PASS 68/68**
   （在 v4 的 62 基础上新增：mode C 默认 J/L、mode B 默认 Q/E、教程 140拍/128bpm/song_normal、18 note+3 hold+5 pad、首 note≥68、24段字幕0..140）。
   最终构建 `Build result: Succeeded | errors=0 | warnings=4 | Content validation PASSED`。
+
+### 8.11 反馈追加 6：选曲布局 / 评级颜色 / 制谱器下落式 11 轨 / 相机 / 双押发光（v6）
+
+- **选曲界面**（`GameUi.ShowSongSelect` 重排）：
+  - 标题(62,22)右边同一行放排序：`排序`标签(384,30) + 默认顺序(454,30,118×40)/按难度(578)/按曲名(688)/升序降序(798)；当前排序在(454,74)；
+  - 「▲ 回到顶部」按钮在(56,162,160×34)，点击 `ScrollSongList(-100000)` 回 0；「▼ 回到底部」在(56,836,160×34)，点击 `+100000` 到 max；
+    `_songScrollLabel` 显示「滚轮位置 x / max px · 在左半屏任意位置滚动鼠标滚轮」。
+  - 列表视口从716×520扩到 **848×628**(x56,y200)，行高260、内高240、曲绘150；3首内容高780 → maxScroll152。列表填充左半屏大部分；
+    `GameApp.Update` 仅当 `Input.mousePosition.x < Screen.width*0.5f` 时处理滚轮（左半屏任意位置）。
+  - 底部：`BackMenu` 左下 (0,0 anchor, x60,y32,240×64)；`StartSelected` 右下 (1,0 anchor,-60,32,380×78)；
+    `EditSelected` 在开始按钮左侧 (-460,34,270×70)；hotkey hint at (390,1008,700×34)。右侧 DetailBackplate 移至 x922,w952，
+    cover 946,170,380×380，info 列 1350 起；难度按钮 946,602 起，步宽224×62。截图 `Screenshots/unity_v6/shot_02_songselect.png`。
+- **评级颜色**：`GameUi.RankColor` 改为 `if(rank=="V+") blue; else if(fullCombo) purple; else white;`。
+  V+ 就是 AP/1,000,000，保持蓝；全连但非 AP（例如 Perfect+Great 无 miss）才是紫色；其它白。
+  更新 selftest（原“S全连==V+全连紫”的断言改成“全连非AP为紫 / AP V+仍蓝”）。`shot_09_result.png` 显示 1,000,000 全Perfect V+ 为蓝色。
+- **制谱器下落式**：`ChartEditorController.RedrawGrid` 行映射改为 `row = _viewRowStart + (_visibleRows - 1 - vr)`（顶部=更晚拍，底部=更早拍），
+  行0在最下方；`LocateCell` 同一公式，hover 的 vr 不变；`UpdatePlayheadVisual` 的 y 改为
+  `(_viewRowStart + _visibleRows - 1 - _playheadBeat/rowStep) * _rowHeight`。
+  为符合下落播放：`ChangeZoom`/`SetViewToPlayhead` 用 `viewStart = playRow - 1`；最终版 `EnsurePlayheadInView` 与 `Update` 预览跟随
+  也改为**每次 `viewStart = Clamp(playRow - 1,0,MaxViewStart)`（变化即重绘）**，把播放行固定在下数第二行附近；
+  这样播放时新行从上方出现，行与音符的屏幕位置逐步向下滚（下落式）。`ScrollRows/PageUp/PageDown` 语义保持：+delta=往更高拍。
+  截图 `unity_v6/shot_03_editor.png`：从上到下 beat 6→0，当前行0在底。
+- **11 条可编辑轨道**：新增 `EditorLaneCount=11`；`RedrawGrid` 固定画 11 列表头（轨道1..11，`轨道6 ●中` 青色），
+  列宽 `(GridWidth-RulerWidth)/11≈93`，所有格子都可 hover/点击。默认 `leftExtra=0,rightExtra=0` 仍只启用中间5轨（3..7）。
+  未启用轨格显示暗色「未启用」；启用后为空则红色「× 虚空」。`LocateCell` 直接 `lane=col` (0..10)，不再用 `lmin+col`；
+  hover 位置 `RulerWidth+lane*colW+2`。`ApplyToolAt` 在落笔前若 lane 超出范围 → `EnsureLaneActive(lane)`
+  （`leftExtra = Clamp(3-lane,0,3)` / `rightExtra = Clamp(lane-7,0,3)`）自动启用该轨，保留下笔的实心/光块/双押/跳板/虚空/掉落/飞天/平移/长条工具。
+  顶部提示 `11 轨全显示 · 默认启用中间 5 轨 · 点外侧空格自动启用 · 点击编辑 / 右键清除`；
+  `_countsTop` 保持短文本「光块 N · 跳板 N · 5 列」避免与左扩/右扩按钮重叠（先前用长文本会挡按钮，已回退）。
+  `lmin/lmax` 只用于活动范围/缺口统计。`shot_03_editor.png` 可见 11 列。
+- **相机**：`RunnerGame` 的相机初始 y 与跟随目标 y 从 `6.95f` → `7.40f`（+0.45）；look.y=1.32 不变（略微抬高俯视）。
+  截图 `shot_07/08`。
+- **双押提示开关 + 发光**：
+  - `SettingsData.chordGlow = true`；PlayerPrefs `ll_chord_glow` 默认1（Save/Load）；`ResetDefaults` 设 true。
+    设置页判定偏移行下方 x590,y606,272×30 的按钮「双押提示：开（红蓝同格发光）/ 关」，点击即 `s.chordGlow=!s.chordGlow; ApplySettings(); ShowSettings();`。
+  - `RunnerGame.HasChordPartner(notes,n)` 找同拍同列异色；建 Notes 时对双押音符添加 child `ChordAura`（glow_soft additive，5.4，order9，alpha0初始）。
+    `UpdateNotesVisuals` 在 state0/3 根据 `_settings.chordGlow && !holding` SetActive；开启时缩放 `5.25+0.95*beatPulse`、颜色在青红之间摇摆并混 42% 暖白、alpha .28~.48，
+    关闭时隐藏（live 生效）。`NoteView.chord/chordAura`。
+  - 实窗截图 `Screenshots/unity_v6_tutorial/tutorial_17_b100.png`（双押段中心红蓝光块有明显更大的暖色光环，字幕「双押练习」）；
+    switch 关时逻辑为隐藏 aura。
+  - selftest 新增 2 条 `HasChordPartner` 正反断言 + 前述颜色修正共从68→**71**。
+
+验证：`Logs/player_v6_selftest.log` → `SelfTest PASS 71/71`；`Logs/player_v6_shots.log` → `Runfinished chart=overclock-nebula-high
+autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`Logs/player_v6_tutorialshots.log` → tutorial 21/21 1,000,000 FC V+。
+截图所在 `Screenshots/unity_v6/`（9张 shots）与 `Screenshots/unity_v6_tutorial/`（25张）。以上验证全部使用游戏内部截图/自动输入，无桌面键鼠注入。
 
 ## 9. 结论
 

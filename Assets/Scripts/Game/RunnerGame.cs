@@ -327,7 +327,7 @@ namespace LumenLeap
 
             // v2: the very first camera pose IS the running pose (no sway, no cut at GO).
             _stageTime = 0f;
-            _camPos = new Vector3(_playerX * 0.42f, 6.95f, _z - 8.7f * _runMul);
+            _camPos = new Vector3(_playerX * 0.42f, 7.40f, _z - 8.7f * _runMul);
             // Pan-only camera: the look target shifts by the same x as the camera, so moving left/right
             // translates the view and never rotates it.
             _camLook = new Vector3(_playerX * 0.42f, 1.32f, _z + 8f * _runMul);
@@ -572,10 +572,21 @@ namespace LumenLeap
                         new Vector3(0f, 0f, 0.05f), 3.25f, 10, ArtLib.GlowMat("glow_soft"));
                     var core = ArtLib.AddSpriteChild(root.transform, "CrystalFace", n.color == 0 ? "note_blue" : "note_red",
                         Color.white, new Vector3(0f, 0f, -0.05f), 0.68f, 12);
+                    bool chord = HasChordPartner(Chart.notes, n);
+                    Transform chordAura = null;
+                    if (chord)
+                    {
+                        // v6: red+blue chord hint. Extra additive aura; visibility follows settings.chordGlow live.
+                        var auraSr = ArtLib.AddSpriteChild(root.transform, "ChordAura", "glow_soft", new Color(1f, 0.86f, 0.72f, 0f),
+                            new Vector3(0f, 0f, 0.08f), 5.4f, 9, ArtLib.GlowMat("glow_soft"));
+                        chordAura = auraSr.transform;
+                        chordAura.gameObject.SetActive(_settings.chordGlow);
+                    }
                     _noteViews.Add(new NoteView
                     {
                         index = i, data = n, go = root, tr = root.transform, cube = cube.transform,
-                        halo = halo, core = core, state = 0, baseY = y, phase = i * 0.73f, mainColor = main
+                        halo = halo, core = core, state = 0, baseY = y, phase = i * 0.73f, mainColor = main,
+                        chord = chord, chordAura = chordAura
                     });
                 }
             }
@@ -1461,6 +1472,21 @@ namespace LumenLeap
                         c.a = holding ? 0.28f : (0.48f + 0.10f * Mathf.Sin(_stageTime * 4.2f + nv.phase));
                         nv.halo.color = c;
                     }
+                    if (nv.chord && nv.chordAura != null)
+                    {
+                        bool showAura = _settings.chordGlow && !holding;
+                        if (nv.chordAura.gameObject.activeSelf != showAura) nv.chordAura.gameObject.SetActive(showAura);
+                        if (showAura)
+                        {
+                            float beatPulse = 0.5f + 0.5f * Mathf.Sin(_stageTime * 7.2f + nv.phase);
+                            float gs = 5.25f + 0.95f * beatPulse;
+                            nv.chordAura.localScale = new Vector3(gs, gs, 1f);
+                            Color gc = Color.Lerp(Palette.Cyan, Palette.Red, 0.5f + 0.5f * Mathf.Sin(_stageTime * 3.6f + nv.phase));
+                            gc = Color.Lerp(gc, new Color(1f, 0.88f, 0.72f, 1f), 0.42f);
+                            gc.a = 0.28f + 0.20f * beatPulse;
+                            nv.chordAura.GetComponent<SpriteRenderer>().color = gc;
+                        }
+                    }
                     UpdateHoldRibbon(nv);
                 }
                 else if (nv.state == 2)
@@ -1478,6 +1504,19 @@ namespace LumenLeap
                     }
                 }
             }
+        }
+
+        /// <summary>True when a red and a blue note share the same beat and lane (a chord / 双押).</summary>
+        public static bool HasChordPartner(NoteData[] notes, NoteData n)
+        {
+            if (notes == null || n == null) return false;
+            for (int i = 0; i < notes.Length; i++)
+            {
+                var o = notes[i];
+                if (o == null || ReferenceEquals(o, n)) continue;
+                if (o.lane == n.lane && o.color != n.color && Mathf.Abs(o.beat - n.beat) < 0.0005f) return true;
+            }
+            return false;
         }
 
         private void UpdateHoldRibbon(NoteView nv)
@@ -1540,7 +1579,7 @@ namespace LumenLeap
             {
                 float pxc = _playerX * 0.42f;
                 tx = pxc;
-                ty = 6.95f + _playerY * 0.22f;
+                ty = 7.40f + _playerY * 0.22f;
                 tz = _z - 8.7f * km;
                 lx = pxc;
                 ly = 1.32f + _playerY * 0.28f;

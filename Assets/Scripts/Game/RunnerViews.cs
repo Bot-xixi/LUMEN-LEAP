@@ -132,6 +132,8 @@ namespace LumenLeap
         public Transform cube;
         public SpriteRenderer halo;
         public SpriteRenderer core;
+        public bool chord;
+        public Transform chordAura;
         public int state; // 0 pending, 1 hit, 2 missed
         public float stateTime;
         public float baseY;

@@ -780,7 +780,9 @@ namespace LumenLeap
                     if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) OpenSongSelect();
                     break;
                 case AppState.SongSelect:
-                    if (Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f) Ui.ScrollSongList(-Mathf.Sign(Input.mouseScrollDelta.y) * 70f);
+                    // whole left half of the screen is the scroll surface
+                    if (Input.mousePosition.x < Screen.width * 0.5f && Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
+                        Ui.ScrollSongList(-Mathf.Sign(Input.mouseScrollDelta.y) * 70f);
                     if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) PlaySelected();
                     else if (Input.GetKeyDown(KeyCode.Escape)) { Audio.PlayBack(); ReturnToMenu(); }
                     break;
@@ -903,7 +905,11 @@ namespace LumenLeap
             check(grade(1000000) == "V+", "grade 1000000 = V+");
             check(new ResultData { derivedRank = ResultData.RankFromScore(1000000, true) }.RankLetter == "F", "failed run = F");
             check(GameUi.RankColor("V+", false).r < GameUi.RankColor("S", false).r - 0.2f, "V+ is blue, other grades white");
-            check(GameUi.RankColor("S", true) == GameUi.RankColor("V+", true), "full combo grades are all purple");
+            check(GameUi.RankColor("S", true).r < GameUi.RankColor("S", false).r - 0.1f, "full combo (not AP) grades are purple");
+            check(GameUi.RankColor("V+", true).r < GameUi.RankColor("S", true).r - 0.1f, "AP V+ stays blue, not purple");
+            var chordProbe = new[] { new NoteData { beat = 1f, lane = 5, color = 0 }, new NoteData { beat = 1f, lane = 5, color = 1 } };
+            check(RunnerGame.HasChordPartner(chordProbe, chordProbe[0]) && RunnerGame.HasChordPartner(chordProbe, chordProbe[1]), "chord partner detection");
+            check(!RunnerGame.HasChordPartner(new[] { new NoteData { beat = 1f, lane = 5, color = 0 } }, new NoteData { beat = 1f, lane = 5, color = 0 }), "single note is not a chord");
             check(!new SettingsData { controlMode = 0 }.MoveByMouse && !new SettingsData { controlMode = 0 }.SlashByKeyboard, "mode A: keyboard move + mouse slash");
             check(new SettingsData { controlMode = 1 }.MoveByMouse && new SettingsData { controlMode = 1 }.SlashByKeyboard, "mode B: mouse move + keyboard slash");
             check(!new SettingsData { controlMode = 2 }.MoveByMouse && new SettingsData { controlMode = 2 }.SlashByKeyboard, "mode C: keyboard move + keyboard slash");

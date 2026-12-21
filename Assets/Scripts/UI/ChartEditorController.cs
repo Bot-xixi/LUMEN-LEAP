@@ -58,6 +58,7 @@ namespace LumenLeap
         private const float RulerWidth = 70f;
         private const float LaneColWidth = 256f;
         private const float GridTop = 56f;
+        private const int EditorLaneCount = 11; // always show all 11 editable lanes (default chart only activates the middle five)
         private const float GridViewMaxHeight = 868f;
 
         // ---- UI refs ----
@@ -282,7 +283,7 @@ namespace LumenLeap
             UiKit.Round(_gridPanel, new Color(0.040f, 0.062f, 0.155f, 0.98f), false);
             UiKit.AddOutline(_gridPanel, new Color(0.22f, 0.31f, 0.56f, 0.8f));
             Lbl(_gridPanel, "GridTitle", "节拍网格", 18, 6, 140, 28, 24, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Lbl(_gridPanel, "GridSub", "每格半拍 · 点击编辑 · 右键清除", 142, 10, 420, 24, 16, Palette.Muted);
+            Lbl(_gridPanel, "GridSub", "11 轨全显示 · 默认启用中间 5 轨 · 点外侧空格自动启用 · 点击编辑 / 右键清除", 142, 10, 780, 24, 15, Palette.Muted);
             UiKit.LabelTR(_gridPanel, "Legend",
                 "<color=#3EDCFF>◆ 蓝刃</color>   <color=#FF4C70>◆ 红刃</color>   <color=#FFD35C>▲ 跳板</color>   <color=#8896BE>× 虚空</color>   <color=#FF9C4D>↓ 掉落</color>   <color=#9B7BFF>↑ 飞天</color>",
                 18, 10, 760, 24, 16, Palette.Muted, TextAnchor.MiddleRight);
@@ -494,7 +495,7 @@ namespace LumenLeap
             _gridInput.rect = _gridContent;
             float rowH = _rowHeight;
             float gridH = GridHeight;
-            int lmin = _chart.LaneMin, lmax = _chart.LaneMax, cols = _chart.LaneCount;
+            int lmin = _chart.LaneMin, lmax = _chart.LaneMax, cols = EditorLaneCount;
             float colW = (GridWidth - RulerWidth) / Mathf.Max(1, cols);
 
             // v2 lane headers follow the chart's dynamic 3..11 column range
@@ -504,7 +505,8 @@ namespace LumenLeap
                 for (int i = 0; i < cols; i++)
                 {
                     var h = UiKit.TL(_laneHeaderRoot, "LaneHeader" + i, 12 + RulerWidth + i * colW, 34, colW, 20);
-                    UiKit.AddText(h, "轨道 " + (i + 1) + (lmin + i == 3 ? " ●中" : ""), 16, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Color hc = i == 5 ? Palette.Cyan : ((i >= lmin && i <= lmax) ? Palette.Muted : new Color(0.40f, 0.46f, 0.62f));
+                    UiKit.AddText(h, "轨道 " + (i + 1) + (i == 5 ? " ●中" : ""), 14, hc, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
 
@@ -514,8 +516,10 @@ namespace LumenLeap
 
             for (int vr = 0; vr < _visibleRows; vr++)
             {
-                int row = _viewRowStart + vr;
-                if (row >= _chart.RowCount) break;
+                // v6: falling-note editor — later beats are on top, earlier beats are below.
+                // (_viewRowStart is the bottom-most / earliest visible row.)
+                int row = _viewRowStart + (_visibleRows - 1 - vr);
+                if (row < 0 || row >= _chart.RowCount) continue;
                 float y = vr * rowH;
                 bool beatStart = (row % 2) == 0;
                 var bg = UiKit.TL(_gridVisuals, "RowBg", RulerWidth, y, GridWidth - RulerWidth, rowH);
@@ -538,9 +542,9 @@ namespace LumenLeap
 
                 int mask = _chart.MaskAtRow(row);
                 string fx = _chart.FxAt(row);
-                for (int lane = lmin; lane <= lmax; lane++)
+                for (int lane = 0; lane < EditorLaneCount; lane++)
                 {
-                    float cx = RulerWidth + (lane - lmin) * colW + 3f;
+                    float cx = RulerWidth + lane * colW + 3f;
                     float cy = y + 2f;
                     float cw = colW - 6f;
                     float ch = rowH - 4f;
@@ -548,13 +552,23 @@ namespace LumenLeap
                     bool present = (mask & (1 << lane)) != 0;
                     char f = fx[lane];
                     bool hasPad = _chart.PadAt(row, lane);
+                    bool laneInRange = lane >= lmin && lane <= lmax;
                     List<NoteData> cellNotes = _chart.NotesInRow(row, lane);
                     cellNotes.Sort((a, b) => a.color.CompareTo(b.color));
                     Color fill, border;
                     if (!present)
                     {
-                        fill = new Color(0.025f, 0.032f, 0.078f, 0.98f);
-                        border = new Color(0.64f, 0.25f, 0.38f, 0.55f);
+                        if (!laneInRange)
+                        {
+                            // all 11 tracks are shown; lanes outside the default middle five are editable but not active yet
+                            fill = new Color(0.032f, 0.043f, 0.095f, 0.90f);
+                            border = new Color(0.30f, 0.37f, 0.52f, 0.35f);
+                        }
+                        else
+                        {
+                            fill = new Color(0.025f, 0.032f, 0.078f, 0.98f);
+                            border = new Color(0.64f, 0.25f, 0.38f, 0.55f);
+                        }
                     }
                     else if (f == 'D')
                     {
@@ -587,23 +601,24 @@ namespace LumenLeap
                     if (!present)
                     {
                         var voidLbl = UiKit.Stretch(cell, "VoidText", 0, 0, 0, 0);
-                        UiKit.AddText(voidLbl, "×  虚空", 19, new Color(0.82f, 0.48f, 0.58f, 0.62f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                        if (laneInRange) UiKit.AddText(voidLbl, "×  虚空", 17, new Color(0.82f, 0.48f, 0.58f, 0.62f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                        else UiKit.AddText(voidLbl, "未启用", 14, new Color(0.45f, 0.52f, 0.68f, 0.55f), TextAnchor.MiddleCenter, FontStyle.Normal);
                     }
                     else
                     {
                         if (f == 'D')
                         {
-                            var badge = UiKit.TR(cell, "BadgeD", 8, 2, 108, 22);
+                            var badge = UiKit.TR(cell, "BadgeD", 4, 2, Mathf.Min(108f, cw - 6f), 22);
                             UiKit.AddText(badge, "↓ 掉落", 15, Palette.Orange, TextAnchor.MiddleRight, FontStyle.Bold);
                         }
                         else if (f == 'U')
                         {
-                            var badge = UiKit.TR(cell, "BadgeU", 8, 2, 108, 22);
+                            var badge = UiKit.TR(cell, "BadgeU", 4, 2, Mathf.Min(108f, cw - 6f), 22);
                             UiKit.AddText(badge, "↑ 飞天", 15, Palette.Violet, TextAnchor.MiddleRight, FontStyle.Bold);
                         }
                         else if (f == 'X')
                         {
-                            var badge = UiKit.TR(cell, "BadgeX", 8, 2, 108, 22);
+                            var badge = UiKit.TR(cell, "BadgeX", 4, 2, Mathf.Min(108f, cw - 6f), 22);
                             UiKit.AddText(badge, "↔ 平移", 15, Palette.H("#5AD8C8"), TextAnchor.MiddleRight, FontStyle.Bold);
                         }
                         if (hasPad)
@@ -678,11 +693,11 @@ namespace LumenLeap
             row = -1; lane = -1; vr = -1;
             if (local.x < RulerWidth) return false;
             vr = Mathf.FloorToInt(-local.y / _rowHeight);
-            float colW = (GridWidth - RulerWidth) / Mathf.Max(1, _chart.LaneCount);
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
             int col = Mathf.FloorToInt((local.x - RulerWidth) / colW);
-            if (vr < 0 || vr >= _visibleRows || col < 0 || col >= _chart.LaneCount) return false;
-            lane = _chart.LaneMin + col;
-            row = _viewRowStart + vr;
+            if (vr < 0 || vr >= _visibleRows || col < 0 || col >= EditorLaneCount) return false;
+            lane = col;
+            row = _viewRowStart + (_visibleRows - 1 - vr);
             return row >= 0 && row < _chart.RowCount;
         }
 
@@ -696,9 +711,9 @@ namespace LumenLeap
                 return;
             }
             _hoverRect.gameObject.SetActive(true);
-            float colW = (GridWidth - RulerWidth) / Mathf.Max(1, _chart.LaneCount);
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
             _hoverRect.sizeDelta = new Vector2(colW - 4f, _rowHeight - 4f);
-            _hoverRect.anchoredPosition = new Vector2(RulerWidth + (lane - _chart.LaneMin) * colW + 2f, -(vr * _rowHeight + 2f));
+            _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * colW + 2f, -(vr * _rowHeight + 2f));
         }
 
         public void EditorPointerExit()
@@ -808,6 +823,9 @@ namespace LumenLeap
         private void ApplyToolAt(int row, int lane)
         {
             PushUndo();
+            // All 11 lanes are visible/editable. Painting in an outer lane automatically enables it
+            // (default charts keep only the middle five lanes active).
+            if (_tool != 3 && (lane < _chart.LaneMin || lane > _chart.LaneMax)) EnsureLaneActive(lane);
             string msg = "";
             Color msgCol = Palette.Muted;
             float beat = _chart.BeatOfRow(row);
@@ -921,6 +939,12 @@ namespace LumenLeap
             _chart.rows[row].mask |= (1 << lane);
             if (!wasPresent) SetFx(row, lane, 'S');
             return !wasPresent;
+        }
+
+        private void EnsureLaneActive(int lane)
+        {
+            if (lane < _chart.LaneMin) _chart.leftExtra = Mathf.Clamp(3 - lane, 0, 3);
+            if (lane > _chart.LaneMax) _chart.rightExtra = Mathf.Clamp(lane - 7, 0, 3);
         }
 
         private void ClearTile(int row, int lane)
@@ -1182,7 +1206,8 @@ namespace LumenLeap
             _rowHeight = RowHeights[_zoomIndex];
             _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
             int playRow = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats);
-            _viewRowStart = Mathf.Clamp(playRow - _visibleRows / 3, 0, MaxViewStart);
+            // falling layout: keep the play row near the bottom, so new (future) rows appear above and slide down
+            _viewRowStart = Mathf.Clamp(playRow - 1, 0, MaxViewStart);
             RedrawGrid();
             UpdateCounts();
             UpdatePlayheadVisual();
@@ -1201,7 +1226,7 @@ namespace LumenLeap
         private void SetViewToPlayhead()
         {
             int row = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
-            int target = Mathf.Clamp(row - _visibleRows / 3, 0, MaxViewStart);
+            int target = Mathf.Clamp(row - 1, 0, MaxViewStart);
             bool changed = target != _viewRowStart;
             _viewRowStart = target;
             if (changed) RedrawGrid(); else UpdatePlayheadVisual();
@@ -1210,9 +1235,11 @@ namespace LumenLeap
         private void EnsurePlayheadInView()
         {
             int row = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
-            if (row < _viewRowStart + 1 || row > _viewRowStart + _visibleRows - 2)
+            // falling layout: follow the play row one step from the bottom, so rows slide down as time advances
+            int desired = Mathf.Clamp(row - 1, 0, MaxViewStart);
+            if (desired != _viewRowStart)
             {
-                _viewRowStart = Mathf.Clamp(row - _visibleRows / 3, 0, MaxViewStart);
+                _viewRowStart = desired;
                 RedrawGrid();
             }
         }
@@ -1220,7 +1247,8 @@ namespace LumenLeap
         private void UpdatePlayheadVisual()
         {
             if (_playheadLine == null) return;
-            float y = (_playheadBeat / _chart.rowStepBeats - _viewRowStart) * _rowHeight;
+            // falling layout: higher beats are on top; _viewRowStart is the bottom-most visible row
+            float y = (_viewRowStart + _visibleRows - 1 - _playheadBeat / _chart.rowStepBeats) * _rowHeight;
             bool visible = y >= -2f && y <= GridHeight + 2f;
             _playheadLine.gameObject.SetActive(visible);
             if (visible)
@@ -1378,9 +1406,10 @@ namespace LumenLeap
                 }
                 _playheadBeat = Mathf.Clamp(beat, 0f, _chart.lengthBeats);
                 int playRow = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
-                if (playRow < _viewRowStart + 1 || playRow > _viewRowStart + _visibleRows - 3)
+                int desiredStart = Mathf.Clamp(playRow - 1, 0, MaxViewStart);
+                if (desiredStart != _viewRowStart)
                 {
-                    _viewRowStart = Mathf.Clamp(playRow - 2, 0, MaxViewStart);
+                    _viewRowStart = desiredStart;
                     RedrawGrid();
                 }
                 UpdatePlayheadVisual();

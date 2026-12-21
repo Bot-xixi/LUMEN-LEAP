@@ -200,6 +200,7 @@ namespace LumenLeap
                 music = PlayerPrefs.GetFloat("ll_music", 0.84f),
                 sfx = PlayerPrefs.GetFloat("ll_sfx", 0.86f),
                 offsetMs = PlayerPrefs.GetFloat("ll_offset", 0f),
+                chordGlow = PlayerPrefs.GetInt("ll_chord_glow", 1) != 0,
                 runSpeed = PlayerPrefs.GetFloat("ll_runspeed", 1f),
                 leftKey1 = PlayerPrefs.GetString("ll_key_l1", "A"),
                 leftKey2 = PlayerPrefs.GetString("ll_key_l2", "LeftArrow"),
@@ -246,6 +247,7 @@ namespace LumenLeap
             PlayerPrefs.SetFloat("ll_music", s.music);
             PlayerPrefs.SetFloat("ll_sfx", s.sfx);
             PlayerPrefs.SetFloat("ll_offset", s.offsetMs);
+            PlayerPrefs.SetInt("ll_chord_glow", s.chordGlow ? 1 : 0);
             PlayerPrefs.SetFloat("ll_runspeed", s.runSpeed);
             PlayerPrefs.SetString("ll_key_l1", s.leftKey1);
             PlayerPrefs.SetString("ll_key_l2", s.leftKey2);

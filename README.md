@@ -69,6 +69,38 @@
 
 ---
 
+## v6 追加（本轮：选曲布局 / 评级颜色 / 编辑器下落式 11 轨 / 相机 / 双押发光）
+
+- **选曲界面布局重排**：
+  - 上滚 / 下滚按钮分别移到列表最上方与最下方，并改为「▲ 回到顶部」「▼ 回到底部」——点击分别滚到 0 / maxScroll；
+    鼠标滚轮在**左半屏任意位置**都能滚动列表（`Input.mousePosition.x < Screen.width*0.5f`）。
+  - 左侧列表占满左半屏（视口 848×628；行高 260；3 首 = 780 内容 → maxScroll 152），原先下方大块空区被列表填满。
+  - 排序按钮移到「选择曲目」标题右边（同一行）：默认顺序 / 按难度 / 按曲名 / 升序降序。
+  - 「返回主菜单」移到屏幕左下角；「开始演奏 ▶」移到右下角；「在制谱工坊中编辑」在开始按钮左侧；右半详情面板整体右移 92px 并略收窄，
+    保留曲绘、难度值、最佳成绩、难度按钮。
+- **评级颜色修正**：`RankColor(rank, fullCombo)` 现在先判 `V+ → 蓝色`（不因全连变紫，AP/1,000,000 就是 V+）；
+    其余评级默认白色；`fullCombo && rank != "V+"`（全连但非 AP）→ 紫色。结算、主菜单、选曲的最佳评级共用。
+    截图 `Screenshots/unity_v6/shot_09_result.png`：1,000,000 / 全连 / V+ 显示**蓝色**。
+- **制谱器改为下落式**：时间轴上下翻转——屏幕上方是更晚的拍、下方是更早的拍；`_viewRowStart` 改为“可见的最下方/最早行”，
+  `row = _viewRowStart + (_visibleRows-1-vr)`。播放/定位时视图滚动让播放行保持在屏幕下方（`viewStart = playRow-1`），
+  即新行从上方出现并向下滑；`LocateCell`、hover、行号、播放线位置都同步翻转。
+- **制谱器 11 条可编辑轨道**：网格永远画 11 列（不再随 LaneCount 只画 5 列），轨道 1–11 表头始终显示；
+  默认谱面仍只是 `leftExtra=0/rightExtra=0` → 启用中间 5 轨（轨道4–8，中心轨道6 标 ●中），外侧 6 轨显示「未启用」暗格。
+  点击任意外侧格用笔刷落笔时 `EnsureLaneActive(lane)` 会自动扩 `leftExtra/rightExtra` 启用该轨（可编辑），
+  笔刷实心/虚空/光块/双押/跳板/掉落/飞天/平移/长条全部可用；`LocateCell` / hover / 计数都改为 11 列坐标。
+  网格上方提示「11 轨全显示 · 默认启用中间 5 轨 · 点外侧空格自动启用」。左扩/右扩按钮仍保留。
+- **相机抬高**：`RunnerGame` 初始化与跟随目标 `6.95f → 7.40f`（+0.45），look 目标不动，只是略微俯视。
+- **双押提示开关**：`SettingsData.chordGlow` 默认开（PlayerPrefs `ll_chord_glow`）。设置页判定偏移下方新增
+  「双押提示：开（红蓝同格发光）/关」按钮，即时保存并生效。`RunnerGame.HasChordPartner` 检测同一拍同一列的异色光块；
+  命中双押的音符多一个 additive `ChordAura`（Glow material，缩放 5.25–6.2、按节拍脉动、青红渐变偏暖白）；
+  开关关闭时该 aura `SetActive(false)`（也可在运行中随时切）；教程里的双押段可见明显光晕（`Screenshots/unity_v6_tutorial/tutorial_17_b100.png`）。
+
+验证：`Logs/player_v6_selftest.log` → **SelfTest PASS 71/71**（68 + 全连非AP紫/AP V+蓝修正1条 + 双押检测2条）；
+`--shots` 自动流程 `overclock-nebula-high` → `167/167 Perfect / 1,000,000 / FC / V+`，截图在 `Screenshots/unity_v6/`；
+`--tutorialshots` 复跑 → 21/21 Perfect / V+（蓝色）且 24 段字幕全部触发，截图 `Screenshots/unity_v6_tutorial/`。
+
+---
+
 ## 立即运行（Unity v2）
 
 - 双击根目录的 **`鲸跃光轨.lnk`** 或 **`LumenLeap.lnk`**（两个快捷方式现在都指向 Unity v2 播放器）。
@@ -80,7 +112,7 @@
 | Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
 | Unity 版本 | ✅ 本机 **Unity 2022.3.56f1c1**，`BuildWindows.bat` 重建成功（`Logs/build.log`: `Build result: Succeeded \| errors=0`） |
 | 可执行文件 | ✅ `Build\Windows\LumenLeap.exe`（随工程 `Build/Windows/` 一并交付） |
-| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `68/68`；真实鼠标键盘操作验收（见「验证摘要」） |
+| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `71/71`；真实鼠标键盘操作验收（见「验证摘要」） |
 | 制谱工坊 | ✅ 动态 5–11 列网格、左右扩列、普通笔刷、蓝/红长条笔刷、试听、F5 试玩、保存/导出 |
 | 自动化玩法验收 | ✅ Unity 实窗 Autoplay、`--selftest`、真实窗口输入测试（日志见 `Logs/player_v2_*.log`） |
 
@@ -165,7 +197,7 @@
 
 ## 验证摘要
 
-- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v4_selftest.log` → `SelfTest PASS 68/68`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色）。
+- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v6_selftest.log` → `SelfTest PASS 71/71`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色）。
 - **最终 Build 的 11 张难度谱面实窗 Autoplay**（1536×864 窗口；全部 1,000,000 / 全 Perfect / Full Combo / V+；`Logs/v4_autoplay_summary.txt`）：
 
 | 谱面 id | 难度 | 难度值 | 光块+长条 | Perfect | 评级 |

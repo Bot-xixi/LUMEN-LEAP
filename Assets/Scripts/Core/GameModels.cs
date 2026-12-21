@@ -305,6 +305,7 @@ namespace LumenLeap
         public float music = 0.84f;      // 0 .. 1
         public float sfx = 0.86f;        // 0 .. 1
         public float offsetMs = 0f;      // -120 .. 120
+        public bool chordGlow = true;     // v6: red+blue chord notes get an extra glowing aura
         public float runSpeed = 1f;      // 0.60 .. 1.60, sampled at run start
         // v2 movement key bindings: two slots per direction (KeyCode names; "None" = unbound).
         public string leftKey1 = "A";
