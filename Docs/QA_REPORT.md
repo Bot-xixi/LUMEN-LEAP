@@ -290,8 +290,45 @@ StartPreview.bat
 - 同时实窗截图核对剑姿：静止时剑自手部向上、无柄；攻击峰值时双剑向中间/前方收拢并透视缩短。相关 QA 截图在 `_logs/D_sword_run_rest.png`、`_logs/D_sword_run_peak.png`（工作区日志，不入仓库）。
 - 这轮是先在**实际窗口**用 CDP `Page.captureScreenshot` 截图看过的，不再只依赖 headless 测试。
 
+### 8.5 Unity v2 移植与实窗验证（2026-12-21 晚，最新）
+
+上一节 8.4 的「未同步」状态已结束：`Assets/Scripts` 的 C# 已按 Preview v2 行为完成移植，并用本机
+Unity 2022.3.56f1c1 重新构建 `Build/Windows/LumenLeap.exe`。明细交接见 `Docs/UNITY_V2_PORT_HANDOFF.md`。
+
+**改动摘要**：`RunnerGame` 新判定窗口 `V2Tier`（同格 60/100/160/180ms；相邻格内侧 1/3 收窄 40/80/120ms、BAD 恒 180ms；
+错色 `V2Demote` 降一级；>1+1/3 列宽拒绝）；统一 `RegisterJudgement` + `ComputeV2Score`（`round(50000*maxCombo/total+950000*acc)`）；
+HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一次 MISS、到尾端结算一次、0.19s 连砍、autoplay 自动按住、
+长条光带）；HUD v2 版式（左上时间+曲目卡、右上 SCORE、ACC+连击分、进度条、顶中连击、右下含 BAD 计数、无左下操作提示）；
+设置 `runSpeed` 0.60–1.60 滑条并删除镜头震动；倒计时整场冻结（beat/camera/stageTime/角色动画）、初始机位=起跑机位、
+补 r=-10..-1 出发灯带；全局 z × `runMul`；`V2OutOfTrack` 统一「中心超出最外列中心 1 列宽才坠落」+ 向外横移；
+`PlayerAvatar` 8 帧 `fish_back_run_0..7` @16fps；`FxManager.SpawnHit` 改为 `SpawnShatter`（恰好 9 片碎晶，重力/弹地/淡出，
+无命中大球/爆发粒子）；`ChartEditorController` 动态 11 列网格、左右扩按钮（0..3）、蓝/红长条笔刷（1 拍）与长条全程补实心砖；
+顺带修复 `RunnerGame` 对外属性未绑定私有计数字段导致的 HUD 永远读 0 问题，以及 `AdditiveFace.shader` 的 `v.uv` → `v.texcoord` 编译错误。
+
+**Unity 构建**（`Logs/build.log`）：`[LumenLeap] Content validation PASSED`；
+`[LumenLeap] Build result: Succeeded | errors=0 | warnings=3`；
+内置谱面升级打印：neon-warmup `notes=94 holds=2 lanes=5`、lumen-leap `notes=166 holds=2 lanes=5`、overclock-nebula `notes=329 holds=2 lanes=5`。
+
+**真实 exe 实窗验证**（1536×864 窗口）：
+
+- `Logs/player_v2_selftest.log`：`[LumenLeap] SelfTest PASS 33/33`（判定窗口/相邻收窄/错色/边缘阈值/分数公式，纯规则）。
+- `Logs/player_v2_run.log`：`--shots` 全流程截图 + 完整倒计时 + autoplay lumen-leap：
+  `score=1000000 acc=1.0000 perfect=168 great=0 good=0 bad=0 miss=0 total=168 maxCombo=168 fullCombo=True rank=S`。
+- `Logs/player_v2_neon-warmup.log` / `Logs/player_v2_overclock-nebula.log`：autoplay 分别 **96/96** 与 **331/331** 全 Perfect、
+  `score=1000000 acc=1.0000 fullCombo=True rank=S`（与 Preview 8.4 实测一致）。
+- `Logs/player_v2_manual.log`：真实键盘 Enter 开始 → 按住 D 滑出边缘 → `Runfailed ... miss=1 total=168 ... rank=F
+  failReason=滑出光轨边缘，坠入虚空`（miss 来自坠空时正在进行的 HOLD，只记一次）。
+- 截图：`Screenshots/unity_v2/shot_01_menu.png` … `shot_09_result.png`（含 `03_editor` 11 笔刷/5 列/两条教学长条、`04_settings`
+  奔跑速度滑条无震动项、`05_countdown` 静止出发、`06_hold` HOLD 光带、`07/08_gameplay` 新 HUD/计分、`09_result` 三列计数与连击分），
+  以及 `Screenshots/unity_v2/manual_edge_fail_desktop.png`（真实桌面窗口标题「鲸跃光轨」+ F 结算）。
+
+**复验命令**：`BuildWindows.bat` 重建；`LumenLeap.exe --selftest -logFile Logs\player_v2_selftest.log`；
+`--shots=Screenshots\unity_v2 -logFile Logs\player_v2_run.log -screen-width 1536 -screen-height 864 -screen-fullscreen 0`；
+`--demo=<chart> -logFile Logs\player_v2_<chart>.log`（Autoplay 结果看 `Runfinished` 日志行）。
+
 ## 9. 结论
 
-- **可以立即验收与游玩的**：浏览器试玩版，功能完整，三首曲目、完整 UI 流程与制谱器已通过端到端测试。
-- **可以交付给 Unity 继续开发的**：完整、可读、已静态编译通过的 Unity 2022.3 工程与自动构建脚本、原创资产与谱面、文档。
-- **待用户在 Unity 环境完成的一步**：激活 Unity 许可证 → `BuildWindows.bat` / `LumenLeap > Build Windows x64` → 在生成的 `Build/Windows/LumenLeap.exe` 与 Unity Play Mode 中做实机回归。
+- **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与
+  Autoplay/SelfTest/手动输入实窗验证已通过。
+- **已验证**：Unity 2022.3.56f1c1 重建成功（errors=0）；三首内置曲目 autoplay 全 Perfect / Full Combo / S / 1,000,000。
+- **仍属声明的范围**：VR/主机等未涉及；Unity 内的判定精测覆盖纯规则自检 + 真实 autoplay/手动边界测试，未做逐帧录像对比。

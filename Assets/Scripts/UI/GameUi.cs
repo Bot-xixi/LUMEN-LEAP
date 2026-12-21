@@ -307,6 +307,9 @@ namespace LumenLeap
             AddSliderRow(panel, "移动灵敏度", "A / D 横移速度，默认 1.20×（范围 0.50 – 2.40×）", y, 0.5f, 2.4f, s.sensitivity, Palette.Cyan,
                 v => { s.sensitivity = v; _app.ApplySettings(); }, v => v.ToString("0.00") + "×");
             y += 94;
+            AddSliderRow(panel, "奔跑速度", "开场采样：0.60× 慢跑 – 1.60× 疾跑，不改判定窗口", y, 0.6f, 1.6f, s.runSpeed, Palette.H("#6F8CFF"),
+                v => { s.runSpeed = v; _app.ApplySettings(); }, v => v.ToString("0.00") + "×");
+            y += 94;
             AddSliderRow(panel, "主音量", "总输出音量，同时影响音乐与全部音效", y, 0f, 1f, s.master, Palette.Blue,
                 v => { s.master = v; _app.ApplySettings(); }, v => Mathf.RoundToInt(v * 100f) + "%");
             y += 94;
@@ -323,23 +326,14 @@ namespace LumenLeap
                     return (iv >= 0 ? "+" : "") + iv + " ms";
                 }, true);
             y += 98;
-            UiKit.LabelTL(panel, "ShakeLabel", "镜头震动", 58, y, 250, 36, 28, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(panel, "ShakeHint", "命中、落地与漏击时的镜头反馈（关闭后画面更稳）", 58, y + 38, 500, 26, 19, Palette.Muted);
-            var toggle = UiKit.MakeButton(panel, "ShakeToggle", s.shake > 0.5f ? "开启" : "关闭", 0, 1, 0, 1, 842, -y - 6, 170, 58,
-                () =>
-                {
-                    s.shake = s.shake > 0.5f ? 0f : 1f;
-                    _app.ApplySettings();
-                    ShowSettings();
-                }, s.shake > 0.5f ? BtnStyle.Cyan : BtnStyle.Ghost, 25);
 
-            // footer
+            // footer (v2: no camera-shake option — the camera only ever follows smoothly)
             UiKit.Separator(panel, 58, 738, 964, new Color(0.28f, 0.37f, 0.62f, 0.36f));
             UiKit.LabelTL(panel, "AutoSave", "所有修改立即生效并自动保存", 58, 772, 480, 34, 20, Palette.Muted);
             UiKit.MakeButton(panel, "ResetDefaults", "恢复默认", 1, 1, 1, 1, -260, -756, 180, 64,
                 () =>
                 {
-                    s.sensitivity = 1.2f; s.master = 0.88f; s.music = 0.84f; s.sfx = 0.86f; s.offsetMs = 0f; s.shake = 1f;
+                    s.sensitivity = 1.2f; s.runSpeed = 1f; s.master = 0.88f; s.music = 0.84f; s.sfx = 0.86f; s.offsetMs = 0f;
                     _app.ApplySettings();
                     ShowSettings();
                 }, BtnStyle.Secondary, 24);
@@ -398,7 +392,7 @@ namespace LumenLeap
             KeyCap(c1, "D", 86, 24, Palette.Cyan);
             UiKit.LabelTL(c1, "T", "左右移动", 158, 22, 210, 42, 29, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.LabelTL(c1, "S", "键盘 A / D 或方向键", 158, 62, 226, 28, 19, Palette.Cyan);
-            UiKit.LabelTL(c1, "Dsc", "横向奔跑在四列地砖上，\n可在设置里调整横移灵敏度。", 24, 102, 350, 58, 21, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            UiKit.LabelTL(c1, "Dsc", "默认 5 列地砖，制谱时可向左右各扩 3 列（最多 11 列）。\n最外列没有护栏，滑出会掉入虚空；设置里可调横移灵敏度与奔跑速度。", 24, 102, 350, 58, 21, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
             var c2 = UiKit.TL(panel, "BlueCard", 464, 256, 396, 170);
             CardBody(c2, Palette.Cyan);
@@ -406,7 +400,7 @@ namespace LumenLeap
             UiKit.AddImage(miB, Color.white, false, false, ArtLib.Spr("mouse_blue"));
             UiKit.LabelTL(c2, "T", "鼠标左键", 90, 22, 280, 42, 29, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.LabelTL(c2, "S", "挥动左手 · 蓝刃", 90, 62, 280, 28, 21, Palette.Text);
-            UiKit.LabelTL(c2, "Dsc", "当光块临近时点击左键。\n蓝色晶石只认左手的蓝刃。", 24, 102, 350, 58, 21, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            UiKit.LabelTL(c2, "Dsc", "当光块临近时点击左键。长按可接住蓝色长条并连续挥砍。\n用错色光剑击中判定降一级。", 24, 102, 350, 58, 21, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
             var c3 = UiKit.TL(panel, "RedCard", 880, 256, 392, 170);
             CardBody(c3, Palette.Red);
@@ -414,7 +408,7 @@ namespace LumenLeap
             UiKit.AddImage(miR, Color.white, false, false, ArtLib.Spr("mouse_red"));
             UiKit.LabelTL(c3, "T", "鼠标右键", 90, 22, 280, 42, 29, Palette.Red, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.LabelTL(c3, "S", "挥动右手 · 红刃", 90, 62, 280, 28, 21, Palette.Text);
-            UiKit.LabelTL(c3, "Dsc", "红色晶石用右键斩击。\n双色和弦时，左右键一起上！", 24, 102, 350, 58, 21, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            UiKit.LabelTL(c3, "Dsc", "红色长条要按住右键并留在该列。\n双色和弦时，左右键一起上！", 24, 102, 350, 58, 21, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
             // four mechanics cards
             float[] xs = { 48, 360, 672, 984 };
@@ -452,7 +446,7 @@ namespace LumenLeap
                     UiKit.LabelTL(card, "LabTag", "菜单 → 制谱工坊", 104, 82, 184, 36, 22, Palette.HotPink, TextAnchor.MiddleLeft, FontStyle.Bold);
                 }
                 string body = "";
-                if (i == 0) body = "在光块抵达的瞬间按对应鼠标键。Perfect ±60ms、Great ±112ms、Good ±170ms；超时未打记 MISS 并中断连击，但游戏继续。";
+                if (i == 0) body = "Perfect ±60ms、Great ±100ms、Good ±160ms、BAD ±180ms；BAD 也会打碎方块并中断连击。错色降一级。相邻列内侧 1/3 擦边击打仍有效，但窗口线性收窄到 ±40/80/120ms；长按长条只记一个音符，松手或移开即 MISS。";
                 else if (i == 1) body = "黄色箭头砖会自动把鲸鱼娘抛向空中，弧线固定 2 拍。空中光块只会出现在跳板的弧线上，落点必须踩到实心砖。";
                 else if (i == 2) body = "没有砖的格子就是虚空，踩到就会失败。掉落砖会坠入深渊，飞天砖会升上星海——它们都是跑过之后才会告别的舞台。";
                 else body = "内置制谱器：选择笔刷，点击节拍格放置蓝/红块、双色和弦、跳板与四种地砖状态。滚轮翻页、空格试听、F5 试玩、Ctrl+S 保存，也可修改 BPM 与曲名。";
@@ -606,14 +600,17 @@ namespace LumenLeap
             UiKit.LabelTR(panel, "AccBig", "准确率  " + (r.accuracy * 100f).ToString("0.00") + "%", 40, 222, 300, 42, 28, accent, TextAnchor.MiddleRight, FontStyle.Bold);
             UiKit.LabelTR(panel, "MaxComboTop", "最大连击  " + r.maxCombo, 40, 264, 300, 30, 21, Palette.Muted, TextAnchor.MiddleRight);
 
-            // stat tiles
-            float sx = 466f, sy = 316f;
-            AddResultStat(panel, "PERFECT", r.perfect.ToString(), sx, sy, 314, 96, Palette.Gold);
-            AddResultStat(panel, "GREAT", r.great.ToString(), sx + 336, sy, 314, 96, Palette.Cyan);
-            AddResultStat(panel, "GOOD", r.good.ToString(), sx, sy + 110, 314, 96, new Color(0.86f, 0.9f, 1f));
-            AddResultStat(panel, "MISS", r.miss.ToString(), sx + 336, sy + 110, 314, 96, new Color(1f, 0.45f, 0.58f));
-            AddResultStat(panel, "光块总数 / NOTES", r.totalNotes.ToString(), sx, sy + 220, 314, 96, Palette.Muted);
-            AddResultStat(panel, "完赛进度 / PROGRESS", (r.failed ? "FAILED" : "100%"), sx + 336, sy + 220, 314, 96, Palette.Muted);
+            // stat tiles (v2: 3 columns — P/GREAT/GOOD, BAD/MISS/NOTES — then max combo / combo score)
+            float sx = 466f, sy = 318f;
+            AddResultStat(panel, "PERFECT · 100%", r.perfect.ToString(), sx, sy, 214, 90, Palette.Gold);
+            AddResultStat(panel, "GREAT · 80%", r.great.ToString(), sx + 226, sy, 214, 90, Palette.Cyan);
+            AddResultStat(panel, "GOOD · 65%", r.good.ToString(), sx + 452, sy, 214, 90, new Color(0.86f, 0.9f, 1f));
+            AddResultStat(panel, "BAD · 0%", r.bad.ToString(), sx, sy + 100, 214, 90, new Color(1f, 0.72f, 0.42f));
+            AddResultStat(panel, "MISS · 0%", r.miss.ToString(), sx + 226, sy + 100, 214, 90, new Color(1f, 0.43f, 0.53f));
+            AddResultStat(panel, "音符总数 / NOTES", r.totalNotes.ToString(), sx + 452, sy + 100, 214, 90, Palette.Muted);
+            int comboScore = Mathf.RoundToInt(50000f * r.maxCombo / Mathf.Max(1, r.totalNotes));
+            AddResultStat(panel, "最大连击 / MAX COMBO", r.maxCombo.ToString(), sx, sy + 200, 330, 90, Palette.Muted);
+            AddResultStat(panel, "连击分 / COMBO SCORE", comboScore.ToString("N0") + " / 50,000", sx + 340, sy + 200, 330, 90, accent);
 
             // commentary box
             var msg = UiKit.TL(panel, "MessageBox", 466, 656, 686, 66);
@@ -624,7 +621,7 @@ namespace LumenLeap
             else if (r.fullCombo) msgText = r.perfect == r.totalNotes
                 ? "全连达成！" + r.totalNotes + " 枚光块全部 Perfect，双刃合一，无懈可击。"
                 : "全连达成！" + r.totalNotes + " 枚光块全部命中。试着把 Perfect 比例再推高一点。";
-            else msgText = "命中 " + (r.perfect + r.great + r.good) + " / " + r.totalNotes + " 枚光块，其中漏击 " + r.miss + " 次。MISS 不阻止你跑向终点。";
+            else msgText = "命中 " + (r.perfect + r.great + r.good) + " / " + r.totalNotes + " 枚光块，其中 BAD " + r.bad + "、MISS " + r.miss + "。BAD 与 MISS 准确率记 0。";
             UiKit.LabelTL(msg, "Text", msgText, 18, 15, 650, 36, 21, new Color(0.8f, 0.86f, 0.97f));
 
             // buttons

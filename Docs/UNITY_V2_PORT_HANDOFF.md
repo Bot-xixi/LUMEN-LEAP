@@ -1,0 +1,68 @@
+# Unity v2 移植 · 完成记录（2026-12-21 晚）
+
+状态：**已完成并重建验证**。C# 已按 `Preview/js/app.js`、`Preview/js/world.js` 的 v2 实际行为移植；
+`Unity 2022.3.56f1c1` 重新构建 `Build\Windows\LumenLeap.exe`，并在真实窗口跑通全部三首内置曲目的 Autoplay 与结算，
+另有规则自检与手动输入实窗测试（见下）。
+
+## 完成内容（对应上一版交接的 9 项）
+
+1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
+   超过 1+1/3 列宽拒绝；错色 `V2Demote` 降一级）；`RegisterJudgement` 统一计分（BAD 入 `_bad`、combo=0、acc=0 权重）；
+   `ComputeV2Score = round(50000*maxCombo/total + 950000*acc)`，上限 1,000,000；HUD 每次判定重算。
+   顺带修复：`Beat/Score/Combo/MaxCombo/PerfectCount/...` 这些对外属性原来没有绑定到私有计数字段（HUD 会读 0）。
+2. **HOLD 状态机**：`state=3 holding`；起手键保持 + 1+1/3 列宽容差；松手/移开/坠空 → `FailHold` 只记一次 MISS；
+   到 `beat+lengthBeats` → `CompleteHold` 结算一次；每 0.19s 单手续砍（`_avatar.TriggerHand`）；autoplay 自动按住；
+   长条光带 `HoldRibbon` 在 `UpdateNotesVisuals/UpdateHoldRibbon` 里按 `passed..end` 收缩；长条起手只显示 HOLD 提示。
+3. **HUD**：`HudUi.cs` 重写为 v2 版式 — 左上时间 + 曲目卡、右上 SCORE 卡、ACC + 连击分、进度条、顶中连击、
+   右下计数含 **BAD**，删除左下操作提示；结算页 3 列统计（P/GREAT/GOOD、BAD/MISS/NOTES）+ 最大连击 / 连击分 / 50,000。
+4. **设置**：新增「奔跑速度」滑条 0.60–1.60×（`SettingsData.runSpeed` → `ll_runspeed`，开局采样 `runMul`，不改判定）；
+   删除镜头震动开关与全部 `_shake` 视觉；相机只做平滑跟随。
+5. **倒计时 / 场景**：倒计时冻结 beat/camera/stageTime/角色动画（`PlayerAvatar.AnimSpeed=0`），只递减数字与 GO 音效；
+   初始相机 = 起跑机位（不再摆动、GO 时无切镜）；倒计时开始前补 `IntroDeck`（r=-10..-1 的出发地砖，JS skipCountdown 时不补）；
+   全局 z 乘 `runMul`（地砖/音符/长条/终点/相机 z/FOV）；统一 `V2OutOfTrack`（|x−最外列中心| > 1 列宽才掉）+
+   坠落向外横移（地面 ±3.4、落点 ±3.1，`fallVx` 指数加速），角色按方向侧倒；`beginFall` 时先 `FailHold`。
+6. **奔跑 8 帧**：`PlayerAvatar` 切 `fish_back_run_0..7`，16fps（`& 7`），`AnimSpeed` 可冻结。
+7. **特效**：`FxManager.SpawnHit`（ring+闪+爆发粒子）删除，改 `SpawnShatter`：恰好 9 片碎晶（随机速度/旋转），
+   重力 10.5、y<0.04 弹地衰减、0.56s 生命按 `life/maxLife` 淡出；命中仍保留光剑拖尾（沿用原细拖尾，未放大）。
+8. **制谱器**：`ChartEditorController` 动态 `LaneMin..LaneMax` 11 列网格/表头/命中定位/悬停；顶栏「左扩 / 右扩 n/3」按钮
+   （各 0..3，扩列给新列所有行补实心砖 & fx='S'）；新增蓝/红长条笔刷（`tool 9/10`，1 拍），`EnsureSolid` 覆盖长条全程，
+   `RemoveNotesInCell` 同步删长条；统计/长条色条/撤销/保存（`noteCount` 含长条）与 JSON 导出一致。
+   新建空白谱面 `format=2 / leftExtra=0 / rightExtra=0 / holds=[]`，行用 `ActiveMask/DefaultFx`；旧谱面仍由 `EnsureDefaults` 升级。
+9. **重建 / 验证**：`Logs\build.log`: `Build result: Succeeded | errors=0`；`AdditiveFace.shader` 的 `v.uv` 编译错误修为 `v.texcoord`
+   （否则出发箭头/终点光幕 shader 在 D3D11 下报错）。新增 `--selftest`（纯规则检查）用于构建后自检。
+
+## 实窗验证证据（最终 exe，1536×864 窗口）
+
+- `Logs\player_v2_run.log`：`--shots=...` 全流程 + 全曲 autoplay：
+  `Runfinished chart=lumen-leap autoplay=True ... score=1000000 acc=1.0000 perfect=168 great=0 good=0 bad=0 miss=0 total=168 maxCombo=168 fullCombo=True rank=S`
+- `Logs\player_v2_neon-warmup.log`：`perfect=96 ... total=96 ... score=1000000 fullCombo=True rank=S`
+- `Logs\player_v2_overclock-nebula.log`：`perfect=331 ... total=331 ... score=1000000 fullCombo=True rank=S`
+- `Logs\player_v2_selftest.log`：`[LumenLeap] SelfTest PASS 33/33`（判定窗口/相邻格收窄/错色/边缘阈值/分数公式）
+- `Logs\player_v2_manual.log`：真实键盘 Enter → 开始 → 按住 D 滑出边缘：
+  `Runfailed ... perfect=0 ... miss=1 total=168 ... rank=F failReason=滑出光轨边缘，坠入虚空`（miss 来自坠空时正在进行的 HOLD 一次 MISS）
+- 截图 `Screenshots\unity_v2\`：`shot_01_menu / 02_songselect / 03_editor / 04_settings / 05_countdown / 06_hold /
+  07_gameplay_a / 08_gameplay_b / 09_result`，以及真实桌面窗口截图 `manual_edge_fail_desktop.png`（标题「鲸跃光轨」、F 结算）。
+
+## 复验命令
+
+```powershell
+# 重建（Unity 2022.3.56f1c1）
+cmd /c D:\github\鲸跃光轨\BuildWindows.bat
+
+# 纯规则自检（退出码 0 = PASS）
+D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --selftest -logFile D:\github\鲸跃光轨\Logs\player_v2_selftest.log
+
+# 全流程截图（自动退出；依次 menu→songs→editor→settings→countdown→hold→gameplay→result）
+D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --shots=D:\github\鲸跃光轨\Screenshots\unity_v2 -logFile D:\github\鲸跃光轨\Logs\player_v2_run.log -screen-width 1536 -screen-height 864 -screen-fullscreen 0
+
+# 指定曲目整曲 autoplay（出结果后手动结束进程）
+D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logFile D:\github\鲸跃光轨\Logs\player_v2_overclock-nebula.log
+```
+
+## 已知事项
+
+- `Build\Windows\LumenLeap.exe` 的文件时间戳不一定变（exe 壳内容相同），每轮重建更新的是 `LumenLeap_Data\...`；
+  以 `Logs\build.log` 的 `Build result: Succeeded | errors=0` 与 `player_v2_*.log` 为准。
+- `PlayerPrefs` 旧 `ll_shake` 键不再读取（无害残留）；`ll_runspeed` 默认 1.0。
+- 三首内置谱面 JSON 仍是旧 4 轨源文件，加载时 `ChartData.EnsureDefaults()` 升级为 v2（notes+3、补 lane7、加 2 条教学长条），
+  build 日志会打印 `notes=166 holds=2 ... lanes=5` 等升级后数字。

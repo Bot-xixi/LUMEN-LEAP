@@ -124,7 +124,7 @@ namespace LumenLeap
         {
             chart.EnsureDefaults();
             if (string.IsNullOrEmpty(chart.id)) chart.id = "custom-" + DateTime.Now.ToString("MMdd-HHmmss");
-            chart.noteCount = chart.notes != null ? chart.notes.Length : 0;
+            chart.noteCount = (chart.notes != null ? chart.notes.Length : 0) + (chart.holds != null ? chart.holds.Length : 0);
             chart.padCount = chart.pads != null ? chart.pads.Length : 0;
             if (string.IsNullOrEmpty(chart.audioName) || Mathf.Abs(chart.bpm - chart.sourceBpm) > 0.01f)
             {
@@ -159,13 +159,17 @@ namespace LumenLeap
                 stars = 3,
                 seed = 1,
                 noteCount = 0,
-                padCount = 0
+                padCount = 0,
+                format = 2,
+                leftExtra = 0,
+                rightExtra = 0
             };
             int rows = Mathf.CeilToInt(c.lengthBeats / c.rowStepBeats) + 12;
             c.rows = new RowData[rows];
-            for (int r = 0; r < rows; r++) c.rows[r] = new RowData { mask = 15, fx = "SSSS" };
+            for (int r = 0; r < rows; r++) c.rows[r] = new RowData { mask = c.ActiveMask(), fx = c.DefaultFx() };
             c.notes = new NoteData[0];
             c.pads = new PadData[0];
+            c.holds = new HoldData[0];
             return c;
         }
 
@@ -191,13 +195,14 @@ namespace LumenLeap
                 music = PlayerPrefs.GetFloat("ll_music", 0.84f),
                 sfx = PlayerPrefs.GetFloat("ll_sfx", 0.86f),
                 offsetMs = PlayerPrefs.GetFloat("ll_offset", 0f),
-                shake = PlayerPrefs.GetFloat("ll_shake", 1f)
+                runSpeed = PlayerPrefs.GetFloat("ll_runspeed", 1f)
             };
             _settings.sensitivity = Mathf.Clamp(_settings.sensitivity, 0.5f, 2.4f);
             _settings.master = Mathf.Clamp01(_settings.master);
             _settings.music = Mathf.Clamp01(_settings.music);
             _settings.sfx = Mathf.Clamp01(_settings.sfx);
             _settings.offsetMs = Mathf.Clamp(_settings.offsetMs, -120f, 120f);
+            _settings.runSpeed = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.6f, 1.6f);
             return _settings;
         }
 
@@ -209,7 +214,7 @@ namespace LumenLeap
             PlayerPrefs.SetFloat("ll_music", s.music);
             PlayerPrefs.SetFloat("ll_sfx", s.sfx);
             PlayerPrefs.SetFloat("ll_offset", s.offsetMs);
-            PlayerPrefs.SetFloat("ll_shake", s.shake);
+            PlayerPrefs.SetFloat("ll_runspeed", s.runSpeed);
             PlayerPrefs.Save();
         }
 

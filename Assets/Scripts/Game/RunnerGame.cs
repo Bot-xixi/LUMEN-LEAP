@@ -14,23 +14,23 @@ namespace LumenLeap
         public ChartData Chart { get; private set; }
         public bool IsTestMode { get; private set; }
         public bool IsAutoplay { get; private set; }
-        public float Beat { get; private set; }
-        public int Score { get; private set; }
-        public int Combo { get; private set; }
-        public int MaxCombo { get; private set; }
-        public int PerfectCount { get; private set; }
-        public int GreatCount { get; private set; }
-        public int GoodCount { get; private set; }
-        public int MissCount { get; private set; }
-        public int TotalNotes { get; private set; }
+        // These read-only surface properties are bound to the live private state fields.
+        public float Beat => _beat;
+        public int Score => _score;
+        public int Combo => _combo;
+        public int MaxCombo => _maxCombo;
+        public int PerfectCount => _perfect;
+        public int GreatCount => _great;
+        public int GoodCount => _good;
+        public int BadCount => _bad;
+        public int MissCount => _miss;
+        public int TotalNotes => _totalNotes;
         public float AccuracyLive
         {
             get
             {
-                int total = PerfectCount + GreatCount + GoodCount + MissCount;
-                if (total <= 0) return 1f;
-                float earned = PerfectCount * 1000f + GreatCount * 700f + GoodCount * 400f;
-                return earned / (total * 1000f);
+                if (TotalNotes <= 0) return 0f;
+                return (PerfectCount * 1f + GreatCount * 0.8f + GoodCount * 0.65f) / TotalNotes;
             }
         }
         public float AccuracyFinal
@@ -38,8 +38,7 @@ namespace LumenLeap
             get
             {
                 if (TotalNotes <= 0) return 0f;
-                float earned = PerfectCount * 1000f + GreatCount * 700f + GoodCount * 400f;
-                return earned / (TotalNotes * 1000f);
+                return (PerfectCount * 1f + GreatCount * 0.8f + GoodCount * 0.65f) / TotalNotes;
             }
         }
         public float Progress => Mathf.Clamp01((Beat - _startBeat) / Mathf.Max(0.1f, _lengthBeats - _startBeat));
@@ -69,8 +68,11 @@ namespace LumenLeap
         private float _clockStartDelay;
         private float _finishDelay;
         private int _lastCountdownPhase = -1;
+        private float _countdownLeft;
+        private bool _skipCountdown;
         private float _fallTime;
         private float _fallVelocity;
+        private float _fallVx;
         private string _failReason = "";
         private ResultData _pendingResult;
 
@@ -86,13 +88,64 @@ namespace LumenLeap
         private float _jumpStartBeat = -999f;
         private float _jumpEndBeat = -999f;
         private float _padPrevBeat;
-        private const float PlayerXLimit = 3.16f;
 
         // ---------- Scoring ----------
         private int _score, _combo, _maxCombo;
-        private int _perfect, _great, _good, _miss;
+        private int _perfect, _great, _good, _bad, _miss;
+        private float _runMul = 1f;
+
+        // v2: ±60/100/160/180ms on the target lane; adjacent-lane inner 1/3 narrows only P/GREAT/GOOD
+        // linearly to 40/80/120ms, while BAD stays 180ms everywhere inside the legal zone.
+        private static void V2Windows(float dx, out float perfect, out float great, out float good)
+        {
+            float t = Mathf.Clamp01((dx - ChartData.LaneWidth * 0.5f) / (ChartData.LaneWidth / 3f));
+            perfect = Mathf.Lerp(GameConstants.PerfectWindow, 0.040f, t);
+            great = Mathf.Lerp(GameConstants.GreatWindow, 0.080f, t);
+            good = Mathf.Lerp(GameConstants.GoodWindow, 0.120f, t);
+        }
+        private static Judgement V2Demote(Judgement j)
+        {
+            if (j == Judgement.Perfect) return Judgement.Great;
+            if (j == Judgement.Great) return Judgement.Good;
+            if (j == Judgement.Good) return Judgement.Bad;
+            return j;
+        }
+        /// <summary>v2 judgement tier for a candidate: 0 Perfect, 1 Great, 2 Good, 3 Bad, -1 rejected.
+        /// Same-lane windows are 60/100/160/180ms; inside the adjacent lane's inner third they narrow
+        /// linearly to 40/80/120ms (BAD stays 180ms); a wrong-colour hit demotes one tier.</summary>
+        public static int V2Tier(float dx, float absDt, bool wrongColor)
+        {
+            if (dx > ChartData.LaneWidth * 0.5f + ChartData.LaneWidth / 3f + 0.0001f) return -1;
+            float wp, wg, wd;
+            V2Windows(dx, out wp, out wg, out wd);
+            int ti = absDt <= wp ? 0 : absDt <= wg ? 1 : absDt <= wd ? 2 : absDt <= GameConstants.BadWindow ? 3 : -1;
+            if (ti < 0) return -1;
+            if (!wrongColor) return ti;
+            Judgement demoted = V2Demote(ti == 0 ? Judgement.Perfect : ti == 1 ? Judgement.Great : ti == 2 ? Judgement.Good : Judgement.Bad);
+            return (int)demoted;
+        }
+        /// <summary>v2 score = round(50000 * maxCombo / total + 950000 * accuracy), clamped to 1,000,000.</summary>
+        public static int ComputeV2Score(int totalNotes, int maxCombo, int perfect, int great, int good)
+        {
+            int total = Mathf.Max(1, totalNotes);
+            float acc = (perfect * 1f + great * 0.8f + good * 0.65f) / total;
+            float raw = 50000f * maxCombo / total + 950000f * acc;
+            return Mathf.Clamp(Mathf.FloorToInt(raw + 0.5f), 0, 1000000);
+        }
+        private int V2Score()
+        {
+            return ComputeV2Score(_totalNotes, _maxCombo, _perfect, _great, _good);
+        }
         private int _totalNotes;
-        private float _hitPulse, _shake, _missFlash;
+        private float _hitPulse, _missFlash;
+
+        // ---------- v2 HOLD state machine ----------
+        private NoteView _holdNote;
+        private int _holdSide = -1;
+        private Judgement _holdKind;
+        private float _holdEndBeat;
+        private float _holdNextSlash;
+        private Material _holdMatCyan, _holdMatRed, _holdCoreMat;
 
         // ---------- World ----------
         private Transform _worldRoot, _tileRoot, _noteRoot, _pylonRoot, _moteRoot, _finishRoot;
@@ -137,12 +190,13 @@ namespace LumenLeap
             _rowStep = Chart.rowStepBeats;
             _jumpAir = Chart.jumpAirBeats;
             _spb = Chart.SecondsPerBeat;
-            _speed = Chart.RunSpeed;
+            _runMul = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.6f, 1.6f);
+            _speed = Chart.RunSpeed * _runMul;
             _totalNotes = 0;
 
             // Choose a safe row/lane for the starting position.
             int startRow = 0;
-            _startLane = 1;
+            _startLane = ChartData.CenterLane;
             if (testMode)
             {
                 int wanted = Mathf.Clamp(Chart.RowOfBeat(requestedStartBeat), 0, Chart.RowCount - 1);
@@ -162,22 +216,22 @@ namespace LumenLeap
                 if (startRow < 0) startRow = 0;
             }
             int mask0 = Chart.MaskAtRow(startRow);
-            int[] lanePref = { 1, 2, 0, 3 };
+            int[] lanePref = { 5, 4, 6, 3, 7, 2, 8, 1, 9, 0, 10 };
             bool laneFound = false;
             foreach (int l in lanePref)
             {
-                if ((mask0 & (1 << l)) != 0) { _startLane = l; laneFound = true; break; }
+                if (l >= Chart.LaneMin && l <= Chart.LaneMax && (mask0 & (1 << l)) != 0) { _startLane = l; laneFound = true; break; }
             }
             if (!laneFound)
             {
-                for (int l = 0; l < 4; l++) if ((mask0 & (1 << l)) != 0) { _startLane = l; break; }
+                for (int l = Chart.LaneMin; l <= Chart.LaneMax; l++) if ((mask0 & (1 << l)) != 0) { _startLane = l; break; }
             }
             _startBeat = Chart.BeatOfRow(startRow);
-            _startBeat = Mathf.Clamp(_startBeat, 0f, _lengthBeats - 0.5f);
+            _startBeat = Mathf.Clamp(_startBeat, 0f, Mathf.Max(0f, _lengthBeats - _rowStep));
             _startSec = _startBeat * _spb;
             _beat = _startBeat;
             _padPrevBeat = _startBeat;
-            _z = Chart.ZOfBeat(_startBeat);
+            _z = Chart.ZOfBeat(_startBeat) * _runMul;
             _playerX = LaneCenterX(_startLane);
             _playerY = 0f;
 
@@ -198,6 +252,9 @@ namespace LumenLeap
             _finishBeamMat.mainTexture = ArtLib.Tex("glow_soft");
             _finishBeamMat.SetColor("_Color", new Color(0.35f, 0.9f, 1f, 0.35f));
             _finishBeamMat.SetFloat("_Intensity", 1.0f);
+            _holdMatCyan = ArtLib.MakeStandard(new Color(0.10f, 0.42f, 0.72f, 1f), Palette.Cyan, 0.1f, 0.5f, 1.9f);
+            _holdMatRed = ArtLib.MakeStandard(new Color(0.55f, 0.10f, 0.25f, 1f), Palette.Red, 0.1f, 0.5f, 1.9f);
+            _holdCoreMat = ArtLib.MakeStandard(new Color(0.72f, 0.9f, 1f, 1f), new Color(0.75f, 0.95f, 1f, 1f), 0.1f, 0.5f, 2.4f);
 
             BuildWorld(startRow);
             BuildPlayer();
@@ -213,38 +270,60 @@ namespace LumenLeap
             _falling = false;
             _finishBurst = false;
             _finishDelay = 0f;
+            _holdNote = null;
+            _holdSide = -1;
+            _fallVx = 0f;
             _fxCursor = 0;
             while (_fxCursor < _fxEvents.Count && _fxEvents[_fxCursor].Key < _startBeat) _fxCursor++;
 
-            if (IsTestMode)
+            _skipCountdown = IsTestMode || requestedStartBeat > 0.001f;
+            if (_skipCountdown)
             {
-                // Start immediately from the chosen row (no countdown).
+                // Start immediately from the chosen row (no countdown, no intro deck).
                 _runTime = 0f;
                 _running = true;
                 _beat = _startBeat;
                 _chartTime = _startSec;
+                _countdownLeft = 0f;
                 StartMusicNow();
             }
             else
             {
-                _runTime = -4f * _spb;
+                // v2 static countdown: the clock/beat/camera stay at the start pose; only the number ticks.
+                _runTime = 0f;
                 _running = false;
-                _beat = _startBeat + _runTime / _spb;
-                _chartTime = _startSec + _runTime;
+                _beat = _startBeat;
+                _chartTime = _startSec;
+                _countdownLeft = 4f * _spb;
             }
 
-            // Establish the initial camera pose so nothing pops.
-            _camPos = new Vector3(_playerX * 0.42f + Mathf.Sin(_stageTime * 0.35f) * (IsTestMode ? 0f : 0.7f), 6.75f, _z - 8.7f);
-            _camLook = new Vector3(_playerX * 0.55f, 1.35f, _z + 8f);
-            _camFov = 57f + Mathf.Clamp((_speed - 7f) * 1.15f, -1f, 3.5f);
-            ApplyCamera(0f);
-            _avatar.SetMode(IsTestMode ? AvatarMode.Run : AvatarMode.Idle);
+            // v2: the very first camera pose IS the running pose (no sway, no cut at GO).
+            _stageTime = 0f;
+            _camPos = new Vector3(_playerX * 0.42f, 6.95f, _z - 8.7f * _runMul);
+            _camLook = new Vector3(_playerX * 0.56f, 1.32f, _z + 8f * _runMul);
+            _camFov = 57f + Mathf.Clamp((_speed - 7f) * 1.18f, -1f, 3.8f);
+            ApplyCamera();
+            _avatar.SetMode(_running ? AvatarMode.Run : AvatarMode.Idle);
+            _avatar.AnimSpeed = _running ? 1f : 0f;
             RefreshPlayerTransform();
+            _avatar.AnimSpeed = _running ? 1f : 0f;
             if (_app.Hud != null) _app.Hud.Refresh(this);
         }
 
-        public static float LaneCenterX(int lane) => (lane - 1.5f) * ChartData.LaneWidth;
-        public static int NearestLane(float x) => Mathf.Clamp(Mathf.RoundToInt(x / ChartData.LaneWidth + 1.5f), 0, 3);
+        public static float LaneCenterX(int lane) => (lane - ChartData.CenterLane) * ChartData.LaneWidth;
+        public static int NearestLane(float x) => Mathf.Clamp(Mathf.RoundToInt(x / ChartData.LaneWidth + ChartData.CenterLane), 0, ChartData.MaxLanes - 1);
+        private int Nearest(float x) => Mathf.Clamp(Mathf.RoundToInt(x / ChartData.LaneWidth + ChartData.CenterLane), Chart.LaneMin, Chart.LaneMax);
+        private bool IsOutOfTrackX(float x)
+        {
+            // v2: uniformly fall once the runner's centre is more than one full lane width beyond
+            // the outermost column centre (= half a lane of tile edge + half a lane of overhang).
+            return V2OutOfTrack(x, Chart.LaneMin, Chart.LaneMax);
+        }
+        public static bool V2OutOfTrack(float x, int laneMin, int laneMax)
+        {
+            float off = ChartData.LaneWidth * 0.5f + ChartData.LaneWidth * 0.5f;
+            return x < LaneCenterX(laneMin) - off - 0.0001f || x > LaneCenterX(laneMax) + off + 0.0001f;
+        }
 
         private void BuildPlayer()
         {
@@ -320,7 +399,7 @@ namespace LumenLeap
             int firstRow = Mathf.Max(0, startRow - 3);
             int lastRow = Chart.RowCount - 1;
             _lengthBeats = Chart.lengthBeats;
-            _finishZ = Chart.ZOfBeat(_lengthBeats);
+            _finishZ = Chart.ZOfBeat(_lengthBeats) * _runMul;
 
             _tileRoot = new GameObject("Tiles").transform;
             _tileRoot.SetParent(_worldRoot, false);
@@ -348,7 +427,7 @@ namespace LumenLeap
                 int mask = Chart.MaskAtRow(r);
                 if (mask == 0) continue;
                 string fxs = Chart.FxAt(r);
-                for (int lane = 0; lane < 4; lane++)
+                    for (int lane = Chart.LaneMin; lane <= Chart.LaneMax; lane++)
                 {
                     if ((mask & (1 << lane)) == 0) continue;
                     char kind = fxs[lane];
@@ -362,7 +441,7 @@ namespace LumenLeap
 
                     var root = new GameObject("Tile_" + r + "_" + lane);
                     root.transform.SetParent(_tileRoot, false);
-                    Vector3 basePos = new Vector3(LaneCenterX(lane), 0f, r * ChartData.RowDepth + ChartData.RowDepth * 0.5f);
+                    Vector3 basePos = new Vector3(LaneCenterX(lane), 0f, (r * ChartData.RowDepth + ChartData.RowDepth * 0.5f) * _runMul);
                     root.transform.localPosition = basePos;
                     ArtLib.Cube(root.transform, "Body", ArtLib.TileCube(kind.ToString()), new Vector3(0f, -0.29f, 0f),
                         new Vector3(1.94f, 0.58f, 1.94f), Quaternion.identity);
@@ -375,7 +454,7 @@ namespace LumenLeap
                         seed = r * 0.731f + lane * 1.913f
                     };
                     _tiles.Add(tv);
-                    _tileMap[r * 4 + lane] = tv;
+                    _tileMap[r * 11 + lane] = tv;
                     if (kind == 'D' || kind == 'U')
                     {
                         float triggerBeat = Chart.BeatOfRow(r) + (kind == 'D' ? 0.76f : 0.55f) * _rowStep;
@@ -406,6 +485,26 @@ namespace LumenLeap
             }
             _fxEvents.Sort((a, b) => a.Key.CompareTo(b.Key));
 
+            // v2 intro deck: rows -10..-1 already exist behind the runner during the static countdown.
+            if (!_skipCountdown)
+            {
+                for (int r = -10; r <= -1; r++)
+                {
+                    for (int lane = Chart.LaneMin; lane <= Chart.LaneMax; lane++)
+                    {
+                        var deck = new GameObject("IntroDeck_" + r + "_" + lane);
+                        deck.transform.SetParent(_tileRoot, false);
+                        deck.transform.localPosition = new Vector3(LaneCenterX(lane), 0f, (r * ChartData.RowDepth + ChartData.RowDepth * 0.5f) * _runMul);
+                        ArtLib.Cube(deck.transform, "Body", ArtLib.TileCube("S"), new Vector3(0f, -0.29f, 0f),
+                            new Vector3(1.94f, 0.58f, 1.94f), Quaternion.identity);
+                        ArtLib.TopQuad(deck.transform, "TopFace", ArtLib.TileFace("S"), new Vector3(0f, 0.013f, 0f), new Vector2(1.94f, 1.94f));
+                    }
+                }
+                var startGlow = ArtLib.AddSpriteChild(_tileRoot, "StartGlow", "glow_soft", new Color(0.36f, 0.72f, 1f, 0.30f),
+                    new Vector3(_playerX, 0.04f, -2.2f * _runMul), 1f, 3, ArtLib.GlowMat("glow_soft"));
+                startGlow.transform.localScale = new Vector3(9.5f, 3.4f, 1f);
+            }
+
             // Light crystals
             if (Chart.notes != null)
             {
@@ -419,7 +518,7 @@ namespace LumenLeap
                     var root = new GameObject("Note_" + i + "_" + n.color);
                     root.transform.SetParent(_noteRoot, false);
                     float y = n.height;
-                    root.transform.localPosition = new Vector3(LaneCenterX(n.lane), y, Chart.ZOfBeat(n.beat));
+                    root.transform.localPosition = new Vector3(LaneCenterX(n.lane), y, Chart.ZOfBeat(n.beat) * _runMul);
                     Color main = n.color == 0 ? Palette.Cyan : Palette.Red;
                     var cube = ArtLib.Cube(root.transform, "CrystalCube", ArtLib.NoteCube(n.color), Vector3.zero,
                         new Vector3(0.56f, 0.56f, 0.56f), Quaternion.Euler(35f, 45f, 0f));
@@ -434,6 +533,40 @@ namespace LumenLeap
                     });
                 }
             }
+            // HOLD heads: one crystal at the head (the long ribbon is drawn separately in UpdateNotesVisuals).
+            if (Chart.holds != null)
+            {
+                for (int i = 0; i < Chart.holds.Length; i++)
+                {
+                    var h = Chart.holds[i];
+                    if (h == null || h.beat < _startBeat - 0.35f || h.beat > _lengthBeats + 0.01f) continue;
+                    var nd = new NoteData { beat = h.beat, lane = h.lane, color = h.color, height = h.height > 0f ? h.height : 1.32f };
+                    var root = new GameObject("Hold_" + i + "_" + h.color);
+                    root.transform.SetParent(_noteRoot, false);
+                    root.transform.localPosition = new Vector3(LaneCenterX(h.lane), nd.height, Chart.ZOfBeat(h.beat) * _runMul);
+                    Color main = h.color == 0 ? Palette.Cyan : Palette.Red;
+                    var cube = ArtLib.Cube(root.transform, "CrystalCube", ArtLib.NoteCube(h.color), Vector3.zero,
+                        new Vector3(0.56f, 0.56f, 0.56f), Quaternion.Euler(35f, 45f, 0f));
+                    var halo = ArtLib.AddSpriteChild(root.transform, "Halo", "glow_soft", new Color(main.r, main.g, main.b, 0.50f),
+                        new Vector3(0f, 0f, 0.05f), 3.25f, 10, ArtLib.GlowMat("glow_soft"));
+                    var core = ArtLib.AddSpriteChild(root.transform, "CrystalFace", h.color == 0 ? "note_blue" : "note_red",
+                        Color.white, new Vector3(0f, 0f, -0.05f), 0.68f, 12);
+                    var holdView = new NoteView
+                    {
+                        index = 1000 + i, data = nd, hold = h, go = root, tr = root.transform, cube = cube.transform,
+                        halo = halo, core = core, state = 0, baseY = nd.height, phase = i * 0.73f, mainColor = main
+                    };
+                    _noteViews.Add(holdView);
+
+                    // The long hold ribbon along the lane (v2: shrinks from the head as the hold advances).
+                    var ribbon = new GameObject("HoldRibbon");
+                    ribbon.transform.SetParent(_noteRoot, false);
+                    ArtLib.Cube(ribbon.transform, "Band", h.color == 0 ? _holdMatCyan : _holdMatRed, Vector3.zero, new Vector3(0.62f, 0.06f, 1f), Quaternion.identity);
+                    ArtLib.Cube(ribbon.transform, "Core", _holdCoreMat, Vector3.zero, new Vector3(0.16f, 0.075f, 1f), Quaternion.identity);
+                    holdView.ribbon = ribbon.transform;
+                    UpdateHoldRibbon(holdView);
+                }
+            }
             _totalNotes = _noteViews.Count;
 
             BuildDecor(firstRow, lastRow);
@@ -446,10 +579,10 @@ namespace LumenLeap
             _pylonRoot.SetParent(_worldRoot, false);
             for (int r = Mathf.Max(0, firstRow - 4); r <= lastRow; r += 8)
             {
-                float z = r * ChartData.RowDepth + 1f;
+                float z = (r * ChartData.RowDepth + 1f) * _runMul;
                 for (int side = 0; side < 2; side++)
                 {
-                    float x = side == 0 ? -5.35f : 5.35f;
+                    float x = side == 0 ? LaneCenterX(Chart.LaneMin) - 1.35f : LaneCenterX(Chart.LaneMax) + 1.35f;
                     Color c = side == 0 ? Palette.Cyan : Palette.HotPink;
                     var p = ArtLib.Cube(_pylonRoot, "Pylon", ArtLib.PylonMat(side), new Vector3(x, 0.15f, z),
                         new Vector3(0.14f, 1.35f, 0.32f), Quaternion.identity);
@@ -468,7 +601,7 @@ namespace LumenLeap
             // Finish gate
             _finishRoot = new GameObject("FinishGate").transform;
             _finishRoot.SetParent(_worldRoot, false);
-            _finishRoot.localPosition = new Vector3(0f, 0f, _finishZ + 2.0f);
+            _finishRoot.localPosition = new Vector3(0f, 0f, _finishZ + 2.0f * _runMul);
             ArtLib.Cube(_finishRoot, "LeftPillar", ArtLib.PylonMat(0), new Vector3(-4.85f, 2.55f, 0f), new Vector3(0.34f, 5.1f, 0.34f), Quaternion.identity);
             ArtLib.Cube(_finishRoot, "RightPillar", ArtLib.PylonMat(1), new Vector3(4.85f, 2.55f, 0f), new Vector3(0.34f, 5.1f, 0.34f), Quaternion.identity);
             ArtLib.Cube(_finishRoot, "TopBeam", ArtLib.PylonMat(0), new Vector3(0f, 5.12f, 0f), new Vector3(10.04f, 0.32f, 0.36f), Quaternion.identity);
@@ -495,7 +628,7 @@ namespace LumenLeap
             {
                 var go = new GameObject("Mote");
                 go.transform.SetParent(_moteRoot, false);
-                Vector3 basePos = new Vector3(Random.Range(-15f, 15f), Random.Range(-1.0f, 13f), _z + Random.Range(-8f, 95f));
+                Vector3 basePos = new Vector3(Random.Range(-15f, 15f), Random.Range(-1.0f, 13f), _z + Random.Range(-8f, 95f) * _runMul);
                 go.transform.localPosition = basePos;
                 float sc = Random.Range(0.10f, 0.36f);
                 go.transform.localScale = new Vector3(sc, sc, 1f);
@@ -527,6 +660,14 @@ namespace LumenLeap
                 if (n.height < 1.9f && n.beat >= _startBeat - 0.001f)
                     temp.Add(new AutoTarget { beat = n.beat, lane = n.lane, kind = "note" });
             }
+            if (Chart.holds != null)
+                for (int i = 0; i < Chart.holds.Length; i++)
+                {
+                    var h = Chart.holds[i];
+                    if (h == null || h.beat < _startBeat - 0.001f) continue;
+                    temp.Add(new AutoTarget { beat = h.beat, lane = h.lane, kind = "hold" });
+                    temp.Add(new AutoTarget { beat = h.beat + h.lengthBeats, lane = h.lane, kind = "hold-end" });
+                }
             for (int i = 0; i < _padVisuals.Count; i++)
             {
                 var p = _padVisuals[i].data;
@@ -554,24 +695,23 @@ namespace LumenLeap
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             dt = Mathf.Min(dt, 0.08f);
+
+            // v2 static countdown: no beat advance, no camera motion, no stage-time advance, no avatar animation.
+            // The only thing that changes is the countdown number.
+            if (!_running)
+            {
+                UpdateCountdown(dt);
+                PushHud();
+                return;
+            }
+
             _stageTime += dt;
             _hitPulse = Mathf.Max(0f, _hitPulse - dt * 4.8f);
             _missFlash = Mathf.Max(0f, _missFlash - dt * 3.8f);
-            _shake = Mathf.Max(0f, _shake - dt * 0.52f * Mathf.Max(0.05f, _shake));
             _fx.Tick(dt);
             UpdateMotes(dt);
             UpdatePadVisuals(dt);
             UpdateTiles(dt);
-
-            if (!_running)
-            {
-                UpdateCountdown(dt);
-                UpdateNotesVisuals(dt);
-                RefreshPlayerTransform();
-                UpdateCamera(dt);
-                PushHud();
-                return;
-            }
 
             if (_finished)
             {
@@ -592,6 +732,7 @@ namespace LumenLeap
             if (_falling)
             {
                 TickFalling(dt);
+                RefreshPlayerTransform();
                 UpdateNotesVisuals(dt);
                 UpdateCamera(dt);
                 PushHud();
@@ -602,7 +743,7 @@ namespace LumenLeap
             AdvanceClock(dt);
             _beat = _chartTime / _spb;
             float judgeNow = _chartTime - _settings.OffsetSec;
-            _z = Chart.ZOfBeat(_beat);
+            _z = Chart.ZOfBeat(_beat) * _runMul;
 
             // ---- lateral input ----
             float moveSpeed = GameConstants.BaseMoveSpeed * _settings.sensitivity;
@@ -611,7 +752,7 @@ namespace LumenLeap
                 while (_autoTargetIndex < _autoTargets.Count && _autoTargets[_autoTargetIndex].beat < _beat - 0.02f) _autoTargetIndex++;
                 float desiredX;
                 if (_autoTargetIndex < _autoTargets.Count) desiredX = LaneCenterX((int)_autoTargets[_autoTargetIndex].lane);
-                else desiredX = LaneCenterX(1);
+                else desiredX = LaneCenterX(ChartData.CenterLane);
                 _playerX = Mathf.MoveTowards(_playerX, desiredX, moveSpeed * dt);
             }
             else
@@ -620,9 +761,9 @@ namespace LumenLeap
                 if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) axis += 1f;
                 if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) axis -= 1f;
                 _playerX += axis * moveSpeed * dt;
-                _playerX = Mathf.Clamp(_playerX, -PlayerXLimit, PlayerXLimit);
+                _playerX = Mathf.Clamp(_playerX, LaneCenterX(Chart.LaneMin) - ChartData.LaneWidth * 1.15f, LaneCenterX(Chart.LaneMax) + ChartData.LaneWidth * 1.15f);
             }
-            int nearest = NearestLane(_playerX);
+            int nearest = Nearest(_playerX);
 
             // ---- jump pads (crossing the row centre) ----
             if (!_inAir)
@@ -652,10 +793,13 @@ namespace LumenLeap
                     _inAir = false;
                     _playerY = 0f;
                     _avatar.SetMode(AvatarMode.Run);
-                    var landPos = new Vector3(_playerX, 0.02f, _z);
-                    _fx.SpawnLand(landPos);
                     _app.Audio.PlaySfx("sfx_land", 0.65f);
-                    if (!Chart.HasTile(Chart.RowOfBeat(_beat), NearestLane(_playerX)))
+                    if (IsOutOfTrackX(_playerX))
+                    {
+                        BeginFall("落在虚空之中");
+                        _fallVx = (_playerX > LaneCenterX(ChartData.CenterLane) ? 1f : -1f) * 3.1f;
+                    }
+                    else if (!Chart.HasTile(Chart.RowOfBeat(_beat), Nearest(_playerX)))
                     {
                         BeginFall("落在虚空之中");
                     }
@@ -674,12 +818,20 @@ namespace LumenLeap
                     var nv = _noteViews[i];
                     if (nv.state != 0) continue;
                     float nt = nv.data.beat * _spb;
-                    if (judgeNow >= nt - 0.006f && judgeNow <= nt + GameConstants.GoodWindow + 0.01f)
+                    if (judgeNow >= nt - 0.006f && judgeNow <= nt + GameConstants.BadWindow + 0.012f)
                     {
-                        bool airOk = nv.data.height < 1.9f || _inAir;
-                        if (nearest == nv.data.lane && airOk && Mathf.Abs(_playerX - LaneCenterX(nv.data.lane)) <= ChartData.LaneWidth * 0.55f)
+                        if (nv.hold != null)
                         {
-                            HitNote(nv, judgeNow - nt);
+                            if (_holdNote == null && Mathf.Abs(_playerX - LaneCenterX(nv.data.lane)) <= ChartData.LaneWidth * 0.55f + 0.01f)
+                                ProcessHand(nv.data.color, judgeNow, nearest);
+                        }
+                        else
+                        {
+                            Candidate cand;
+                            if (TryJudgeCandidate(nv, judgeNow, nv.data.color, out cand))
+                            {
+                                HitNote(nv, cand.kind);
+                            }
                         }
                     }
                 }
@@ -692,11 +844,33 @@ namespace LumenLeap
                 if (Input.GetMouseButtonDown(1)) ProcessHand(1, judgeNow, nearest);
             }
 
+            // ---- v2 HOLD maintenance: keep the starting hand held and stay inside the lane tolerance ----
+            if (_holdNote != null)
+            {
+                var hv = _holdNote;
+                bool down = IsAutoplay || Input.GetMouseButton(_holdSide);
+                float dxh = Mathf.Abs(_playerX - LaneCenterX(hv.data.lane));
+                if (!down) FailHold();
+                else if (dxh > ChartData.LaneWidth * 0.5f + ChartData.LaneWidth / 3f + 0.0001f) FailHold();
+                else if (judgeNow >= _holdEndBeat * _spb - 0.001f) CompleteHold();
+                else if (_stageTime >= _holdNextSlash)
+                {
+                    _holdNextSlash = _stageTime + 0.19f;
+                    _avatar.TriggerHand(_holdSide);
+                    _app.Audio.PlaySfx(_holdSide == 0 ? "sfx_slash_blue" : "sfx_slash_red", 0.30f);
+                }
+            }
+
             // ---- ground support ----
             if (!_inAir && !_falling)
             {
                 int row = Chart.RowOfBeat(_beat);
-                if (row >= 0 && !Chart.HasTile(row, nearest))
+                if (IsOutOfTrackX(_playerX))
+                {
+                    BeginFall("滑出光轨边缘，坠入虚空");
+                    _fallVx = (_playerX > LaneCenterX(ChartData.CenterLane) ? 1f : -1f) * 3.4f;
+                }
+                else if (row >= 0 && !Chart.HasTile(row, nearest))
                 {
                     BeginFall("踩空，坠入虚空");
                 }
@@ -718,7 +892,7 @@ namespace LumenLeap
                     if (nv.state == 0)
                     {
                         float nt = nv.data.beat * _spb;
-                        if (judgeNow > nt + GameConstants.GoodWindow)
+                        if (judgeNow > nt + GameConstants.BadWindow)
                         {
                             MissNote(nv);
                         }
@@ -764,13 +938,11 @@ namespace LumenLeap
 
         private void UpdateCountdown(float dt)
         {
-            _runTime += dt;
-            _chartTime = _startSec + _runTime;
-            _beat = _chartTime / _spb;
-            float remainingBeats = -_runTime / _spb;
-            if (remainingBeats > 0f)
+            _countdownLeft = Mathf.Max(0f, _countdownLeft - dt);
+            float remaining = _countdownLeft / _spb;
+            if (remaining > 0f)
             {
-                int phase = Mathf.Clamp(Mathf.FloorToInt((remainingBeats - 0.0001f)), 0, 3);
+                int phase = Mathf.Clamp(Mathf.FloorToInt(remaining - 0.0001f), 0, 3);
                 if (phase != _lastCountdownPhase)
                 {
                     _lastCountdownPhase = phase;
@@ -779,13 +951,16 @@ namespace LumenLeap
                     _app.Audio.PlaySfx(phase == 0 ? "sfx_start" : "sfx_count", phase == 0 ? 0.7f : 0.62f);
                 }
             }
-            if (_runTime >= 0f)
+            if (_countdownLeft <= 0f)
             {
+                _countdownLeft = 0f;
                 _runTime = 0f;
                 _chartTime = _startSec;
                 _beat = _startBeat;
                 _padPrevBeat = _startBeat;
+                _z = Chart.ZOfBeat(_beat) * _runMul;
                 _running = true;
+                _avatar.AnimSpeed = 1f;
                 _avatar.SetMode(AvatarMode.Run);
                 StartMusicNow();
             }
@@ -803,90 +978,166 @@ namespace LumenLeap
             var pos = new Vector3(_playerX, 0.05f, _z);
             _fx.SpawnPad(pos);
             _fx.SpawnJumpDust(pos);
-            _shake = Mathf.Max(_shake, 0.075f);
         }
 
         // ==================================================================
         // Judging
         // ==================================================================
 
+        private struct Candidate
+        {
+            public NoteView nv;
+            public Judgement kind;
+            public float absDt;
+            public float dt;
+            public float dx;
+            public bool wrongColor;
+        }
+
+        /// <summary>v2 candidate test (mirrors judgeCandidate in Preview/js/app.js).</summary>
+        private bool TryJudgeCandidate(NoteView nv, float judgeNow, int color, out Candidate cand)
+        {
+            cand = default(Candidate);
+            if (nv.state != 0) return false;
+            if (nv.hold != null && _holdNote != null) return false;
+            bool airOk = nv.hold != null || nv.data.height < 1.9f || (_inAir && _playerY > 0.22f);
+            if (!airOk) return false;
+            float dx = Mathf.Abs(_playerX - LaneCenterX(nv.data.lane));
+            if (dx > ChartData.LaneWidth * 0.5f + ChartData.LaneWidth / 3f + 0.0001f) return false;
+            float dt = judgeNow - nv.data.beat * _spb;
+            float adt = Mathf.Abs(dt);
+            bool wrong = nv.data.color != color;
+            int ti = V2Tier(dx, adt, wrong);
+            if (ti < 0) return false;
+            Judgement j = ti == 0 ? Judgement.Perfect : ti == 1 ? Judgement.Great : ti == 2 ? Judgement.Good : Judgement.Bad;
+            cand.nv = nv; cand.kind = j; cand.absDt = adt; cand.dt = dt; cand.dx = dx; cand.wrongColor = wrong;
+            return true;
+        }
+
+        private void RegisterJudgement(Judgement j)
+        {
+            switch (j)
+            {
+                case Judgement.Perfect: _perfect++; break;
+                case Judgement.Great: _great++; break;
+                case Judgement.Good: _good++; break;
+                case Judgement.Bad: _bad++; break;
+                default: _miss++; break;
+            }
+            bool positive = j == Judgement.Perfect || j == Judgement.Great || j == Judgement.Good;
+            if (positive) { _combo++; if (_combo > _maxCombo) _maxCombo = _combo; }
+            else _combo = 0;
+            _score = V2Score();
+        }
+
         private void ProcessHand(int color, float judgeNow, int nearest)
         {
             _avatar.TriggerHand(color);
             _app.Audio.PlaySfx(color == 0 ? "sfx_slash_blue" : "sfx_slash_red", 0.55f);
-            NoteView best = null;
-            float bestAbs = float.MaxValue;
-            float bestDt = 0f;
+            Candidate best = default(Candidate);
+            bool has = false;
             for (int i = 0; i < _noteViews.Count; i++)
             {
-                var nv = _noteViews[i];
-                if (nv.state != 0 || nv.data.color != color || nv.data.lane != nearest) continue;
-                bool airOk = nv.data.height < 1.9f || (_inAir && _playerY > 0.22f);
-                if (!airOk) continue;
-                float dt = judgeNow - nv.data.beat * _spb;
-                float adt = Mathf.Abs(dt);
-                if (adt <= GameConstants.GoodWindow && adt < bestAbs)
+                Candidate cand;
+                if (!TryJudgeCandidate(_noteViews[i], judgeNow, color, out cand)) continue;
+                int k1 = cand.wrongColor ? 1 : 0;
+                int k0 = has ? (best.wrongColor ? 1 : 0) : 9;
+                if (!has || k1 < k0 ||
+                    (k1 == k0 && (cand.absDt < best.absDt - 1e-5f ||
+                                  (Mathf.Abs(cand.absDt - best.absDt) <= 1e-5f && cand.dx < best.dx))))
                 {
-                    best = nv;
-                    bestAbs = adt;
-                    bestDt = dt;
+                    best = cand;
+                    has = true;
                 }
             }
-            if (best != null)
+            if (has)
             {
-                HitNote(best, bestDt);
+                if (best.nv.hold != null) StartHold(best.nv, best.kind, color);
+                else HitNote(best.nv, best.kind);
             }
-            else
-            {
-                // Empty swing: small, non-punishing feedback at the hand.
-                Vector3 handPos = _playerRoot.position + new Vector3(color == 0 ? -0.9f : 0.9f, 1.35f, 0f);
-                _fx.SpawnMiss(handPos);
-            }
+            // An empty swing only plays the slash feedback (avatar + sfx); it is not punished.
         }
 
-        private void HitNote(NoteView nv, float deltaSec)
+        private void HitNote(NoteView nv, Judgement kind)
         {
             if (nv.state != 0) return;
-            float adt = Mathf.Abs(deltaSec);
-            Judgement j = adt <= GameConstants.PerfectWindow ? Judgement.Perfect :
-                (adt <= GameConstants.GreatWindow ? Judgement.Great : Judgement.Good);
-            int baseScore;
-            if (j == Judgement.Perfect) { _perfect++; _score += GameConstants.ScorePerfect; baseScore = GameConstants.ScorePerfect; }
-            else if (j == Judgement.Great) { _great++; _score += GameConstants.ScoreGreat; baseScore = GameConstants.ScoreGreat; }
-            else { _good++; _score += GameConstants.ScoreGood; baseScore = GameConstants.ScoreGood; }
-            _combo++;
-            if (_combo > _maxCombo) _maxCombo = _combo;
             nv.state = 1;
             nv.stateTime = 0f;
-            Vector3 pos = nv.tr.position;
-            Color c = nv.mainColor;
-            _fx.SpawnHit(pos, nv.data.color, j, _playerRoot.position);
-            _fx.SpawnLand(new Vector3(pos.x, pos.y - 0.2f, pos.z));
-            if (!IsAutoplay || !_isSilentAuto)
-            {
-                _app.Audio.PlaySfx(j == Judgement.Perfect ? "sfx_hit_perfect" : (j == Judgement.Great ? "sfx_hit_great" : "sfx_hit_good"), 0.82f);
-            }
-            _shake = Mathf.Max(_shake, j == Judgement.Perfect ? 0.085f : 0.055f);
+            nv.holdKind = (int)kind;
+            RegisterJudgement(kind);
+            Vector3 pos = new Vector3(LaneCenterX(nv.data.lane), nv.data.height, Chart.ZOfBeat(nv.data.beat) * _runMul);
+            _fx.SpawnShatter(pos, nv.data.color, kind);
+            _app.Audio.PlaySfx(kind == Judgement.Perfect ? "sfx_hit_perfect" : (kind == Judgement.Great ? "sfx_hit_great" : (kind == Judgement.Good ? "sfx_hit_good" : "sfx_miss")), kind == Judgement.Bad ? 0.6f : 0.82f);
             _hitPulse = 1f;
             nv.go.SetActive(false);
-            if (_app.Hud != null) _app.Hud.ShowJudgement(j, _combo, baseScore);
+            if (nv.ribbon != null) nv.ribbon.gameObject.SetActive(false);
+            if (_app.Hud != null) _app.Hud.ShowJudgement(kind, _combo);
         }
 
-        private bool _isSilentAuto;
+        private void StartHold(NoteView nv, Judgement kind, int color)
+        {
+            if (_holdNote != null) return;
+            nv.state = 3; // holding
+            nv.holdSide = color;
+            nv.holdKind = (int)kind;
+            nv.stateTime = 0f;
+            _holdNote = nv;
+            _holdSide = color;
+            _holdKind = kind;
+            _holdEndBeat = nv.data.beat + nv.hold.lengthBeats;
+            _holdNextSlash = _stageTime + 0.19f;
+            _app.Audio.PlaySfx(color == 0 ? "sfx_slash_blue" : "sfx_slash_red", 0.62f);
+            if (_app.Hud != null) _app.Hud.ShowHold();
+        }
+
+        private void FailHold()
+        {
+            var nv = _holdNote;
+            if (nv == null) return;
+            _holdNote = null;
+            if (nv.state == 3)
+            {
+                nv.state = 2; // missed (fade once)
+                nv.stateTime = 0f;
+                if (nv.halo != null) nv.halo.enabled = false;
+                if (nv.ribbon != null) nv.ribbon.gameObject.SetActive(false);
+            }
+            RegisterJudgement(Judgement.Miss);
+            _fx.SpawnMiss(new Vector3(LaneCenterX(nv.data.lane), nv.data.height, Chart.ZOfBeat(nv.data.beat) * _runMul));
+            _app.Audio.PlaySfx("sfx_miss", 0.72f);
+            _missFlash = 1f;
+            if (_app.Hud != null) _app.Hud.ShowJudgement(Judgement.Miss, _combo);
+        }
+
+        private void CompleteHold()
+        {
+            var nv = _holdNote;
+            if (nv == null) return;
+            _holdNote = null;
+            if (nv.state != 3) return;
+            nv.state = 1; // hit
+            nv.stateTime = 0f;
+            RegisterJudgement(_holdKind);
+            float endBeat = nv.data.beat + nv.hold.lengthBeats;
+            _fx.SpawnShatter(new Vector3(LaneCenterX(nv.data.lane), nv.data.height, Chart.ZOfBeat(endBeat) * _runMul), nv.data.color, _holdKind);
+            _app.Audio.PlaySfx(_holdKind == Judgement.Perfect ? "sfx_hit_perfect" : (_holdKind == Judgement.Great ? "sfx_hit_great" : (_holdKind == Judgement.Good ? "sfx_hit_good" : "sfx_miss")), _holdKind == Judgement.Bad ? 0.6f : 0.82f);
+            nv.go.SetActive(false);
+            if (nv.ribbon != null) nv.ribbon.gameObject.SetActive(false);
+            if (_app.Hud != null) _app.Hud.ShowJudgement(_holdKind, _combo);
+        }
 
         private void MissNote(NoteView nv)
         {
             if (nv.state != 0) return;
             nv.state = 2;
             nv.stateTime = 0f;
-            _miss++;
-            _combo = 0;
+            RegisterJudgement(Judgement.Miss);
             if (nv.halo != null) nv.halo.enabled = false;
-            _fx.SpawnMiss(nv.tr.position);
+            if (nv.ribbon != null) nv.ribbon.gameObject.SetActive(false);
+            _fx.SpawnMiss(new Vector3(LaneCenterX(nv.data.lane), nv.data.height, Chart.ZOfBeat(nv.data.beat) * _runMul));
             _app.Audio.PlaySfx("sfx_miss", 0.7f);
-            _shake = Mathf.Max(_shake, 0.055f);
             _missFlash = 1f;
-            if (_app.Hud != null) _app.Hud.ShowJudgement(Judgement.Miss, 0, 0);
+            if (_app.Hud != null) _app.Hud.ShowJudgement(Judgement.Miss, _combo);
         }
 
         // ==================================================================
@@ -896,13 +1147,14 @@ namespace LumenLeap
         private void BeginFall(string reason)
         {
             if (_falling || _finished) return;
+            if (_holdNote != null) FailHold();
             _falling = true;
             _failReason = reason;
             _fallTime = 0f;
             _fallVelocity = _inAir ? -1.5f : -1.0f;
+            _fallVx = 0f;
             _inAir = false;
             _avatar.SetMode(AvatarMode.Fall);
-            _shake = Mathf.Max(_shake, 0.18f);
             _app.Audio.PlaySfx("sfx_fall", 0.9f);
             _app.Audio.StopPreview();
             if (_app.Hud != null) _app.Hud.ShowCountdown("");
@@ -913,16 +1165,19 @@ namespace LumenLeap
             _fallTime += dt;
             _fallVelocity -= 25f * dt;
             _playerY += _fallVelocity * dt;
-            _runTime += dt * Mathf.Lerp(0.8f, 0.12f, Mathf.Clamp01(_fallTime / 0.8f));
-            _chartTime = _startSec + _runTime;
-            _z = Chart.ZOfBeat(_beat); // horizontal advance stops once falling; only visual drop matters
+            if (_fallVx != 0f)
+            {
+                // v2: slide outward past the track edge, accelerating while falling.
+                _playerX += _fallVx * dt;
+                _fallVx *= (1f + dt * 2.2f);
+            }
+            _avatar.FallRotSign = _fallVx < -0.01f ? 1f : (_fallVx > 0.01f ? -1f : 1f);
+            _z = Chart.ZOfBeat(_beat) * _runMul; // the forward beat is frozen once falling; only the drop + slide move
             if (_music != null && _music.isPlaying)
             {
-                float u = Mathf.Clamp01(_fallTime / 0.9f);
-                _music.pitch = Mathf.Lerp(1f, 0.52f, u);
-                _music.volume = Mathf.Clamp01(_settings.music) * 0.92f * Mathf.Lerp(1f, 0.18f, u);
+                _music.pitch = Mathf.Clamp(1f - _fallTime * 0.55f, 0.55f, 1f);
+                _music.volume = Mathf.Clamp01(_settings.master * _settings.music * Mathf.Max(0.15f, 0.8f - _fallTime));
             }
-            UpdateNotesVisuals(dt);
             if (_fallTime >= 0.92f && !_resultSent)
             {
                 var res = BuildResult(false, true, _failReason);
@@ -938,9 +1193,8 @@ namespace LumenLeap
             _finishDelay = IsTestMode ? 0.35f : 0.65f;
             _avatar.SetMode(AvatarMode.Run);
             _finishBurst = true;
-            var center = new Vector3(_playerX, 2.2f, _z + 2.0f);
+            var center = new Vector3(_playerX, 2.2f, _z + 2.0f * _runMul);
             _fx.SpawnFinishConfetti(center);
-            _fx.SpawnPad(new Vector3(_playerX, 0f, _z + 1.0f));
             _app.Audio.PlaySfx("sfx_start", 0.8f);
             var res = BuildResult(true, false, "");
             res.newBest = SaveSystem.RecordBest(res);
@@ -950,14 +1204,13 @@ namespace LumenLeap
 
         private ResultData BuildResult(bool finished, bool failed, string reason)
         {
-            int total = Mathf.Max(1, _totalNotes);
-            float earned = _perfect * 1000f + _great * 700f + _good * 400f;
-            float acc = earned / (total * 1000f);
+            float acc = AccuracyFinal;
             var res = new ResultData
             {
                 chart = Chart, finished = finished, failed = failed, failReason = reason, isTest = IsTestMode,
-                score = _score, accuracy = acc, maxCombo = _maxCombo, perfect = _perfect, great = _great,
-                good = _good, miss = _miss, totalNotes = _totalNotes, fullCombo = finished && _miss == 0,
+                score = V2Score(), accuracy = acc, maxCombo = _maxCombo, perfect = _perfect, great = _great,
+                good = _good, bad = _bad, miss = _miss, totalNotes = _totalNotes,
+                fullCombo = finished && _maxCombo == _totalNotes && _miss == 0 && _bad == 0,
                 derivedRank = ResultData.RankFromAccuracy(acc, failed)
             };
             return res;
@@ -1043,26 +1296,25 @@ namespace LumenLeap
 
         private void UpdateNotesVisuals(float dt)
         {
-            float camZ = _cam != null ? _cam.transform.position.z : _z - 8f;
             for (int i = 0; i < _noteViews.Count; i++)
             {
                 var nv = _noteViews[i];
-                if (nv.state == 0)
+                if (nv.state == 0 || nv.state == 3)
                 {
-                    if (nv.tr.position.z > camZ - 3f && nv.tr.position.z < camZ + 82f)
+                    bool holding = nv.state == 3;
+                    float bobY = nv.baseY;
+                    if (nv.hold == null && !holding) bobY += Mathf.Sin(_stageTime * 2.6f + nv.phase) * 0.075f;
+                    nv.tr.position = new Vector3(LaneCenterX(nv.data.lane), bobY, Chart.ZOfBeat(nv.data.beat) * _runMul);
+                    if (nv.cube != null && !holding) nv.cube.localRotation = Quaternion.Euler(35f, 45f + _stageTime * 58f + nv.phase * 30f, 0f);
+                    if (nv.halo != null)
                     {
-                        float bobY = nv.baseY + Mathf.Sin(_stageTime * 2.6f + nv.phase) * 0.075f;
-                        nv.tr.position = new Vector3(LaneCenterX(nv.data.lane), bobY, Chart.ZOfBeat(nv.data.beat));
-                        if (nv.cube != null) nv.cube.localRotation = Quaternion.Euler(35f, 45f + _stageTime * 58f + nv.phase * 30f, 0f);
-                        if (nv.halo != null)
-                        {
-                            float sc = 3.25f + 0.16f * Mathf.Sin(_stageTime * 4.0f + nv.phase);
-                            nv.halo.transform.localScale = new Vector3(sc, sc, 1f);
-                            Color c = nv.mainColor;
-                            c.a = 0.48f + 0.10f * Mathf.Sin(_stageTime * 4.2f + nv.phase);
-                            nv.halo.color = c;
-                        }
+                        float sc = 3.25f + 0.16f * Mathf.Sin(_stageTime * 4.0f + nv.phase);
+                        nv.halo.transform.localScale = new Vector3(sc, sc, 1f);
+                        Color c = nv.mainColor;
+                        c.a = holding ? 0.28f : (0.48f + 0.10f * Mathf.Sin(_stageTime * 4.2f + nv.phase));
+                        nv.halo.color = c;
                     }
+                    UpdateHoldRibbon(nv);
                 }
                 else if (nv.state == 2)
                 {
@@ -1074,10 +1326,32 @@ namespace LumenLeap
                     if (nv.core != null) nv.core.color = c;
                     if (u >= 1f)
                     {
-                        nv.state = 3;
+                        nv.state = 4;
                         nv.go.SetActive(false);
                     }
                 }
+            }
+        }
+
+        private void UpdateHoldRibbon(NoteView nv)
+        {
+            if (nv.ribbon == null) return;
+            bool show = nv.state == 0 || nv.state == 3;
+            if (nv.ribbon.gameObject.activeSelf != show) nv.ribbon.gameObject.SetActive(show);
+            if (!show) return;
+            float x = LaneCenterX(nv.data.lane);
+            float h = nv.data.height;
+            float b0 = nv.data.beat;
+            float b1 = b0 + Mathf.Max(0.25f, nv.hold != null ? nv.hold.lengthBeats : 1f);
+            float passed = nv.state == 3 ? Mathf.Clamp(_beat, b0, b1) : b0;
+            float z0 = Chart.ZOfBeat(passed) * _runMul;
+            float z1 = Chart.ZOfBeat(b1) * _runMul;
+            float len = Mathf.Max(0.001f, z1 - z0);
+            nv.ribbon.position = new Vector3(x, h, (z0 + z1) * 0.5f);
+            if (nv.ribbon.childCount >= 2)
+            {
+                nv.ribbon.GetChild(0).localScale = new Vector3(0.62f, 0.06f, len);
+                nv.ribbon.GetChild(1).localScale = new Vector3(0.16f, 0.075f, len);
             }
         }
 
@@ -1103,15 +1377,16 @@ namespace LumenLeap
         private void UpdateCamera(float dt)
         {
             if (_cam == null) return;
+            float km = _runMul;
             float tx, ty, tz, lx, ly, lz, fov;
             if (!_running)
             {
                 tx = _playerX * 0.36f + Mathf.Sin(_stageTime * 0.45f) * 0.8f;
                 ty = 6.45f + Mathf.Sin(_stageTime * 0.6f) * 0.18f;
-                tz = _z - 8.25f;
+                tz = _z - 8.25f * km;
                 lx = _playerX * 0.48f;
                 ly = 1.52f;
-                lz = _z + 7.2f;
+                lz = _z + 7.2f * km;
                 fov = 55.5f;
             }
             else
@@ -1119,10 +1394,10 @@ namespace LumenLeap
                 float pxc = _playerX * 0.42f;
                 tx = pxc;
                 ty = 6.95f + _playerY * 0.22f;
-                tz = _z - 8.7f;
+                tz = _z - 8.7f * km;
                 lx = _playerX * 0.56f;
                 ly = 1.32f + _playerY * 0.28f;
-                lz = _z + 8.0f;
+                lz = _z + 8.0f * km;
                 fov = 57f + Mathf.Clamp((_speed - 7f) * 1.18f, -1f, 3.8f) + (_inAir ? 1.1f : 0f) + Mathf.Min(_combo, 40) * 0.025f;
                 if (_finished) fov += 2.2f;
                 if (_falling) fov -= 3.0f;
@@ -1135,22 +1410,18 @@ namespace LumenLeap
             _camLook.y = Mathf.Lerp(_camLook.y, ly, k * 0.85f);
             _camLook.z = Mathf.Lerp(_camLook.z, lz, k);
             _camFov = Mathf.Lerp(_camFov, fov, 1f - Mathf.Exp(-dt * 4.5f));
-            ApplyCamera(dt);
+            ApplyCamera();
         }
 
-        private void ApplyCamera(float dt)
+        private void ApplyCamera()
         {
             if (_cam == null) return;
-            float sh = _shake * (_settings != null ? _settings.shake : 1f);
-            float ox = (Mathf.PerlinNoise(Time.unscaledTime * 43f, 1.7f) - 0.5f) * 2f * sh;
-            float oy = (Mathf.PerlinNoise(Time.unscaledTime * 39f, 8.3f) - 0.5f) * 2f * sh;
-            Vector3 pos = _camPos + new Vector3(ox, oy, 0f);
-            _cam.transform.position = pos;
-            Vector3 dir = _camLook - pos;
+            // v2: no shake, ever — the camera only follows smoothly.
+            _cam.transform.position = _camPos;
+            Vector3 dir = _camLook - _camPos;
             if (dir.sqrMagnitude > 0.0001f)
             {
-                _cam.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up) *
-                    Quaternion.Euler(0f, 0f, Mathf.Sin(Time.unscaledTime * 27f) * sh * 2.2f);
+                _cam.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
             }
             _cam.fieldOfView = _camFov;
         }
@@ -1160,6 +1431,9 @@ namespace LumenLeap
             // Cleanup any material instances we created for this run.
             if (_padArrowMat != null) Destroy(_padArrowMat);
             if (_finishBeamMat != null) Destroy(_finishBeamMat);
+            if (_holdMatCyan != null) Destroy(_holdMatCyan);
+            if (_holdMatRed != null) Destroy(_holdMatRed);
+            if (_holdCoreMat != null) Destroy(_holdCoreMat);
             if (_metronomeClip != null) Destroy(_metronomeClip);
         }
     }

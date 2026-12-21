@@ -26,6 +26,25 @@ namespace LumenLeap
 
         private readonly List<P> _pool = new List<P>();
         private readonly List<P> _active = new List<P>();
+
+        // v2 hit effect: only nine crystal shards (the old ring + flash + burst particles are gone).
+        private class Shard
+        {
+            public GameObject go;
+            public Transform tr;
+            public SpriteRenderer sr;
+            public Vector3 vel;
+            public float rot;
+            public float vr;
+            public float life;
+            public float maxLife;
+            public float size;
+            public Color color;
+            public bool active;
+        }
+        private readonly List<Shard> _shardPool = new List<Shard>();
+        private readonly List<Shard> _activeShards = new List<Shard>();
+        private Transform _shardRoot;
         private Transform _root;
         private int _seed = 7;
 
@@ -33,6 +52,8 @@ namespace LumenLeap
         {
             _root = new GameObject("Fx").transform;
             _root.SetParent(parent, false);
+            _shardRoot = new GameObject("Shards").transform;
+            _shardRoot.SetParent(parent, false);
         }
 
         private float Rand() // deterministic xorshift-ish
@@ -101,6 +122,12 @@ namespace LumenLeap
                 _active[i].go.SetActive(false);
             }
             _active.Clear();
+            for (int i = 0; i < _activeShards.Count; i++)
+            {
+                _activeShards[i].active = false;
+                _activeShards[i].go.SetActive(false);
+            }
+            _activeShards.Clear();
         }
 
         public void Tick(float dt)
@@ -127,28 +154,73 @@ namespace LumenLeap
                 c.a *= (1f - u) * (1f - u * 0.3f);
                 p.sr.color = c;
             }
+            for (int i = _activeShards.Count - 1; i >= 0; i--)
+            {
+                var s = _activeShards[i];
+                s.life -= dt;
+                if (s.life <= 0f)
+                {
+                    s.active = false;
+                    s.go.SetActive(false);
+                    _activeShards.RemoveAt(i);
+                    continue;
+                }
+                s.vel.y -= 10.5f * dt;
+                Vector3 p = s.tr.position;
+                p += s.vel * dt;
+                if (p.y < 0.04f)
+                {
+                    p.y = 0.04f;
+                    s.vel.y = Mathf.Abs(s.vel.y) * 0.32f;
+                    s.vel.x *= 0.72f;
+                    s.vel.z *= 0.72f;
+                }
+                s.tr.position = p;
+                s.rot += s.vr * dt;
+                s.tr.localRotation = Quaternion.Euler(0f, 0f, s.rot * Mathf.Rad2Deg);
+                Color c = s.color;
+                c.a = Mathf.Clamp01(s.life / s.maxLife);
+                s.sr.color = c;
+            }
         }
 
-        public void SpawnHit(Vector3 pos, int color, Judgement judge, Vector3 playerPos)
+        private Shard NextShard()
         {
-            Color main = color == 0 ? Palette.Cyan : Palette.Red;
-            Color soft = color == 0 ? Palette.Blue : Palette.Pink;
-            float strength = judge == Judgement.Perfect ? 1f : (judge == Judgement.Great ? 0.78f : 0.55f);
-            // expanding ring
-            Emit(pos, "ring", new Color(main.r, main.g, main.b, 0.90f * strength), 0.35f, 2.15f * strength, 0.36f, Vector3.zero, 0, 0, 0, 31);
-            // soft flash
-            Emit(pos, "glow_soft", new Color(main.r, main.g, main.b, 0.85f * strength), 0.7f, 2.8f * strength, 0.24f, Vector3.zero, 0, 0, 0, 30);
-            int count = judge == Judgement.Perfect ? 13 : 8;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < _shardPool.Count; i++) if (!_shardPool[i].active) return _shardPool[i];
+            var go = new GameObject("shard");
+            go.transform.SetParent(_shardRoot, false);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = ArtLib.Spr("spark");
+            sr.sharedMaterial = ArtLib.GlowMat("spark");
+            sr.sortingOrder = 34;
+            var s = new Shard { go = go, tr = go.transform, sr = sr };
+            _shardPool.Add(s);
+            return s;
+        }
+
+        /// <summary>v2: a hit breaks the crystal into exactly nine rotating shards that scatter, bounce and fade.</summary>
+        public void SpawnShatter(Vector3 pos, int color, Judgement judge)
+        {
+            Color col = judge == Judgement.Bad ? Palette.H("#AEB7D6") : (color == 0 ? Palette.Cyan : Palette.Red);
+            for (int i = 0; i < 9; i++)
             {
+                var s = NextShard();
+                s.active = true;
+                s.go.SetActive(true);
+                s.tr.position = pos;
                 float a = Rand() * Mathf.PI * 2f;
-                float sp = Mathf.Lerp(3.2f, 9.5f, Rand()) * strength;
-                Vector3 dir = new Vector3(Mathf.Cos(a) * sp, Mathf.Sin(a) * sp * 0.85f + 1.8f, (Rand() - 0.5f) * 2.0f);
-                float sz = Mathf.Lerp(0.14f, 0.36f, Rand());
-                bool star = i % 3 == 0;
-                Emit(pos + new Vector3((Rand() - 0.5f) * 0.5f, (Rand() - 0.5f) * 0.5f, 0), star ? "spark" : "glow_soft",
-                    star ? new Color(main.r, main.g, main.b, 0.95f) : new Color(soft.r, soft.g, soft.b, 0.85f),
-                    sz, sz * 0.25f, Mathf.Lerp(0.30f, 0.56f, Rand()), dir, 9f, 2.2f, star ? Rand() * 260f - 130f : 0f, 33);
+                float sp = 2.4f + Rand() * 5.5f;
+                s.vel = new Vector3(Mathf.Cos(a) * sp, 1.8f + Rand() * 5.2f, (Rand() - 0.2f) * 3.2f);
+                s.rot = Rand() * 6.28f;
+                s.vr = (Rand() - 0.5f) * 15f;
+                s.life = 0.34f + Rand() * 0.22f;
+                s.maxLife = 0.56f;
+                s.size = 0.14f + Rand() * 0.16f;
+                s.color = i % 4 == 0 ? Color.white : col;
+                s.tr.localScale = Vector3.one * (s.size * 1.1f);
+                s.tr.localRotation = Quaternion.Euler(0f, 0f, s.rot * Mathf.Rad2Deg);
+                s.sr.color = s.color;
+                _activeShards.Add(s);
             }
         }
 

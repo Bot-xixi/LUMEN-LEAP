@@ -63,7 +63,9 @@ namespace LumenLeap
                     string kind = (r == 6 && lane == 3) ? "U" : ((r == 10 && lane == 0) ? "D" : "S");
                     var go = new GameObject("tile");
                     go.transform.SetParent(tiles, false);
-                    go.transform.localPosition = new Vector3(RunnerGame.LaneCenterX(lane), 0f, r * 2f + 1f);
+                    // The menu runway is a decorative four-lane strip (same as Preview world.js drawMenu),
+                    // independent from the gameplay chart's v2 11-slot coordinate system.
+                    go.transform.localPosition = new Vector3((lane - 1.5f) * 2f, 0f, r * 2f + 1f);
                     ArtLib.Cube(go.transform, "body", ArtLib.TileCube(kind), new Vector3(0f, -0.29f, 0f), new Vector3(1.94f, 0.58f, 1.94f), Quaternion.identity);
                     ArtLib.TopQuad(go.transform, "top", ArtLib.TileFace(pad ? "PAD" : kind), new Vector3(0f, 0.013f, 0f), new Vector2(1.94f, 1.94f));
                     if (pad)

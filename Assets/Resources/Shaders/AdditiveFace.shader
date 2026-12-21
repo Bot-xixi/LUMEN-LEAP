@@ -33,7 +33,7 @@ Shader "LumenLeap/AdditiveFace"
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
-                o.uv = TRANSFORM_TEX(v.uv, _MainTex);
+                o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
                 return o;
             }
             fixed4 frag (v2f i) : SV_Target

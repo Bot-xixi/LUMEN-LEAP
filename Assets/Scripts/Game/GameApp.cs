@@ -33,6 +33,7 @@ namespace LumenLeap
         private string _devDemoChart;
         private string _devLabChart;
         private string _devShotsDir;
+        private bool _devSelfTest;
         private int _devShotIndex;
         private float _devClock;
         private bool _devDemoSongShotDone;
@@ -95,6 +96,11 @@ namespace LumenLeap
 
         private void Start()
         {
+            if (_devSelfTest)
+            {
+                RunSelfTest();
+                return;
+            }
             if (!string.IsNullOrEmpty(_devLabChart))
             {
                 var c = _devLabChart == "blank" ? SaveSystem.CreateBlankChart() : SaveSystem.GetChart(_devLabChart);
@@ -122,6 +128,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--demo=")) { _devDemoChart = a.Substring("--demo=".Length); _devAutoPlay = true; }
                 else if (a.StartsWith("--lab=")) _devLabChart = a.Substring("--lab=".Length);
                 else if (a.StartsWith("--shots=")) _devShotsDir = a.Substring("--shots=".Length).Trim('"');
+                else if (a == "--selftest") _devSelfTest = true;
             }
             _autoPlay = _devAutoPlay;
             if (!string.IsNullOrEmpty(_devShotsDir))
@@ -360,6 +367,7 @@ namespace LumenLeap
 
         public void NotifyRunFinished(RunnerGame runner, ResultData result)
         {
+            LogResult("finished", runner, result);
             if (State != AppState.Playing) return;
             State = AppState.Result;
             Cursor.visible = true;
@@ -369,11 +377,22 @@ namespace LumenLeap
 
         public void NotifyRunFailed(RunnerGame runner, ResultData result)
         {
+            LogResult("failed", runner, result);
             if (State != AppState.Playing) return;
             State = AppState.Result;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             Ui.ShowResult(result);
+        }
+
+        private void LogResult(string how, RunnerGame runner, ResultData result)
+        {
+            if (result == null) return;
+            Debug.Log(string.Format(
+                "[LumenLeap] Run{0} chart={1} autoplay={2} test={3} score={4} acc={5:0.0000} perfect={6} great={7} good={8} bad={9} miss={10} total={11} maxCombo={12} fullCombo={13} rank={14} failReason={15}",
+                how, result.chart != null ? result.chart.id : "?", runner != null && runner.IsAutoplay, result.isTest, result.score, result.accuracy,
+                result.perfect, result.great, result.good, result.bad, result.miss, result.totalNotes, result.maxCombo,
+                result.fullCombo, result.RankLetter, result.failReason));
         }
 
         // ==================================================================
@@ -474,6 +493,60 @@ namespace LumenLeap
         // Optional automated capture for documentation / QA
         // ==================================================================
 
+        /// <summary>--selftest: deterministic checks of the pure v2 judgement / score / edge-fall rules in the built player.</summary>
+        private void RunSelfTest()
+        {
+            int pass = 0, fail = 0;
+            Action<bool, string> check = (cond, name) =>
+            {
+                if (cond) pass++;
+                else { fail++; Debug.LogError("[LumenLeap] SelfTest FAIL " + name); }
+            };
+
+            check(RunnerGame.V2Tier(0f, 0.050f, false) == 0, "same lane 50ms perfect");
+            check(RunnerGame.V2Tier(0f, 0.061f, false) == 1, "same lane 61ms great");
+            check(RunnerGame.V2Tier(0f, 0.101f, false) == 2, "same lane 101ms good");
+            check(RunnerGame.V2Tier(0f, 0.161f, false) == 3, "same lane 161ms bad");
+            check(RunnerGame.V2Tier(0f, 0.181f, false) == -1, "same lane 181ms reject");
+            check(RunnerGame.V2Tier(0f, 0.060f, false) == 0, "same lane 60ms boundary perfect");
+            check(RunnerGame.V2Tier(0f, 0.100f, false) == 1, "same lane 100ms boundary great");
+            check(RunnerGame.V2Tier(0f, 0.160f, false) == 2, "same lane 160ms boundary good");
+            check(RunnerGame.V2Tier(0f, 0.180f, false) == 3, "same lane 180ms boundary bad");
+
+            float near = ChartData.LaneWidth * 0.5f + ChartData.LaneWidth / 3f;
+            check(RunnerGame.V2Tier(near - 0.01f, 0.0405f, false) == 1, "adjacent inner edge 40.5ms great");
+            check(RunnerGame.V2Tier(near - 0.01f, 0.081f, false) == 2, "adjacent inner edge 81ms good");
+            check(RunnerGame.V2Tier(near - 0.01f, 0.121f, false) == 3, "adjacent inner edge 121ms bad");
+            check(RunnerGame.V2Tier(near - 0.01f, 0.179f, false) == 3, "adjacent bad holds 180ms");
+            check(RunnerGame.V2Tier(near - 0.01f, 0.181f, false) == -1, "adjacent 181ms reject");
+            check(RunnerGame.V2Tier(near + 0.05f, 0.001f, false) == -1, "too far away reject");
+            float mid = ChartData.LaneWidth * 0.5f + ChartData.LaneWidth / 6f;
+            check(RunnerGame.V2Tier(mid, 0.049f, false) == 0, "mid adjacent 49ms perfect");
+            check(RunnerGame.V2Tier(mid, 0.052f, false) == 1, "mid adjacent 52ms great");
+            check(RunnerGame.V2Tier(mid, 0.091f, false) == 2, "mid adjacent 91ms good");
+            check(RunnerGame.V2Tier(mid, 0.141f, false) == 3, "mid adjacent 141ms bad");
+
+            check(RunnerGame.V2Tier(0f, 0.050f, true) == 1, "wrong colour perfect->great");
+            check(RunnerGame.V2Tier(0f, 0.070f, true) == 2, "wrong colour great->good");
+            check(RunnerGame.V2Tier(0f, 0.110f, true) == 3, "wrong colour good->bad");
+            check(RunnerGame.V2Tier(0f, 0.170f, true) == 3, "wrong colour bad stays bad");
+
+            check(!RunnerGame.V2OutOfTrack(5.99f, 3, 7), "edge 5.99 supported");
+            check(RunnerGame.V2OutOfTrack(6.02f, 3, 7), "edge 6.02 falls");
+            check(!RunnerGame.V2OutOfTrack(-5.99f, 3, 7), "left edge -5.99 supported");
+            check(RunnerGame.V2OutOfTrack(-6.02f, 3, 7), "left edge -6.02 falls");
+            check(!RunnerGame.V2OutOfTrack(6.0f, 0, 10), "11-lane edge 6 still supported");
+            check(RunnerGame.V2OutOfTrack(12.02f, 0, 10), "11-lane edge 12.02 falls");
+
+            check(RunnerGame.ComputeV2Score(168, 1, 1, 0, 0) == 5952, "score one perfect of 168 = 5952");
+            check(RunnerGame.ComputeV2Score(168, 168, 168, 0, 0) == 1000000, "score all perfect = 1,000,000");
+            check(RunnerGame.ComputeV2Score(100, 27, 23, 15, 8) == 395400, "score mixed sample = 395400");
+            check(RunnerGame.ComputeV2Score(10, 10, 10, 0, 0) == 1000000, "score cap");
+
+            Debug.Log("[LumenLeap] SelfTest " + (fail == 0 ? "PASS" : "FAIL") + " " + pass + "/" + (pass + fail));
+            Application.Quit(fail == 0 ? 0 : 1);
+        }
+
         private IEnumerator Capture(string name, float delay = 0f)
         {
             if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
@@ -500,13 +573,23 @@ namespace LumenLeap
                 yield return Capture("shot_" + (++idx).ToString("00") + "_editor");
                 EnterMenu();
                 yield return new WaitForSecondsRealtime(0.5f);
+                OpenSettings();
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return Capture("shot_" + (++idx).ToString("00") + "_settings");
+                CloseOverlay();
+                yield return new WaitForSecondsRealtime(0.3f);
                 _autoPlay = true;
                 StartGame(SelectedChart, false, 0f, true);
             }
             // wait for gameplay and result moments
             if (State == AppState.Playing)
             {
-                yield return new WaitForSecondsRealtime(8.0f);
+                float spb = SelectedChart != null ? SelectedChart.SecondsPerBeat : 0.5f;
+                yield return new WaitForSecondsRealtime(0.35f);
+                yield return Capture("shot_" + (++idx).ToString("00") + "_countdown");
+                yield return new WaitForSecondsRealtime(Mathf.Max(0.1f, 4f * spb - 0.35f + spb * 1.05f));
+                yield return Capture("shot_" + (++idx).ToString("00") + "_hold");
+                yield return new WaitForSecondsRealtime(Mathf.Max(0.1f, 8f - 4f * spb - spb * 1.05f));
                 yield return Capture("shot_" + (++idx).ToString("00") + "_gameplay_a");
                 yield return new WaitForSecondsRealtime(13.0f);
                 yield return Capture("shot_" + (++idx).ToString("00") + "_gameplay_b");

@@ -111,6 +111,10 @@ namespace LumenLeap
         public float baseY;
         public float phase;
         public Color mainColor;
+        public HoldData hold;      // non-null => this crystal is the head of a red/blue HOLD
+        public int holdSide = -1;
+        public int holdKind = -1;
+        public Transform ribbon;   // the long glowing band that runs from the held head towards the tail
     }
 
     /// <summary>Pulsing arrows sitting on top of a jump pad tile.</summary>

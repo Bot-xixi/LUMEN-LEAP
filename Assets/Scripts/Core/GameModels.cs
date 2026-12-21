@@ -298,7 +298,6 @@ namespace LumenLeap
         public float music = 0.84f;      // 0 .. 1
         public float sfx = 0.86f;        // 0 .. 1
         public float offsetMs = 0f;      // -120 .. 120
-        public float shake = 1f;         // 0 or 1
         public float runSpeed = 1f;      // 0.60 .. 1.60, sampled at run start
 
         public float OffsetSec => offsetMs * 0.001f;

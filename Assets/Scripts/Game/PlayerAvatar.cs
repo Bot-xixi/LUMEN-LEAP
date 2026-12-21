@@ -21,6 +21,10 @@ namespace LumenLeap
         public const float BackBodyDrop = -0.104f;    // 20 sprite px in world units
         /// <summary>True only for the menu stage: front-facing portrait showcase, never runs backwards.</summary>
         public bool FrontShowcase = false;
+        /// <summary>0 freezes the pose clock (static countdown scene); 1 is the normal animation rate.</summary>
+        public float AnimSpeed = 1f;
+        /// <summary>+1 falls to the runner's left, -1 to the right (v2 outward slide).</summary>
+        public float FallRotSign = 1f;
         private const float RestLeft = 24f;
         private const float RestRight = -24f;
         // Forward/depth slash: blades sweep INWARD toward the front and are foreshortened,
@@ -166,7 +170,7 @@ namespace LumenLeap
 
         private void Update()
         {
-            float dt = Time.deltaTime;
+            float dt = Time.deltaTime * AnimSpeed;
             _animTime += dt;
             _modeTime += dt;
             _sway = Mathf.Lerp(_sway, 0f, 1f - Mathf.Exp(-dt * 16f));
@@ -237,7 +241,7 @@ namespace LumenLeap
                         SetBodySprite("fish_back_jump");
                         break;
                     case AvatarMode.Run:
-                        SetBodySprite("fish_back_run_" + (Mathf.FloorToInt(_animTime * 11f) & 3));
+                        SetBodySprite("fish_back_run_" + (Mathf.FloorToInt(_animTime * 16f) & 7));
                         bob = Mathf.Abs(Mathf.Sin(_animTime * 17.27f)) * 0.035f;
                         break;
                     default:
@@ -251,7 +255,7 @@ namespace LumenLeap
             float rotZ = _sway * 32f;
             if (_mode == AvatarMode.Fall)
             {
-                rotZ = -32f * Mathf.Clamp01(_modeTime * 1.35f) + Mathf.Sin(_animTime * 13f) * 5f;
+                rotZ = -32f * FallRotSign * Mathf.Clamp01(_modeTime * 1.35f) + Mathf.Sin(_animTime * 13f) * 5f;
             }
             else if (_mode == AvatarMode.Jump)
             {

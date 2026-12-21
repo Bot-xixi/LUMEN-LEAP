@@ -14,11 +14,13 @@ namespace LumenLeap
         {
             "◆ 蓝块\n左手 · 蓝刃", "◆ 红块\n右手 · 红刃", "◇ 双色和弦\n蓝 + 红",
             "× 擦除\n清光块/跳板", "▲ 跳板\n腾空 2 拍", "■ 实心砖\n保留地砖",
-            "□ 虚空\n踩空失败", "↓ 掉落砖\n会坠入深渊", "↑ 飞天砖\n会升上星海"
+            "□ 虚空\n踩空失败", "↓ 掉落砖\n会坠入深渊", "↑ 飞天砖\n会升上星海",
+            "▮ 蓝长条\n长按 · 1拍", "▮ 红长条\n长按 · 1拍"
         };
         private static readonly string[] ToolNames =
         {
-            "蓝刃光块", "红刃光块", "双色和弦", "擦除", "跳板", "实心砖", "虚空", "掉落砖", "飞天砖"
+            "蓝刃光块", "红刃光块", "双色和弦", "擦除", "跳板", "实心砖", "虚空", "掉落砖", "飞天砖",
+            "蓝色长条（HOLD）", "红色长条（HOLD）"
         };
         private static readonly string[] ToolDescs =
         {
@@ -30,12 +32,14 @@ namespace LumenLeap
             "把该格变为实心砖，可正常站立。",
             "清空该格地砖并移除其上的光块与跳板；踩到即失败。",
             "变成掉落砖：跑过之后会摇晃并坠入深渊。",
-            "变成飞天砖：跑过之后会旋转升入星海。"
+            "变成飞天砖：跑过之后会旋转升入星海。",
+            "放置 1 拍长的蓝色长条：按住左键并留在该列直到尾端；松手或移开会 MISS。只记 1 个音符。",
+            "放置 1 拍长的红色长条：按住右键并留在该列直到尾端；松手或移开会 MISS。只记 1 个音符。"
         };
         private static readonly Color[] ToolColors =
         {
             Palette.Cyan, Palette.Red, Palette.HotPink, Palette.Muted, Palette.Gold,
-            Palette.Cyan, Palette.H("#6C82BC"), Palette.Orange, Palette.Violet
+            Palette.Cyan, Palette.H("#6C82BC"), Palette.Orange, Palette.Violet, Palette.Cyan, Palette.Red
         };
 
         private GameApp _app;
@@ -57,9 +61,11 @@ namespace LumenLeap
 
         // ---- UI refs ----
         private RectTransform _root, _gridPanel, _gridContent, _gridVisuals, _playheadLine, _hoverRect, _leftPanel, _rightPanel;
+        private RectTransform _laneHeaderRoot;
         private EditorGridInput _gridInput;
         private InputField _titleField, _artistField;
         private Text _navTitle, _bpmText, _diffText, _countsTop, _infoStats, _zoomInfo, _positionInfo, _statusText;
+        private Text _extendLeftText, _extendRightText;
         private Text _toolInfoTitle, _toolInfoDesc;
         private Image _diffBg, _diffOutline, _playheadImg;
         private UiButtonFx _diffFx;
@@ -99,7 +105,7 @@ namespace LumenLeap
             _viewRowStart = 0;
             _zoomIndex = 2;
             _rowHeight = RowHeights[_zoomIndex];
-            _visibleRows = Mathf.Max(6, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
+            _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
             _undo.Clear();
             _previewing = false;
             _previewAudio = gameObject.AddComponent<AudioSource>();
@@ -218,7 +224,11 @@ namespace LumenLeap
             _diffFx = diffRt.gameObject.AddComponent<UiButtonFx>();
             _diffFx.Bind(diffBtn, _diffBg, Palette.PanelAlt);
 
-            _countsTop = Lbl(bar, "CountsTop", "", 992, 28, 380, 42, 19, Palette.Muted);
+            _countsTop = Lbl(bar, "CountsTop", "", 992, 28, 200, 42, 19, Palette.Muted);
+            var extendLeft = Btn(bar, "ExtendLeft", "左扩 0/3", 1200, 33, 78, 38, () => ExtendSide(true), BtnStyle.Ghost, 16);
+            _extendLeftText = extendLeft.transform.Find("Label") != null ? extendLeft.transform.Find("Label").GetComponent<Text>() : null;
+            var extendRight = Btn(bar, "ExtendRight", "右扩 0/3", 1284, 33, 88, 38, () => ExtendSide(false), BtnStyle.Ghost, 16);
+            _extendRightText = extendRight.transform.Find("Label") != null ? extendRight.transform.Find("Label").GetComponent<Text>() : null;
 
             Btn(bar, "BackButton", "返回", 1920 - 24 - 84, 26, 84, 46, BackToMenu, BtnStyle.Ghost, 22);
             Btn(bar, "TestButton", "▶ 试玩  F5", 1920 - 116 - 138, 24, 138, 48, StartTestPlay, BtnStyle.Primary, 23);
@@ -276,11 +286,7 @@ namespace LumenLeap
                 "<color=#3EDCFF>◆ 蓝刃</color>   <color=#FF4C70>◆ 红刃</color>   <color=#FFD35C>▲ 跳板</color>   <color=#8896BE>× 虚空</color>   <color=#FF9C4D>↓ 掉落</color>   <color=#9B7BFF>↑ 飞天</color>",
                 18, 10, 760, 24, 16, Palette.Muted, TextAnchor.MiddleRight);
 
-            for (int lane = 0; lane < 4; lane++)
-            {
-                var h = UiKit.TL(_gridPanel, "LaneHeader" + lane, 12 + RulerWidth + lane * LaneColWidth, 34, LaneColWidth, 20);
-                UiKit.AddText(h, "轨道 " + (lane + 1), 16, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            }
+            _laneHeaderRoot = UiKit.TL(_gridPanel, "LaneHeaders", 0, 0, 1120, 56);
 
             _gridContent = UiKit.TL(_gridPanel, "GridContent", 12, GridTop, GridWidth, GridHeight);
             var hit = _gridContent.gameObject.AddComponent<Image>();
@@ -316,11 +322,11 @@ namespace LumenLeap
                 int col = i % 3;
                 int row = i / 3;
                 float x = 18 + col * 122;
-                float y = 56 + row * 78;
-                var rt = UiKit.TL(_rightPanel, "Tool_" + i, x, y, 112, 68);
+                float y = 56 + row * 60;
+                var rt = UiKit.TL(_rightPanel, "Tool_" + i, x, y, 112, 56);
                 var bg = UiKit.Round(rt, Palette.PanelAlt, true);
                 var outline = UiKit.AddOutline(rt, new Color(0.24f, 0.33f, 0.58f, 0.8f));
-                var txt = UiKit.AddText(UiKit.Stretch(rt, "Label", 4, 2, 4, 4), ToolLabels[i], 19, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+                var txt = UiKit.AddText(UiKit.Stretch(rt, "Label", 3, 1, 3, 1), ToolLabels[i], 17, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
                 txt.lineSpacing = 0.98f;
                 var btn = rt.gameObject.AddComponent<Button>();
                 btn.targetGraphic = bg;
@@ -394,9 +400,10 @@ namespace LumenLeap
         {
             if (_countsTop == null) return;
             int notes = _chart.notes != null ? _chart.notes.Length : 0;
+            int holds = _chart.holds != null ? _chart.holds.Length : 0;
             int pads = _chart.pads != null ? _chart.pads.Length : 0;
-            int bars = Mathf.Max(1, Mathf.RoundToInt(_chart.lengthBeats / 4f));
-            _countsTop.text = "光块 " + notes + "   ·   跳板 " + pads + "   ·   " + bars + " 小节";
+            int lmin = _chart.LaneMin, lmax = _chart.LaneMax;
+            _countsTop.text = "光块 " + (notes + holds) + " · 跳板 " + pads + " · " + _chart.LaneCount + " 列";
             int drop = 0, fly = 0, gapCells = 0, gapRows = 0;
             int rows = Mathf.Min(_chart.RowCount, Mathf.CeilToInt(_chart.lengthBeats / _chart.rowStepBeats));
             for (int r = 0; r < rows; r++)
@@ -404,7 +411,7 @@ namespace LumenLeap
                 int m = _chart.MaskAtRow(r);
                 string fx = _chart.FxAt(r);
                 bool hasGap = false;
-                for (int l = 0; l < 4; l++)
+                for (int l = lmin; l <= lmax; l++)
                 {
                     if ((m & (1 << l)) == 0) { gapCells++; hasGap = true; }
                     else if (fx[l] == 'D') drop++;
@@ -416,11 +423,13 @@ namespace LumenLeap
             {
                 float sec = _chart.lengthBeats * 60f / Mathf.Max(1f, _chart.bpm);
                 _infoStats.text = Mathf.RoundToInt(_chart.bpm) + " BPM  ·  " + _chart.difficulty + "  ·  " + sec.ToString("0.0") + " 秒\n" +
-                    "光块 " + notes + "  ·  跳板 " + pads + "  ·  共 " + rows + " 行\n" +
-                    "空心砖格 " + gapCells + "（" + gapRows + " 行）\n" +
-                    "掉落砖 " + drop + "  ·  飞天砖 " + fly;
+                    "光块 " + notes + " + 长条 " + holds + " · 跳板 " + pads + "\n" +
+                    _chart.LaneCount + " 列（左扩 " + _chart.ClampedLeft + " / 右扩 " + _chart.ClampedRight + "，上限 11）\n" +
+                    "掉落 " + drop + " · 飞天 " + fly + " · 空心格 " + gapCells;
             }
             if (_zoomInfo != null) _zoomInfo.text = "网格行高 " + Mathf.RoundToInt(_rowHeight) + " px  ·  显示 " + _visibleRows + " 行";
+            if (_extendLeftText != null) _extendLeftText.text = "左扩 " + _chart.ClampedLeft + "/3";
+            if (_extendRightText != null) _extendRightText.text = "右扩 " + _chart.ClampedRight + "/3";
             UpdatePositionInfo();
         }
 
@@ -483,6 +492,19 @@ namespace LumenLeap
             _gridInput.rect = _gridContent;
             float rowH = _rowHeight;
             float gridH = GridHeight;
+            int lmin = _chart.LaneMin, lmax = _chart.LaneMax, cols = _chart.LaneCount;
+            float colW = (GridWidth - RulerWidth) / Mathf.Max(1, cols);
+
+            // v2 lane headers follow the chart's dynamic 3..11 column range
+            if (_laneHeaderRoot != null)
+            {
+                UiKit.DestroyChildren(_laneHeaderRoot);
+                for (int i = 0; i < cols; i++)
+                {
+                    var h = UiKit.TL(_laneHeaderRoot, "LaneHeader" + i, 12 + RulerWidth + i * colW, 34, colW, 20);
+                    UiKit.AddText(h, "轨道 " + (i + 1) + (lmin + i == 3 ? " ●中" : ""), 16, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
+            }
 
             // ruler background
             var rulerBg = UiKit.TL(_gridVisuals, "RulerBg", 0, 0, RulerWidth, gridH);
@@ -514,17 +536,18 @@ namespace LumenLeap
 
                 int mask = _chart.MaskAtRow(row);
                 string fx = _chart.FxAt(row);
-                for (int lane = 0; lane < 4; lane++)
+                for (int lane = lmin; lane <= lmax; lane++)
                 {
-                    float cx = RulerWidth + lane * LaneColWidth + 3f;
+                    float cx = RulerWidth + (lane - lmin) * colW + 3f;
                     float cy = y + 2f;
-                    float cw = LaneColWidth - 6f;
+                    float cw = colW - 6f;
                     float ch = rowH - 4f;
                     var cell = UiKit.TL(_gridVisuals, "Cell", cx, cy, cw, ch);
                     bool present = (mask & (1 << lane)) != 0;
                     char f = fx[lane];
                     bool hasPad = _chart.PadAt(row, lane);
                     List<NoteData> cellNotes = _chart.NotesInRow(row, lane);
+                    cellNotes.Sort((a, b) => a.color.CompareTo(b.color));
                     Color fill, border;
                     if (!present)
                     {
@@ -597,6 +620,25 @@ namespace LumenLeap
                             }
                         }
                     }
+
+                    // v2 HOLD cells: a colored bar + "长条 N拍" marker (bar sits above the note icon)
+                    if (_chart.holds != null)
+                    {
+                        float lo = _chart.BeatOfRow(row) - 0.0001f;
+                        float hi = _chart.BeatOfRow(row + 1) - 0.0001f;
+                        for (int hi2 = 0; hi2 < _chart.holds.Length; hi2++)
+                        {
+                            var hh = _chart.holds[hi2];
+                            if (hh == null || hh.lane != lane || hh.beat < lo || hh.beat >= hi) continue;
+                            Color hc = hh.color == 0 ? Palette.Cyan : Palette.Red;
+                            float bw = Mathf.Min(20f, cw * 0.4f);
+                            var hbar = UiKit.TL(cell, "HoldBar", cw * 0.5f - bw * 0.5f, ch * 0.24f, bw, Mathf.Max(18f, rowH - 16f));
+                            UiKit.Round(hbar, new Color(hc.r, hc.g, hc.b, 0.55f), false);
+                            UiKit.AddOutline(hbar, hc);
+                            var hlbl = UiKit.BL(cell, "HoldLbl", 4f, 1f, Mathf.Min(cw - 8f, 82f), 18f);
+                            UiKit.AddText(hlbl, "长条 " + (hh.lengthBeats > 0f ? hh.lengthBeats : 1f) + "拍", 12, hc, TextAnchor.MiddleLeft, FontStyle.Bold);
+                        }
+                    }
                 }
             }
 
@@ -624,8 +666,10 @@ namespace LumenLeap
             row = -1; lane = -1; vr = -1;
             if (local.x < RulerWidth) return false;
             vr = Mathf.FloorToInt(-local.y / _rowHeight);
-            lane = Mathf.FloorToInt((local.x - RulerWidth) / LaneColWidth);
-            if (vr < 0 || vr >= _visibleRows || lane < 0 || lane >= 4) return false;
+            float colW = (GridWidth - RulerWidth) / Mathf.Max(1, _chart.LaneCount);
+            int col = Mathf.FloorToInt((local.x - RulerWidth) / colW);
+            if (vr < 0 || vr >= _visibleRows || col < 0 || col >= _chart.LaneCount) return false;
+            lane = _chart.LaneMin + col;
             row = _viewRowStart + vr;
             return row >= 0 && row < _chart.RowCount;
         }
@@ -640,8 +684,9 @@ namespace LumenLeap
                 return;
             }
             _hoverRect.gameObject.SetActive(true);
-            _hoverRect.sizeDelta = new Vector2(LaneColWidth - 4f, _rowHeight - 4f);
-            _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * LaneColWidth + 2f, -(vr * _rowHeight + 2f));
+            float colW = (GridWidth - RulerWidth) / Mathf.Max(1, _chart.LaneCount);
+            _hoverRect.sizeDelta = new Vector2(colW - 4f, _rowHeight - 4f);
+            _hoverRect.anchoredPosition = new Vector2(RulerWidth + (lane - _chart.LaneMin) * colW + 2f, -(vr * _rowHeight + 2f));
         }
 
         public void EditorPointerExit()
@@ -832,6 +877,20 @@ namespace LumenLeap
                 msg = "已设为飞天砖：跑过之后旋转升入星海。";
                 msgCol = Palette.Violet;
             }
+            else if (_tool == 9 || _tool == 10) // v2 HOLD brushes (1 beat long)
+            {
+                int color = _tool == 10 ? 1 : 0;
+                float len = 1.0f;
+                RemoveNotesInCell(row, lane);
+                int r1 = Mathf.Min(_chart.RowCount - 1, row + Mathf.RoundToInt(len / _chart.rowStepBeats) - 1);
+                for (int r = row; r <= r1; r++) EnsureTileSolid(r, lane);
+                var hl = new List<HoldData>(_chart.holds ?? new HoldData[0]);
+                hl.Add(new HoldData { beat = beat, lane = lane, color = color, lengthBeats = len, height = 1.32f });
+                _chart.holds = hl.ToArray();
+                msgCol = color == 0 ? Palette.Cyan : Palette.Red;
+                msg = "已放置" + (color == 0 ? "蓝" : "红") + "色长条：第 " + beat.ToString("0.0") + " 拍起，" + len +
+                    " 拍（" + (r1 - row + 1) + " 格）；按住" + (color == 0 ? "左" : "右") + "键并留在本列，松手或移开会 MISS。";
+            }
             _isDirty = true;
             AfterChartEdited(msg, msgCol);
         }
@@ -872,6 +931,21 @@ namespace LumenLeap
                 list.Add(n);
             }
             if (removed) _chart.notes = list.ToArray();
+
+            // v2: placing/erasing a normal note in a cell also removes a HOLD that starts in that cell.
+            if (_chart.holds != null && _chart.holds.Length > 0)
+            {
+                var hl = new List<HoldData>();
+                int before = _chart.holds.Length;
+                for (int i = 0; i < _chart.holds.Length; i++)
+                {
+                    var h = _chart.holds[i];
+                    if (h == null) continue;
+                    if (h.lane == lane && h.beat >= lo && h.beat < hi) { removed = true; continue; }
+                    hl.Add(h);
+                }
+                if (hl.Count != before) _chart.holds = hl.ToArray();
+            }
             return removed;
         }
 
@@ -910,6 +984,24 @@ namespace LumenLeap
                 if (n == null || n.height >= 1.9f) continue;
                 int r = _chart.RowOfBeat(n.beat);
                 if (r >= 0 && r < _chart.RowCount) _chart.rows[r].mask |= (1 << n.lane);
+            }
+            // v2: every cell covered by a HOLD stays solid, with a plain 'S' fx.
+            if (_chart.holds != null)
+            {
+                for (int i = 0; i < _chart.holds.Length; i++)
+                {
+                    var h = _chart.holds[i];
+                    if (h == null) continue;
+                    h.height = 1.32f;
+                    float len = h.lengthBeats > 0.01f ? h.lengthBeats : 1f;
+                    int r0 = _chart.RowOfBeat(h.beat);
+                    int r1 = _chart.RowOfBeat(h.beat + len - 0.0001f);
+                    for (int r = Mathf.Max(0, r0); r <= r1 && r < _chart.RowCount; r++)
+                    {
+                        _chart.rows[r].mask |= (1 << h.lane);
+                        SetFx(r, h.lane, 'S');
+                    }
+                }
             }
         }
 
@@ -956,6 +1048,38 @@ namespace LumenLeap
             RedrawGrid();
             bool usesSong = Mathf.Abs(_chart.bpm - _chart.sourceBpm) <= 0.01f && !string.IsNullOrEmpty(_chart.audioName);
             SetStatus("BPM 已设为 " + newBpm + "。" + (usesSong ? "试听/试玩将使用原曲。" : "与原曲速度不同，试听与试玩会改用节拍器。"), Palette.Gold);
+        }
+
+        /// <summary>v2: extend the active grid by one column on the left or right (max 3 per side).</summary>
+        private void ExtendSide(bool left)
+        {
+            if (_chart == null) return;
+            int cur = left ? _chart.ClampedLeft : _chart.ClampedRight;
+            if (cur >= 3)
+            {
+                SetStatus(left ? "左侧已扩展到上限 3 列（总计最多 11 列）。" : "右侧已扩展到上限 3 列（总计最多 11 列）。", Palette.Gold);
+                return;
+            }
+            StopPreview(false, false);
+            PushUndo();
+            if (left) _chart.leftExtra = cur + 1; else _chart.rightExtra = cur + 1;
+            _chart.EnsureRowBuffer();
+            int am = _chart.ActiveMask();
+            int newLane = left ? _chart.LaneMin : _chart.LaneMax;
+            for (int r = 0; r < _chart.RowCount; r++)
+            {
+                var row = _chart.rows[r];
+                if (row == null) continue;
+                row.mask &= am;
+                row.mask |= (1 << newLane);
+                char[] a = _chart.FxAt(r).ToCharArray();
+                a[newLane] = 'S';
+                row.fx = new string(a);
+            }
+            _viewRowStart = Mathf.Clamp(_viewRowStart, 0, MaxViewStart);
+            _isDirty = true;
+            RefreshEverything();
+            SetStatus("已在" + (left ? "左" : "右") + "侧扩展 1 列：当前 " + _chart.LaneCount + " 列（左扩 " + _chart.ClampedLeft + "/3，右扩 " + _chart.ClampedRight + "/3）。注意最外列之外没有护栏，滑出去会坠入虚空。", Palette.Cyan);
         }
 
         private static readonly string[] DiffNames = { "轻松", "标准", "困难", "自定义" };
@@ -1037,7 +1161,7 @@ namespace LumenLeap
             if (newIndex == _zoomIndex) return;
             _zoomIndex = newIndex;
             _rowHeight = RowHeights[_zoomIndex];
-            _visibleRows = Mathf.Max(6, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
+            _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
             int playRow = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats);
             _viewRowStart = Mathf.Clamp(playRow - _visibleRows / 3, 0, MaxViewStart);
             RedrawGrid();
@@ -1100,7 +1224,7 @@ namespace LumenLeap
                 _chart.EnsureDefaults();
                 _chart.EnsureRowBuffer();
                 RecalculateNoteHeights();
-                _chart.noteCount = _chart.notes.Length;
+                _chart.noteCount = _chart.notes.Length + (_chart.holds != null ? _chart.holds.Length : 0);
                 _chart.padCount = _chart.pads.Length;
                 string path = SaveSystem.SaveCustom(_chart);
                 _chart.isBuiltIn = false;
