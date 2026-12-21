@@ -17,7 +17,7 @@ namespace LumenLeap
         HowToOverlay
     }
 
-    public enum Judgement { Perfect, Great, Good, Miss }
+    public enum Judgement { Perfect, Great, Good, Bad, Miss }
 
     [Serializable]
     public class RowData
@@ -40,6 +40,16 @@ namespace LumenLeap
     {
         public float beat;
         public int lane;
+    }
+
+    [Serializable]
+    public class HoldData
+    {
+        public float beat;
+        public int lane;
+        public int color;
+        public float lengthBeats = 1f;
+        public float height = 1.32f;
     }
 
     [Serializable]
@@ -66,13 +76,29 @@ namespace LumenLeap
         public RowData[] rows = new RowData[0];
         public NoteData[] notes = new NoteData[0];
         public PadData[] pads = new PadData[0];
+        public HoldData[] holds = new HoldData[0];
+        public int format = 0;
+        public int leftExtra = 0;
+        public int rightExtra = 0;
 
         [NonSerialized] public bool isBuiltIn;
         [NonSerialized] public string filePath;
 
         public const float LaneWidth = 2f;
         public const float RowDepth = 2f;
-        public const int LaneCount = 4;
+        public const int CenterLane = 5;
+        public const int MaxLanes = 11;
+        public int ClampedLeft => Mathf.Clamp(leftExtra, 0, 3);
+        public int ClampedRight => Mathf.Clamp(rightExtra, 0, 3);
+        public int LaneMin => 3 - ClampedLeft;
+        public int LaneMax => 7 + ClampedRight;
+        public int LaneCount => LaneMax - LaneMin + 1;
+        public int ActiveMask()
+        {
+            int m = 0; for (int l = LaneMin; l <= LaneMax; l++) m |= 1 << l; return m;
+        }
+        public string DefaultFx() { return "SSSSSSSSSSS"; }
+        public static float LaneCenterX(int lane) => (lane - CenterLane) * LaneWidth;
 
         public void EnsureDefaults()
         {
@@ -84,10 +110,46 @@ namespace LumenLeap
             if (rows == null) rows = new RowData[0];
             if (notes == null) notes = new NoteData[0];
             if (pads == null) pads = new PadData[0];
+            if (holds == null) holds = new HoldData[0];
             if (string.IsNullOrEmpty(colorHex)) colorHex = "#3EDCFF";
             if (string.IsNullOrEmpty(difficulty)) difficulty = "自定义";
             if (string.IsNullOrEmpty(difficultyKey)) difficultyKey = "custom";
+            if (format < 2)
+            {
+                // legacy 4-lane -> v2 11-slot coordinate: old lanes 0..3 -> 3..6, lane 7 solid; notes/pads +3.
+                leftExtra = 0; rightExtra = 0;
+                for (int r = 0; r < rows.Length; r++)
+                {
+                    var row = rows[r] ?? new RowData();
+                    rows[r] = row;
+                    int om = row.mask; string of = string.IsNullOrEmpty(row.fx) ? "SSSS" : row.fx.PadRight(4, 'S');
+                    int nm = 0; var nf = DefaultFx().ToCharArray();
+                    for (int l = 0; l < 4; l++) if ((om & (1 << l)) != 0) { nm |= 1 << (l + 3); nf[l + 3] = of[l]; }
+                    nm |= 1 << 7;
+                    row.mask = nm; row.fx = new string(nf);
+                }
+                for (int i = 0; i < notes.Length; i++) if (notes[i] != null) notes[i].lane += 3;
+                for (int i = 0; i < pads.Length; i++) if (pads[i] != null) pads[i].lane += 3;
+                var hs = new List<HoldData>(holds ?? new HoldData[0]);
+                hs.Add(new HoldData { beat = 1f, lane = CenterLane, color = 0, lengthBeats = 2f, height = 1.32f });
+                hs.Add(new HoldData { beat = 4f, lane = CenterLane, color = 1, lengthBeats = 2f, height = 1.32f });
+                holds = hs.ToArray();
+                format = 2;
+            }
+            leftExtra = Mathf.Clamp(leftExtra, 0, 3); rightExtra = Mathf.Clamp(rightExtra, 0, 3);
+            for (int i = 0; i < holds.Length; i++)
+            {
+                if (holds[i] == null) continue;
+                if (holds[i].lengthBeats <= 0.01f) holds[i].lengthBeats = 1f;
+                if (holds[i].height <= 0.01f) holds[i].height = 1.32f;
+            }
             EnsureRowBuffer();
+            for (int r = 0; r < rows.Length; r++)
+            {
+                if (rows[r] == null) rows[r] = new RowData { mask = ActiveMask(), fx = DefaultFx() };
+                if (string.IsNullOrEmpty(rows[r].fx)) rows[r].fx = DefaultFx();
+                if (rows[r].fx.Length < 11) rows[r].fx = rows[r].fx.PadRight(11, 'S'); else if (rows[r].fx.Length > 11) rows[r].fx = rows[r].fx.Substring(0, 11);
+            }
         }
 
         public void EnsureRowBuffer()
@@ -105,7 +167,7 @@ namespace LumenLeap
                 }
                 else
                 {
-                    rows[i] = new RowData { mask = 15, fx = "SSSS" };
+                    rows[i] = new RowData { mask = ActiveMask(), fx = DefaultFx() };
                 }
             }
         }
@@ -128,22 +190,22 @@ namespace LumenLeap
 
         public int MaskAtRow(int row)
         {
-            if (rows == null || row < 0 || row >= rows.Length) return 15;
+            if (rows == null || row < 0 || row >= rows.Length) return ActiveMask();
             return rows[row].mask;
         }
 
         public string FxAt(int row)
         {
-            if (rows == null || row < 0 || row >= rows.Length || rows[row] == null) return "SSSS";
+            if (rows == null || row < 0 || row >= rows.Length || rows[row] == null) return DefaultFx();
             var f = rows[row].fx;
-            if (string.IsNullOrEmpty(f)) return "SSSS";
-            if (f.Length < 4) f = f.PadRight(4, 'S');
+            if (string.IsNullOrEmpty(f)) return DefaultFx();
+            if (f.Length < 11) f = f.PadRight(11, 'S');
             return f;
         }
 
         public bool HasTile(int row, int lane)
         {
-            if (lane < 0 || lane >= LaneCount) return false;
+            if (lane < LaneMin || lane > LaneMax) return false;
             return (MaskAtRow(row) & (1 << lane)) != 0;
         }
 
@@ -211,7 +273,7 @@ namespace LumenLeap
             for (int r = 0; r < rows.Length; r++)
             {
                 int m = rows[r] != null ? rows[r].mask : 0;
-                for (int l = 0; l < 4; l++) if ((m & (1 << l)) == 0) gaps++;
+                for (int l = LaneMin; l <= LaneMax; l++) if ((m & (1 << l)) == 0) gaps++;
             }
             return gaps;
         }
@@ -222,7 +284,7 @@ namespace LumenLeap
             if (rows == null) return 0;
             for (int r = 0; r < rows.Length; r++)
             {
-                if (rows[r] != null && rows[r].mask != 15) gaps++;
+                if (rows[r] != null && rows[r].mask != ActiveMask()) gaps++;
             }
             return gaps;
         }
@@ -237,6 +299,7 @@ namespace LumenLeap
         public float sfx = 0.86f;        // 0 .. 1
         public float offsetMs = 0f;      // -120 .. 120
         public float shake = 1f;         // 0 or 1
+        public float runSpeed = 1f;      // 0.60 .. 1.60, sampled at run start
 
         public float OffsetSec => offsetMs * 0.001f;
     }
@@ -251,7 +314,7 @@ namespace LumenLeap
         public int score;
         public float accuracy; // 0..1
         public int maxCombo;
-        public int perfect, great, good, miss;
+        public int perfect, great, good, bad, miss;
         public int totalNotes;
         public int derivedRank; // 0 S, 1 A, 2 B, 3 C, 4 D, 5 F
         public bool newBest;
@@ -301,8 +364,12 @@ namespace LumenLeap
         public const string GameTitleEn = "LUMEN LEAP";
         public const string Version = "1.0.0";
         public const float PerfectWindow = 0.060f;
-        public const float GreatWindow = 0.112f;
-        public const float GoodWindow = 0.170f;
+        public const float GreatWindow = 0.100f;
+        public const float GoodWindow = 0.160f;
+        public const float BadWindow = 0.180f;
+        public const int FullScore = 1000000;
+        public const int MaxComboScore = 50000;
+        public const int MaxAccuracyScore = 950000;
         public const float BaseMoveSpeed = 10f; // units/s at sensitivity 1.0; one lane is 2 units
         public const int ScorePerfect = 1000;
         public const int ScoreGreat = 700;
