@@ -3,7 +3,7 @@
 > 双刃音游 · 踏光而行  
 > 一款以 **Unity 2022.3 LTS** 为目标的四轨节奏跑酷游戏：Q 版蓝发鲸鱼娘手持蓝、红两柄短光剑，在会消失的空中地砖上随 BPM 疾奔。
 
-![主菜单](Screenshots/01_menu.png)
+![窗口版主菜单](Screenshots/11_window_edition.png)
 
 ---
 
@@ -15,24 +15,28 @@
 | 运行时 C# 与编辑器构建 C#（共 3 组配置） | ✅ 通过 **Unity 2022.3.56f1 自带 Roslyn** 编译，0 诊断（见 [Docs/compile_check.txt](Docs/compile_check.txt)） |
 | 内置谱面可玩性验证 | ✅ 3 首全部通过机器人全曲验证（见 [Docs/chart_validation.json](Docs/chart_validation.json)） |
 | **Unity 可执行文件 / Play Mode 实机运行** | ⚠️ **未生成**：本机没有已激活的 Unity 许可证，Unity Editor 在启动阶段被官方许可组件拦截（`No valid Unity Editor license found`） |
-| 可立即游玩的浏览器试玩版 | ✅ [Preview/index.html](Preview/index.html)（与 Unity 工程共用同一批原始美术、WAV 与谱面，独立实现了同一套玩法与制谱器） |
+| **可立即运行的窗口版**（`WINDOW EDITION`） | ✅ **双击根目录 `LumenLeap.lnk` 或 `鲸跃光轨.lnk`**（`StartPreview.bat` 同）：打开独立 1600×900 应用窗口，只有标题栏，没有浏览器标签页/地址栏；实测 1538×865 内容区、16:9。底层为系统 Edge 的 app 窗口模式，**仍不是 Unity 构建** |
+| 可选的浏览器预览 | ✅ [Preview/index.html](Preview/index.html)（与 Unity 工程共用同一批原始美术、WAV 与谱面；同一套玩法与制谱器。窗口版也加载这份预览页并带 `?appwin=1`，因此菜单标签显示 `WINDOW EDITION`） |
 | 自动化玩法验收 | ✅ 在浏览器试玩版上完成：三首曲目全曲 Autoplay 全 Perfect / Full Combo；人工左右键、错手、MISS、坠空、暂停、设置、制谱器闭环均通过（[Docs/QA_REPORT.md](Docs/QA_REPORT.md)） |
-| 角色贴图改版（2026-12-21） | ✅ 直接抠用用户提供的 Q 版鲸鱼娘三视图（正面），更新待机/奔跑/跳跃/挥砍/失衡精灵、头像、图标与界面文案；光剑已明显缩短（见下文「角色与美术」） |
+| 角色贴图改版（2026-12-21） | ✅ 直接抠用用户提供的 Q 版鲸鱼娘三视图：正面用于主菜单待机展示，**背面用于第三人称游戏内奔跑**；头像/图标/文案同步，光剑已明显缩短（见「角色与美术」） |
 
 > **为什么没有 Unity exe？** 这台机器原先没有 Unity。我安装了官方 Unity 2022.3.56f1（`D:\Unity\2022.3.56f1`），但启动 `Unity.exe -batchmode` 时许可客户端返回：`No valid Unity Editor license found. Please activate your license.`。许可证需要 Unity 账号登录/激活，属于账号凭据范围，不能也不应绕过。  
 > 你只需在 Unity Hub 登录并激活一个免费的 **Unity Personal** 许可证，再双击 `BuildWindows.bat`（或见下文）即可生成播放器。工程本身无需重新配置。
 
-**重要：** 本文档中的截图来自浏览器试玩版，不是 Unity 构建产物。两者共用素材/谱面/规则，但渲染实现不同（Unity 使用 3D 网格 + SpriteRenderer + 自定义 Shader；试玩版使用 Canvas 2D 伪 3D 渲染）。Unity 运行时的最终画面与手感仍需在激活许可证后做一次实机确认。
+**重要：** 可立即运行的版本（窗口版 / 浏览器预览）**不是 Unity 构建产物**。它沿用与 Unity 工程相同的素材/谱面/规则，但渲染实现不同（Unity 使用 3D 网格 + SpriteRenderer + 自定义 Shader；窗口版加载的是 Canvas 2D 伪 3D 预览页）。窗口版用 Windows 快捷方式启动系统 Edge 的应用窗口模式（独立 1600×900 窗口，无标签页与地址栏；`Tools/window_launcher/README.md`）。Unity 运行时的最终画面与手感仍需激活许可证后做实机确认。
 
 ---
 
-## 立即试玩（无需安装）
+## 立即运行窗口版（无需安装）
 
-1. 双击根目录的 **`StartPreview.bat`**（或直接打开 `Preview/index.html`，推荐 Edge / Chrome）。
-2. 不需要联网、不需要起服务器。第一次点击页面后音乐即可播放。
-3. 菜单：开始演奏 / 选择曲目 / 制谱工坊 / 玩法说明 / 设置。
+1. 双击根目录的 **`LumenLeap.lnk`**（或中文名 **`鲸跃光轨.lnk`** / `StartPreview.bat`）。
+2. 会打开一个独立的 **1600×900 游戏窗口**（Edge/Chrome 的 app 模式：只有标题栏，**没有标签页、没有地址栏**），菜单标签显示 `WINDOW EDITION`；首次启动约 1–5 秒。
+3. 窗口使用项目目录下独立配置 `.window_profile`，不干扰日常浏览器的标签与登录状态。**不需要联网**、不需要起服务器。第一次点击页面后音乐即可播放。
+4. 菜单：开始演奏 / 选择曲目 / 制谱工坊 / 玩法说明 / 设置。
 
-试玩版支持：
+> 想用普通浏览器调试时仍可直接打开 `Preview/index.html`（此时菜单标签是 `BROWSER PREVIEW`）。如果移动了工程目录，运行 `powershell -ExecutionPolicy Bypass -File Tools/window_launcher/create_shortcuts.ps1` 重建快捷方式即可。
+
+窗口版/试玩版支持：
 
 - 三首内置曲目：`霓虹起跑`（112 BPM）、`鲸跃光轨`（128 BPM）、`超频星海`（150 BPM）
 - 键盘 `A / D` 或方向键横移，鼠标左键蓝刃、右键红刃
@@ -189,6 +193,7 @@ Unity 版：主菜单 →「制谱工坊」，或在选曲界面按「在制谱�
 ├─ Docs/                                # 设计、资产许可、谱面格式、QA 报告与验证日志
 ├─ Screenshots/                         # 浏览器试玩版的实际截图（1920×1080）
 ├─ StartPreview.bat                     # 双击立即试玩
+├─ LumenLeap.lnk / 鲸跃光轨.lnk         # 双击打开 1600×900 的应用窗口（Edge app 模式，非 Unity 构建）
 ├─ BuildWindows.bat                     # 激活许可证后双击构建 Unity Windows 版
 └─ OpenInUnity.bat
 ```

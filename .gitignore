@@ -30,3 +30,5 @@ _logs/
 _tools/
 Logs/
 Preview/QA_Report.json
+.window_profile/*
+!.window_profile/.gitkeep

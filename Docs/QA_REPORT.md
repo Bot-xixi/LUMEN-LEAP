@@ -1,6 +1,6 @@
 # QA 报告 · 鲸跃光轨 v1.0
 
-日期：2026-12-20（初版）；2026-12-21（鲸鱼娘贴图改版 8.1 节；第三人称朝向修正 8.2 节）（Asia/Shanghai）  
+日期：2026-12-20（初版）；2026-12-21（鲸鱼娘贴图改版 8.1 节；第三人称朝向修正 8.2 节；窗口版 8.3 节）（Asia/Shanghai）  
 工程路径（交付）：`D:\github\鲸跃光轨`  
 工作副本：`C:\Users\13528\Documents\deepseek-harness\default-workspace\_build\鲸跃光轨`
 
@@ -114,6 +114,7 @@ D:/Unity/2022.3.56f1/Editor/Data/DotNetSdkRoslyn/csc.dll
 | `Screenshots/08_result_failed.png` | 坠入虚空失败结算（F） |
 | `Screenshots/09_chart_editor_editing.png` | 制谱工坊编辑中：新放蓝/红光块与跳板、自动补落点提示 |
 | `Screenshots/10_character_sheet.png` | 改版后的鲸鱼娘 12 帧角色精灵表（待机、奔跑、跳跃、挥砍、失衡、头像、图标） |
+| `Screenshots/11_window_edition.png` | **窗口版实际运行截图**（1600×900 Edge app 窗口的内容区，DPR 2；菜单标签 `WINDOW EDITION`） |
 
 > 预览页面的菜单左下角标注 `BROWSER PREVIEW`，不冒充 Unity 构建。截图可在 README 与最终答复中预览。
 
@@ -190,6 +191,29 @@ StartPreview.bat
 - 预览截图：`01_menu.png` 为正面待机展示；`06_gameplay_jump.png` 清楚显示游戏中为背面（长卷发、女仆头饰后部、鲸尾、双刃）；`Screenshots/10_character_sheet.png` 已更新为「第三人称背影版」，展示 9 个背面实机帧 + 菜单正面展示 + 头像/图标。
 - 浏览器流程回归：菜单 / 倒计时 / 待机 / 奔跑 / 腾空 / 蓝红挥砍 / 失败 / 通关 / 暂停 / 制谱器截图流程 `window.__errors=[]`。
 - Unity 3 组 Roslyn 静态编译再次 exit 0、无诊断（`Docs/compile_check.txt` 已刷新）；Unity Editor Play Mode/构建仍因许可证未实机执行。
+
+## 8.3 窗口版入口（2026-12-21 下午）
+
+**反馈**：用户说「为什么打开是个浏览器，我要窗口运行」。之前 `StartPreview.bat` 直接 `start Preview/index.html`，即默认浏览器的普通标签页。
+
+**修复**：根目录新增 Windows 快捷方式 **`LumenLeap.lnk` / `鲸跃光轨.lnk`**，`StartPreview.bat` 改为优先启动 `LumenLeap.lnk`。快捷方式目标为本机 `msedge.exe`，参数：
+
+```
+--app="file:///D:/github/鲸跃光轨/Preview/index.html?appwin=1"
+--user-data-dir="D:\github\鲸跃光轨\.window_profile"
+--window-size=1600,900 --window-position=160,75
+--no-first-run --no-default-browser-check --disable-sync --disable-extensions
+--disable-default-apps --disable-background-mode
+--disable-features=msEdgeFirstRunExperience,msEdgeSidebarV2,Translate,msEdgeTranslate
+```
+
+- 效果：只显示带标题栏的独立应用窗口，**没有标签页和地址栏**；标题栏/任务栏图标为 `Assets/Icon/GameIcon.ico`，窗口标题 `鲸跃光轨 · LUMEN LEAP`；菜单顶部标签在 `?appwin=1` 时显示 **`WINDOW EDITION`**（普通浏览器直开 `Preview/index.html` 仍显示 `BROWSER PREVIEW`）。
+- 使用项目目录下 `.window_profile`（已加 `.gitignore`，只保留 `.gitkeep`）作为专用 Edge profile，避免碰用户日常 Edge 的标签、登录状态与扩展。首次启动会创建该 profile，约 1–5 秒显示窗口。
+- 快捷方式内嵌本机绝对路径；如移动工程目录，运行 `powershell -ExecutionPolicy Bypass -File Tools/window_launcher/create_shortcuts.ps1` 重建。脚本见 `Tools/window_launcher/create_shortcuts.ps1`。
+- 页面 `<title>` 改为 `鲸跃光轨 · LUMEN LEAP`，新增网站图标 `Assets/Icon/GameIcon.png`；退出按钮在窗口模式下提示点击窗口右上角 ×。
+- **实测（Windows Shell `os.startfile(LumenLeap.lnk)`，等价双击）**：0.5 秒出现页面标题；`state=menu`，`innerWidth=1538`、`innerHeight=865`（16:9），`devicePixelRatio=2`，`appWindow=true`，菜单标签 `WINDOW EDITION`；CDP `Browser.getWindowForTarget` 返回窗口 bounds 1551×900 @(160,75)，windowState=normal。窗口内容截图保存为 `Screenshots/11_window_edition.png`（3076×1730，DPR2）。
+- **诚实说明**：窗口版仍由系统 Microsoft Edge 的 Chromium 引擎渲染本地预览页（类似 WebView / Electron 应用窗口），**不是 Unity 播放器**，也不是一个独立的原生游戏引擎。它不依赖浏览器标签页，但依赖 Windows 自带的 Edge（或已安装的 Chrome；快捷方式生成脚本会优先找 Edge）。本机 Unity 许可证仍未激活，`BuildWindows.bat` 仍无法生成 Unity exe；若要真正的 Unity 可执行文件仍需在 Unity Hub 激活许可证后构建。
+- 注意：测试过程中曾尝试用 .NET WinExe 包装器，但在此环境的进程链里 Edge 只启动主/GPU/工具进程而不启动渲染进程，窗口会空白，因此该实验性 exe 已删除，不随工程交付。现在的入口只有已验证可用的 `.lnk` 快捷方式与 `StartPreview.bat`；`Preview/index.html` 仍可手动用浏览器打开作调试。
 
 ## 9. 结论
 

@@ -10,6 +10,7 @@ All commands are run from the project root with Python 3.11+ (tested on Python 3
 | `generate_audio.py` | Synthesises the three original songs (WAV) and all sound effects. |
 | `generate_charts.py` | Builds the three charts and runs a playability bot over them with the real lateral-speed, jump-arc and nearest-lane rules. |
 | `cdp_harness.py` | Dependency-free Chrome DevTools Protocol client (uses the installed Edge) for headless preview QA and screenshots. |
+| `window_launcher/create_shortcuts.ps1` | Creates `LumenLeap.lnk` / `鲸跃光轨.lnk` that open the preview in an Edge/Chrome app-mode window (1600×900, no tabs/address bar, `?appwin=1`). |
 
 Regenerate content:
 

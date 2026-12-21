@@ -93,7 +93,7 @@
   const app = {
     state: 'boot', charts: [], selectedId: 'lumen-leap', custom: {}, settings: Object.assign({}, DEFAULT_SETTINGS, loadStore('ll_preview_settings', {})),
     songPage: 0, overlayReturn: 'menu', game: null, lastConfig: null, editor: null, audioCtx: null, previewAudio: null, previewName: '', devNoAudio: false,
-    result: null, selectedTool: 0, lastFrameTime: 0, stageTime: 0, menuTime: 0, audioUnlocked: false, testStartBeat: 0
+    result: null, selectedTool: 0, lastFrameTime: 0, stageTime: 0, menuTime: 0, audioUnlocked: false, testStartBeat: 0, appWindow: false
   };
   app.selectedId = loadStore('ll_preview_selected', 'lumen-leap');
   app.custom = loadStore('ll_preview_custom', {}) || {};
@@ -222,7 +222,7 @@
     screenEl.innerHTML = `<div class="screen">
       <div class="shade-left"></div><div class="menu-edge"></div>
       <img class="logo-img" src="${ART}logo.png" alt="鲸跃光轨 LUMEN LEAP">
-      <div class="build-tag">ORIGINAL RHYTHM RUNNER&nbsp;&nbsp; / &nbsp;&nbsp;v1.0&nbsp;&nbsp;·&nbsp;&nbsp;BROWSER PREVIEW</div>
+      <div class="build-tag">ORIGINAL RHYTHM RUNNER&nbsp;&nbsp; / &nbsp;&nbsp;v1.0&nbsp;&nbsp;·&nbsp;&nbsp;${app.appWindow ? 'WINDOW EDITION' : 'BROWSER PREVIEW'}</div>
       ${btnHtml('开始演奏&nbsp;&nbsp;&nbsp;▶', 84, 390, 520, 86, 'play', null, 'primary', 36)}
       ${btnHtml('选择曲目', 84, 492, 252, 68, 'songs', null, '', 27)}
       ${btnHtml('制谱工坊', 352, 492, 252, 68, 'openEditor', null, '', 27)}
@@ -393,7 +393,10 @@
     resetSettings: () => { const ret = app.overlayReturn || 'menu'; app.settings = Object.assign({}, DEFAULT_SETTINGS); saveStore('ll_preview_settings', app.settings); applyAudioSettings(); renderSettingsOverlay(); app.overlayReturn = ret; },
     toggleShake: () => { app.settings.shake = app.settings.shake > 0.5 ? 0 : 1; saveStore('ll_preview_settings', app.settings); const ret = app.overlayReturn; renderSettingsOverlay(); app.overlayReturn = ret; },
     openEditor: () => { unlockAudio(); enterEditor(selectedChart()); },
-    quit: () => { try { window.close(); } catch (e) {} if (app.state === 'menu') { renderMenu(); showToast('浏览器预览无法直接退出标签页，可直接关闭窗口。'); } },
+    quit: () => {
+      try { window.close(); } catch (e) {}
+      if (app.state === 'menu') { renderMenu(); showToast(app.appWindow ? '可直接点击窗口右上角的 × 关闭游戏。' : '浏览器预览无法直接退出标签页，可直接关闭窗口。'); }
+    },
     resume: () => resumeGame(),
     retry: () => retryRun(),
     pauseSettings: () => { unlockAudio(); renderSettingsOverlay(); },
@@ -1616,6 +1619,7 @@
   // Boot
   // ---------------------------------------------------------------------
   async function boot() {
+    app.appWindow = param('appwin', '0') === '1';
     app.turboSteps = clamp(Math.floor(Number(param('turbo', '1')) || 1), 1, 30);
     app.turboDt = clamp(Number(param('dt', '0.04')) || 0.04, 0.01, 0.05);
     rebuildChartList();
