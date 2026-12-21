@@ -4,6 +4,10 @@
 `Unity 2022.3.56f1c1` 重新构建 `Build\Windows\LumenLeap.exe`，并在真实窗口跑通全部三首内置曲目的 Autoplay 与结算，
 另有规则自检与手动输入实窗测试（见下）。
 
+> **清理（2026-12-21 晚）**：用户要求只保留 Unity v2 后，`Preview/`、`StartPreview.bat`、`.window_profile`、`Tools/cdp_harness.py`
+> 已删除；`LumenLeap.lnk` 与 `鲸跃光轨.lnk` 现在都指向 `Build\Windows\LumenLeap.exe`（`Tools/window_launcher/create_shortcuts.ps1` 已改写）。
+> 下文提到 `Preview/js/*` 的地方是移植阶段的来源记录，相关文件已不存在。
+
 ## 追加改动（同日晚 · 用户反馈）
 
 - **相机只平移不旋转**：`RunnerGame` 的 `_camLook.x` 改为与 `_camPos.x` 使用同一系数 `playerX * 0.42`

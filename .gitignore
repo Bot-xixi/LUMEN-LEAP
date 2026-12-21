@@ -29,6 +29,3 @@ __pycache__/
 _logs/
 _tools/
 Logs/
-Preview/QA_Report.json
-.window_profile/*
-!.window_profile/.gitkeep

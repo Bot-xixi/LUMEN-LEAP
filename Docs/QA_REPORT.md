@@ -4,6 +4,10 @@
 工程路径（交付）：`D:\github\鲸跃光轨`  
 工作副本：`C:\Users\13528\Documents\deepseek-harness\default-workspace\_build\鲸跃光轨`
 
+> **2026-12-21 晚最终状态**：按用户要求，浏览器 Preview / StartPreview.bat / `.window_profile` / CDP QA 工具已删除，
+> 项目只保留 Unity v2（`Build\Windows\LumenLeap.exe`，根目录两个快捷方式都指向它）。本报告 1–7 节与 8.4.x 的浏览器版实测
+> 是移植过程的历史存档；当前验收以 **8.5–8.7** 的 Unity 实窗结果为准。
+
 ## 1. 环境与限制
 
 | 项 | 结果 |
