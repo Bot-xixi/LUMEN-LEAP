@@ -16,7 +16,7 @@ if (-not $edge) { throw 'Microsoft Edge / Google Chrome not found.' }
 $prof = Join-Path $root '.window_profile'
 New-Item -ItemType Directory -Force -Path $prof | Out-Null
 $page = Join-Path $root 'Preview\index.html'
-$url = (New-Object System.Uri($page)).AbsoluteUri + '?appwin=1&build=20261221h'
+$url = (New-Object System.Uri($page)).AbsoluteUri + '?appwin=1&build=20261221i'
 $argText = '--app="' + $url + '" --user-data-dir="' + $prof + '" --window-size=1600,900 --window-position=160,75 --no-first-run --no-default-browser-check --disable-sync --disable-extensions --disable-default-apps --disable-background-mode --disable-features=msEdgeFirstRunExperience,msEdgeSidebarV2,Translate,msEdgeTranslate'
 if ($DebugPort -gt 0) { $argText += ' --remote-debugging-port=' + $DebugPort + ' --remote-allow-origins=*' }
 $ws = New-Object -ComObject WScript.Shell

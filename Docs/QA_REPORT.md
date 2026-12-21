@@ -277,6 +277,19 @@ StartPreview.bat
 - 实测同一函数（地面）：x=5.99 不掉、6.02 掉；x=−5.99 不掉、−6.02 掉；x=±4.99 正常在板上。阈值左右对称。
 - 最新资源版本：脚本 `?v=20261221h`，快捷方式 `build=20261221h`。
 
+### 8.4.5 大光球真实原因与实窗验证（关键更正）
+
+**更正 8.4.2 / 8.4.3：光球不是 `drawSlashFX` 造成的。**
+
+- 用 **实际 D 窗口** 的调试端口验证（`index.html?appwin=1&build=20261221h`，确认 loaded script = `charts.js?v=h, world.js?v=h, app.js?v=h`）：合成单音符命中后 `p=1, particles=0, shards=9, slashes=1`，但截图仍然出现巨大青色光团。因此之前「g.slashes=[] 后光团消失」只是时间流逝造成的误判（清空时攻击已过期）。
+- 冻结时验证：命中后立刻 `app.state='paused'`（不再跑 updateGame，`trails=0`）→ 画面无光团；继续 running 几帧后 `g.trails[0]` 累积出带不同屏幕位置的点，光团出现。定位到 `drawBlade` 的拖尾：
+  - `ctx.lineWidth = Math.max(2, 13 * age * hand.s * 0.55)`；`hand.s` 是 project 的像素/世界单位（实测约 60），故线宽 ~400px；再加 `globalCompositeOperation='lighter'`、`globalAlpha=age*.55`、`shadowBlur=16`，剑尖一动就糊成巨大白心青边圆团。
+  - 修复：`ctx.lineWidth = Math.max(1.5, 0.10 * hand.s * age)`（最高约 6px）。拖尾仍是 additive 细剑光，但不再是大光球。
+- 已把修复同步到 D 真实文件，并用 `Network.setCacheDisabled` + `Page.reload ignoreCache` 重载当前窗口；再次命中截图 `Screenshots/15_hit_fixed.png` 显示：PERFECT、9 片碎晶、左侧细青拖尾，**没有光球**。
+- 资源版本升为 `?v=20261221i` / 快捷方式 `build=20261221i`，让普通窗口重开时强制获取新文件。
+- 同时实窗截图核对剑姿：静止时剑自手部向上、无柄；攻击峰值时双剑向中间/前方收拢并透视缩短。相关 QA 截图在 `_logs/D_sword_run_rest.png`、`_logs/D_sword_run_peak.png`（工作区日志，不入仓库）。
+- 这轮是先在**实际窗口**用 CDP `Page.captureScreenshot` 截图看过的，不再只依赖 headless 测试。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版，功能完整，三首曲目、完整 UI 流程与制谱器已通过端到端测试。

@@ -247,7 +247,9 @@
           const a = arr[i - 1], b = arr[i];
           const age = clamp(1 - (performance.now() / 1000 - b.t) / 0.19, 0, 1);
           ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-          ctx.strokeStyle = col; ctx.globalAlpha = age * 0.55; ctx.lineWidth = Math.max(2, 13 * age * hand.s * 0.55);
+          // hand.s is already "pixels per world unit" (~60); multiplying by 13 again made a 400px-wide
+          // additive stroke that rendered as a giant light ball.  Keep the ribbon blade-thin.
+          ctx.strokeStyle = col; ctx.globalAlpha = age * 0.55; ctx.lineWidth = Math.max(1.5, 0.10 * hand.s * age);
           ctx.shadowColor = col; ctx.shadowBlur = 16;
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
         }
