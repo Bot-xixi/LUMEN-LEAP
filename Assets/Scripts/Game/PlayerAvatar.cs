@@ -23,8 +23,10 @@ namespace LumenLeap
         public bool FrontShowcase = false;
         private const float RestLeft = 24f;
         private const float RestRight = -24f;
-        private const float SwingLeft = 154f;
-        private const float SwingRight = -154f;
+        // Forward/depth slash: blades sweep INWARD toward the front and are foreshortened,
+        // instead of flinging down/behind the runner.
+        private const float SwingLeft = -34f;
+        private const float SwingRight = 34f;
         private const float AttackDuration = 0.23f;
 
         private SpriteRenderer _body;
@@ -65,7 +67,13 @@ namespace LumenLeap
             go.transform.SetParent(transform, false);
             go.transform.localPosition = pos;
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = ArtLib.SprPivot(tex, 0.5f, 0.11f);
+            // 裁掉贴图底部 11% 的手柄（原来握点以下的手柄会浮在人物外面）。
+            // 新 sprite 的 rect 从握点起，pivot 放在底边 -> 只画从握点到剑尖的剑身。
+            var texture = ArtLib.Tex(tex);
+            if (texture != null)
+                sr.sprite = Sprite.Create(texture, new Rect(0f, texture.height * 0.11f, texture.width, texture.height * 0.89f), new Vector2(0.5f, 0f), 100f, 0, SpriteMeshType.FullRect);
+            else
+                sr.sprite = ArtLib.SprPivot(tex, 0.5f, 0.11f);
             sr.sortingOrder = order;
             sr.color = Color.white;
             float s = 0.20f;   // shortened sabers (was 0.30 -> ~1.28 world units including the hilt)
@@ -178,19 +186,25 @@ namespace LumenLeap
             float rightAngle = RestRight - Mathf.Sin(_animTime * 2.2f + 0.8f) * 2.2f;
             if (_mode == AvatarMode.Jump) { leftAngle = 34f; rightAngle = -34f; }
             if (_mode == AvatarMode.Fall) { leftAngle = 62f + Mathf.Sin(_animTime * 15f) * 12f; rightAngle = -62f + Mathf.Cos(_animTime * 14f) * 12f; }
+            float pulseL = 0f, pulseR = 0f;
             if (_atkL >= 0f)
             {
                 float u = Mathf.Clamp01(_atkL / AttackDuration);
                 float p = u < 0.38f ? Mathf.SmoothStep(0f, 1f, u / 0.38f) : 1f - Mathf.SmoothStep(0f, 1f, (u - 0.38f) / 0.62f);
                 leftAngle = Mathf.Lerp(RestLeft, SwingLeft, p);
+                pulseL = p;
             }
             if (_atkR >= 0f)
             {
                 float u = Mathf.Clamp01(_atkR / AttackDuration);
                 float p = u < 0.38f ? Mathf.SmoothStep(0f, 1f, u / 0.38f) : 1f - Mathf.SmoothStep(0f, 1f, (u - 0.38f) / 0.62f);
                 rightAngle = Mathf.Lerp(RestRight, SwingRight, p);
+                pulseR = p;
             }
             ApplyAngles(leftAngle, rightAngle);
+            // 朝 +Z 前方送出时的透视压缩：在 2D Sprite 上用 Y 向缩短（X 不变）近似。
+            if (_bladeL != null) _bladeL.transform.localScale = new Vector3(0.20f, 0.20f * Mathf.Lerp(1f, 0.62f, pulseL), 1f);
+            if (_bladeR != null) _bladeR.transform.localScale = new Vector3(0.20f, 0.20f * Mathf.Lerp(1f, 0.62f, pulseR), 1f);
             float handY = FrontShowcase ? HandOffsetY : HandOffsetYBack;
             if (_bladeL != null) _bladeL.transform.localPosition = new Vector3(-HandOffsetX, handY, 0f);
             if (_bladeR != null) _bladeR.transform.localPosition = new Vector3(HandOffsetX, handY, 0f);

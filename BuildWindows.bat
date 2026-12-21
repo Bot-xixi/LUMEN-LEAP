@@ -8,9 +8,7 @@ if not exist "%UNITY_EXE%" (
   exit /b 1
 )
 if not exist "%~dp0Logs" mkdir "%~dp0Logs"
-echo Building 鲸跃光轨 / Lumen Leap with:
-"%UNITY_EXE%"
-echo If Unity reports "No valid Unity Editor license found", sign in to Unity Hub / activate a Personal license first.
+echo Building Lumen Leap with "%UNITY_EXE%"
 "%UNITY_EXE%" -batchmode -nographics -quit -projectPath "%~dp0." -executeMethod LumenLeap.EditorTools.LumenLeapBuild.BuildAll -logFile "%~dp0Logs\build.log"
 if errorlevel 1 (
   echo Build failed. See Logs\build.log for details.
