@@ -544,7 +544,7 @@
   // 判定窗口随横向偏离矩形轨道退化；越靠近相邻格内侧 1/3 越严格（1/6 处 perfect=50ms）。
   function judgeWindowsAt(dx) {
     const base = [PERFECT, GREAT, GOOD, BAD];
-    const deg = [0.040, 0.080, 0.120, 0.140];
+    const deg = [0.040, 0.080, 0.120, 0.180]; // BAD 不随相邻格退化，始终 ±180ms
     const t = clamp((dx - LANE_W * 0.5) / (LANE_W / 3), 0, 1);
     return base.map((b, i) => b + (deg[i] - b) * t);
   }
@@ -611,7 +611,7 @@
     g.skipCountdown = !!opts.skipCountdown || opts.isTest || startBeat > 0.001;
     if (!g.skipCountdown) { g.runTime = -4 * spb; g.chartTime = g.startSec + g.runTime; g.beat = g.chartTime / spb; g.running = false; }
     else { g.running = true; g.runTime = 0; g.chartTime = spbStart; g.beat = startBeat; g.prevBeat = startBeat; }
-    g.introY = g.skipCountdown ? 0 : 5.4;
+    g.introY = 0;
     g.showIntroDeck = !g.skipCountdown;
     // audio decision
     g.useSong = false;
@@ -771,11 +771,6 @@
       const a = Math.random() * Math.PI * 2, sp = 2.4 + Math.random() * 5.5;
       g.shards.push({ x, y, z, vx: Math.cos(a) * sp, vy: 1.8 + Math.random() * 5.2, vz: (Math.random() - 0.2) * 3.2, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 15, life: 0.34 + Math.random() * 0.22, maxLife: 0.56, size: 0.14 + Math.random() * 0.16, color: i % 4 === 0 ? '#FFFFFF' : col });
     }
-    for (let i = 0; i < 5; i++) {
-      const a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 5;
-      g.particles.push({ x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.8 + 1.4, vz: (Math.random() - 0.5) * 2, life: 0.28 + Math.random() * 0.18, maxLife: 0.46, size: 0.06 + Math.random() * 0.08, color: i === 0 ? '#FFFFFF' : col });
-    }
-    g.particles.push({ x, y, z, vx: 0, vy: 0, vz: 0, life: 0.17, maxLife: 0.17, size: 0.46, color: col });
   }
   function triggerSlash(g, side, x, y, z, strength) {
     g.slashes.push({ x, y, z, side, t: 0, dur: 0.23, strength: strength || 1 });
@@ -962,13 +957,7 @@
     if (g.audio) g.audio.volume = clamp(app.settings.master * app.settings.music * (g.falling ? Math.max(0.15, 0.8 - g.fallTime) : 0.92), 0, 1);
 
     if (!g.running) {
-      // 入场动画：倒计时开始时光圈点亮，鲸鱼娘从入口光门跃下，落到灯带出发台上（前 0.85s），再进入 3-2-1-GO。
-      g.introT += dt;
-      if (g.introT < 0.85) g.introY = 5.4 * Math.pow(1 - g.introT / 0.85, 2); else g.introY = 0;
-      if (!g.introLanded && g.introT >= 0.85) {
-        g.introLanded = true; spawnPadParticles(g, g.playerX, 0.06, g.z); playSfx('sfx_land', 0.62);
-      }
-      // countdown
+      // 不再做入场掉落：倒计时定格在已铺好的出发地砖上，直接进入 3-2-1-GO。
       g.runTime += dt; g.chartTime = g.startSec + g.runTime; g.beat = g.chartTime / g.spb; g.z = g.zOfBeat(g.beat);
       const remaining = -g.runTime / g.spb;
       if (remaining > 0) {

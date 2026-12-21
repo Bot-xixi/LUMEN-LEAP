@@ -447,9 +447,9 @@
     }
 
     const laneLo = 3 - (chart.leftExtra || 0), laneHi = 7 + (chart.rightExtra || 0), rmu = g.runMul || 1;
-    // 入场出发台：主曲目开场时在身后补 4 行实心灯带，角色落在台上而不是悬在虚空
+    // 出发地砖：从第一帧（倒计时尚未开始）起，身后就有实心灯带一直延伸到倒计时起点，不再做入场掉落。
     if (g.showIntroDeck && chart === g.chart) {
-      for (let r = -3; r <= -1; r++) for (let lane = laneHi; lane >= laneLo; lane--)
+      for (let r = -10; r <= -1; r++) for (let lane = laneHi; lane >= laneLo; lane--)
         drawTile(ctx, cam, (lane - 5) * 2, (r * 2 + 1) * rmu, 'S', false, { alpha: 0.96 });
       const dp = project(cam, [g.playerX, 0.04, -2.2 * rmu]);
       if (dp) {

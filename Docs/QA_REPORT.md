@@ -221,10 +221,10 @@ StartPreview.bat
 
 ### 已实现
 
-- **入场**：主曲目倒计时前 0.85 s 角色从上方落到身后 4 行出发灯带（`.showIntroDeck`，world.js 画 3 行 + 前景光晕），落点粒子 + `sfx_land`；不再从虚空直接开始。已截 `Screenshots/12_intro_v2.png`：角色在空中，但其脚下/身后已有数行实体灯带；随后站回灯带。测试起点/试玩跳过倒计时时不播入场，不画装饰台。
+- **开局地砖（按反馈修正）**：取消入场掉落动画。第一帧起 world.js 就画身后 10 行出发灯带（r=-10..-1，一直铺到倒计时起点），倒计时时 `introY=0`、角色就站在地砖上，不再下坠/落地，也没有落地粒子或音效。截图 `Screenshots/12_intro_v2.png` 为倒计时中 00:00 时站在地砖上的画面。测试起点/试玩跳过倒计时时不画装饰台。
 - **无抖动、流畅**：全局删除 `World.drawGame` 的相机 shake 注入与 `g.shake` 更新；设置删除「镜头震动」。`prepare_whale_sprites.py` 新 `back_swing()` 用 8 个角度帧（-5.2° … +5.2°）摆动下半身（双腿 + 尾鳍）并羽化接缝；前后端奔跑帧率 11→16fps 并取 `&7`。
-- **光剑与碎晶**：`triggerSlash` + `g.slashes` 月牙弧（canvas 逐帧绘制，按下即出，长条每 0.19s 连续挥砍）；命中 spawnShatter 产生 9 片带旋转/重力/弹地/淡出的碎晶（`g.shards`）。MISS 仍旧淡出。
-- **新判定**：`judgeWindowsAt(dx)` 同格 ±60/100/160/180ms；相邻格内侧 1/3 从 ±60/100/160/180 线性收窄至 **±40/80/120/140**（bad 的 140 为本稿对未指定值的连续化假设）；超过 1+1/3 列宽不再允许。错色 `ti=min(3,ti+1)`。BAD 消耗方块且 combo=0、acc=0。
+- **光剑与碎晶（按反馈修正）**：`triggerSlash` + `g.slashes` 月牙弧（canvas 逐帧绘制，按下即出，长条每 0.19s 连续挥砍）；命中 `spawnShatter` **只产生 9 片**带旋转/重力/弹地/淡出的碎晶（`g.shards`），已经删除命中时的大光球与全部命中粒子。MISS 仍旧淡出。
+- **新判定**：`judgeWindowsAt(dx)` 同格 ±60/100/160/180ms；相邻格内侧 1/3 只有 Perfect/Great/Good 从 ±60/100/160 线性收窄至 **±40/80/120**，**BAD 恒为 ±180ms、不做线性退化**；超过 1+1/3 列宽不再允许。错色 `ti=min(3,ti+1)`。BAD 消耗方块且 combo=0、acc=0。
 - **长条**：`chart.holds` 新数据；`judgeCandidate` 长条不因 g.hold 重复选；`startHold`/`failHold`/`completeHold`；按住起始键并保持在该列（容差同位移规则 1+1/3 列宽）直至 `beat+lengthBeats` 才结算一次，松手/移开/坠空只记一次 MISS；长条每 0.19s 自动 `g.attack[side]=0` 做单手续砍。三首内置谱面内置开场两个教学长条（蓝 beat1 长 2 拍；红 beat4 长 2 拍，lane5 中心列）。**长条 Miss 的解释**：起手后松手/移开/坠空 → 整条记一次 MISS（没有进度 Miss tick，不会同一条多次 Miss）；「长条没有 Miss 判定」按此实现，若你指完全不会 Miss 请告诉我。
 - **计分**：`computeScore = round(50000*maxCombo/total + 950000*acc)`，`gameAcc = (P + .8G + .65Good)/total`（BAD/MISS 0）；实时 HUD 每次 registerJudgement 后重算。总分上限 clamp 1,000,000。评级仍按 acc：S≥.95,A≥.88,B≥.78,C≥.62。
 - **HUD**：重写 renderHud/updateHud。左上加粗时间（当前/总）、其下小头像卡；右上大 SCORE 卡、其下 ACC + 连击分与进度条；顶部中央连击；移除 `.hud-hint` 左下 A/D 鼠标提示；右下计数加 BAD。结算模板改为 3 列：P/GREAT/GOOD、BAD/MISS/NOTES、最大连击/连击分。
@@ -246,8 +246,15 @@ StartPreview.bat
 ### 未完成/需知
 
 - **Unity C# 未同步 v2**（仍是旧四轨、旧 ±60/112/170、1000/700/400 分与镜头震动设置）。本次窗口版已验证；Unity 的对应实现需要后续移植并在激活许可证后实测。不要将本节视为 Unity 已通过。
-- 本稿对「长条没有 Miss 判定」取「只有松手/移开/坠空时整条一次 MISS、没有逐帧 Miss」；BAD 的邻近格末阈值取 140ms（线性 180→140），如与原意不同可一行改 `judgeWindowsAt` 的 `deg`。
+- 本稿对「长条没有 Miss 判定」取「只有松手/移开/坠空时整条一次 MISS、没有逐帧 Miss」。
 - 旧 `Docs/QA_REPORT.md` 中第 2-7 节的历史数据/截图描述的是 v1 规则，保留作历史记录，不代表当前窗口版判定。
+
+### 8.4.1 首轮反馈修正（同日）
+
+- 命中大光球连同命中粒子一起删掉（`spawnShatter` 只剩 9 片碎晶）；实测命中瞬间 `particles=0, shards=9, slashes=1`。
+- 相邻格 BAD 恒为 ±180ms：`deg = [0.040,0.080,0.120,0.180]`。实测在 x=-1.3333 与 -1.6667 的相邻带内，dT=0.175/0.179 → bad，dT=0.181 → 不消耗。
+- 去掉入场掉落：开场就画 10 行出发灯带且角色 y=0，从第一帧就是实体地砖。实测倒计时中 `introY=0, introT=0, beat≈-2.8, running=false`，截图 `12_intro_v2.png` 已换成地砖上的倒计时画面。
+- 全曲 Autoplay 回归仍为 96/96、168/168、331/331 全 Perfect/FC/S/1,000,000，无 JS 异常。
 
 ## 9. 结论
 
