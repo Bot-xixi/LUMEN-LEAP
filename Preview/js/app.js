@@ -539,7 +539,9 @@
     return clamp(Math.round(x / LANE_W + CENTER_LANE), laneMinOf(c), laneMaxOf(c));
   }
   function isOutOfTrackX(x, c) {
-    return x < laneX(laneMinOf(c)) - LANE_W * 0.5 - 0.0001 || x > laneX(laneMaxOf(c)) + LANE_W * 0.5 + 0.0001;
+    // 角色中心要越过最外列边缘再多半个列宽，才会真正掉出去：先看到整个人滑出板子，再坠空。
+    const off = LANE_W * 0.5 + LANE_W * 0.55;
+    return x < laneX(laneMinOf(c)) - off - 0.0001 || x > laneX(laneMaxOf(c)) + off + 0.0001;
   }
   // 判定窗口随横向偏离矩形轨道退化；越靠近相邻格内侧 1/3 越严格（1/6 处 perfect=50ms）。
   function judgeWindowsAt(dx) {
@@ -591,7 +593,7 @@
       dev: !!opts.dev, noAudio: !!opts.noAudio || app.devNoAudio, spb, rowStep, jumpAir, lengthBeats: chart.lengthBeats,
       runMul, speed: ROW_DEPTH / (rowStep * spb), startBeat, startSec: spbStart, runTime: 0, chartTime: spbStart, beat: startBeat,
       stageTime: 0, running: false, finished: false, finishedAt: 0, finishDelay: 0, resultShown: false, falling: false,
-      fallTime: 0, fallV: 0, failedReason: '', pendingResult: null,
+      fallTime: 0, fallV: 0, fallVx: 0, failedReason: '', pendingResult: null,
       playerX: laneX(startLane), playerY: 0, z: zOfBeat(chart, startBeat) * runMul, startLane, inAir: false, jumpStartBeat: -999, jumpEndBeat: -999,
       prevBeat: startBeat, triggeredPads: new Set(), padSet: new Set((chart.pads || []).map((p) => Math.round(p.beat / rowStep) * 11 + p.lane)),
       pads: (chart.pads || []).filter((p) => p.beat + rowStep * 0.5 >= startBeat - 0.001).map((p) => deepCopy(p)).sort((a, b) => a.beat - b.beat),
@@ -886,7 +888,7 @@
   function beginFall(g, reason) {
     if (g.falling || g.finished) return;
     if (g.hold) failHold(g);
-    g.falling = true; g.failedReason = reason; g.fallTime = 0; g.fallV = g.inAir ? -1.5 : -1.0; g.inAir = false;
+    g.falling = true; g.failedReason = reason; g.fallTime = 0; g.fallV = g.inAir ? -1.5 : -1.0; g.fallVx = 0; g.inAir = false;
     playSfx('sfx_fall', 0.9);
     const cp = $('#countdownPop'); if (cp) cp.classList.remove('play');
   }
@@ -982,6 +984,7 @@
     }
     if (g.falling) {
       g.fallTime += dt; g.fallV -= 25 * dt; g.playerY += g.fallV * dt;
+      if (g.fallVx) { g.playerX += g.fallVx * dt; g.fallVx *= (1 + dt * 2.2); }
       if (g.audio) { g.audio.playbackRate = clamp(1 - g.fallTime * 0.55, 0.55, 1); }
       updateCamera(g, dt);
       if (g.fallTime >= 0.92 && !g.resultShown) { g.resultShown = true; g.pendingResult = buildResult(g, false, true, g.failedReason); completeRun(g); }
@@ -1006,7 +1009,7 @@
       g.playerX += Math.abs(d) <= step ? d : Math.sign(d) * step;
     } else {
       let axis = 0; if (keysDown.right) axis += 1; if (keysDown.left) axis -= 1;
-      g.playerX = clamp(g.playerX + axis * moveSpeed * dt, laneX(laneMinOf(g.chart)) - LANE_W * 0.74, laneX(laneMaxOf(g.chart)) + LANE_W * 0.74);
+      g.playerX = clamp(g.playerX + axis * moveSpeed * dt, laneX(laneMinOf(g.chart)) - LANE_W * 1.15, laneX(laneMaxOf(g.chart)) + LANE_W * 1.15);
     }
     let nl = nearestLane(g.playerX, g.chart);
 
@@ -1029,7 +1032,8 @@
       if (g.beat >= g.jumpEndBeat - 0.0001) {
         g.inAir = false; g.playerY = 0;
         playSfx('sfx_land', 0.65);
-        if (isOutOfTrackX(g.playerX, g.chart) || !hasTile(g.chart, rowOfBeat(g.chart, g.beat), nearestLane(g.playerX, g.chart))) beginFall(g, '落在虚空之中');
+        if (isOutOfTrackX(g.playerX, g.chart)) { beginFall(g, '落在虚空之中'); g.fallVx = (g.playerX > laneX(CENTER_LANE) ? 1 : -1) * 3.1; }
+        else if (!hasTile(g.chart, rowOfBeat(g.chart, g.beat), nearestLane(g.playerX, g.chart))) beginFall(g, '落在虚空之中');
       }
     } else g.playerY = 0;
 
@@ -1068,7 +1072,7 @@
     // ground support
     if (!g.inAir && !g.falling) {
       const row = rowOfBeat(g.chart, g.beat);
-      if (isOutOfTrackX(g.playerX, g.chart)) beginFall(g, '滑出光轨边缘，坠入虚空');
+      if (isOutOfTrackX(g.playerX, g.chart)) { beginFall(g, '滑出光轨边缘，坠入虚空'); g.fallVx = (g.playerX > laneX(CENTER_LANE) ? 1 : -1) * 3.4; }
       else if (row >= 0 && !hasTile(g.chart, row, nl)) beginFall(g, '踩空，坠入虚空');
     }
 

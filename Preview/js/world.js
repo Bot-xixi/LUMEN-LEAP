@@ -199,39 +199,36 @@
     else if (pose === 'run') spriteName = prefix + 'run_' + (Math.floor(stageTime * 16) & 7);
     const swing = pose === 'swing_blue' ? -0.10 : (pose === 'swing_red' ? 0.10 : 0);
     const bobPx = (pose === 'run' ? Math.abs(Math.sin(stageTime * 17.27)) * 0.035 : (pose === 'idle' ? Math.sin(stageTime * 2.2) * 0.028 : 0)) * pc.s;
-    ctx.save();
     // The rear cutout includes a hanging tail and is bottom-aligned to the canvas;
     // lower it 20 sprite px so the shoes reach the same ground line as the front view.
     const bodyDrop = backView ? 20 * spH / 512 : 0;
-    ctx.translate(pc.x + swing * 0.55 * pc.s, pc.y - bobPx + bodyDrop);
-    if (fallRot) ctx.rotate(fallRot);
-    blit(ctx, IMG[spriteName], 0, 0, spH, spH, 0);
-    ctx.restore();
 
-    // ---------- sabers (world-space hand anchors) ----------
+    // ---------- sabers: drawn BEFORE the girl so grips/hilts are occluded by her body ----------
+    // 挥砍向前：起手时剑在身侧，攻击峰值的剑尖朝远处的 +Z 前方伸出并因此透视缩短；
+    // 不再把剑往身后/下方甩。光剑拖尾也随之指出打击方向。
     const restL = 24 + Math.sin(stageTime * 2.2) * 2.2;
     const restR = -24 - Math.sin(stageTime * 2.2 + 0.8) * 2.2;
     let angL = restL, angR = restR;
     if (pose === 'jump') { angL = 34; angR = -34; }
     if (pose === 'fail') { angL = 62 + Math.sin(stageTime * 15) * 12; angR = -62 + Math.cos(stageTime * 14) * 12; }
     const attDur = 0.23;
-    function attackAngle(ang, tCol, rest, swingTo) {
-      if (tCol === null || tCol === undefined || tCol < 0) return ang;
-      const u = clamp(tCol / attDur, 0, 1);
-      const p = u < 0.38 ? smooth(u / 0.38) : 1 - smooth((u - 0.38) / 0.62);
-      return lerp(rest, swingTo, p);
+    function swingP(t) {
+      if (t === null || t === undefined || t < 0) return 0;
+      const u = clamp(t / attDur, 0, 1);
+      return u < 0.38 ? smooth(u / 0.38) : 1 - smooth((u - 0.38) / 0.62);
     }
-    angL = attackAngle(angL, attackL, restL, 154);
-    angR = attackAngle(angR, attackR, restR, -154);
-    const bladeLen = 1.14 * scaleXY;   // hand -> glowing tip; matches Unity's shortened blade (was drawn ~6 units long before)
+    const bladeLen = 1.14 * scaleXY;   // hand -> glowing tip; matches Unity's shortened blade
     function drawBlade(side, ang, timer) {
       const sign = side === 0 ? -1 : 1;
       const handW = [x + sign * 0.40 * scaleXY, centerY - (backView ? 0.569 : 0.465) * scaleXY, z];
-      // grips: front hands at root+0.735; rear sprite is lowered 0.104 => root+0.631
       const hand = project(cam, handW);
       if (!hand) return;
       const rad = ang * Math.PI / 180;
-      const tipW = [handW[0] - Math.sin(rad) * bladeLen, handW[1] + Math.cos(rad) * bladeLen, z];
+      const p = swingP(timer);
+      const restTipW = [handW[0] - Math.sin(rad) * bladeLen, handW[1] + Math.cos(rad) * bladeLen, z];
+      // 峰值：剑尖朝正前方(+Z)送出，同时从两侧向中间收拢——从背后看到的是向前挥砍。
+      const fwdTipW = [handW[0] - sign * bladeLen * 0.20, handW[1] + bladeLen * 0.28, z + bladeLen * 0.92];
+      const tipW = [lerp(restTipW[0], fwdTipW[0], p), lerp(restTipW[1], fwdTipW[1], p), lerp(restTipW[2], fwdTipW[2], p)];
       const tip = project(cam, tipW);
       if (!tip) return;
       const dx = tip.x - hand.x, dy = tip.y - hand.y;
@@ -259,16 +256,23 @@
       ctx.translate(hand.x, hand.y);
       ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2);
       const imgName = side === 0 ? 'blade_blue' : 'blade_red';
-      // Same proportions as Unity PlayerAvatar: 6.4px-unit sprite at scale 0.20
-      // (1.28 world units tall; hand at the 0.11 pivot, tip 1.14 above hand).
-      // The old formula added 12*hand.s*0.35, which made the preview sabers far
-      // longer than the Unity ones; this directly ties the drawn height to world scale.
-      const bh = 6.4 * 0.20 * hand.s;
-      const bw = bh * 0.20;
+      const img = IMG[imgName];
+      // 透视：用投影后的剑尖距离决定画面长度（向前伸时自动缩短）。
+      const drawH = Math.max(10, lenPx / 0.89);
+      const drawW = drawH * 0.20;
+      // 只画从剑尖到握点的部分（裁掉图片底部 11% 的手柄），再叠加在人物之前绘制 => 手柄被身体遮挡。
       ctx.shadowColor = col; ctx.shadowBlur = 22;
-      ctx.drawImage(IMG[imgName], -bw / 2, -bh * 0.89, bw, bh);
+      ctx.drawImage(img, 0, 0, img.width, img.height * 0.89, -drawW / 2, -drawH * 0.89, drawW, drawH);
       ctx.restore();
     }
+    ctx.save();
+    ctx.translate(pc.x + swing * 0.55 * pc.s, pc.y - bobPx + bodyDrop);
+    if (fallRot) ctx.rotate(fallRot);
+    blit(ctx, IMG[spriteName], 0, 0, spH, spH, 0);
+    ctx.restore();
+
+    // 剑刃画在人物之上，但图片只取到握点（裁掉底部 11% 的手柄）：看不到浮在身体外的柄，
+    // 同时保证向前挥砍时剑尖仍清楚地从人物两侧伸出/向远处刺出。
     drawBlade(0, angL, attackL);
     drawBlade(1, angR, attackR);
   }
@@ -564,10 +568,10 @@
     else if (g.inAir) pose = 'jump';
     if (g.attack[0] >= 0 && g.attack[0] < 0.17) pose = 'swing_blue';
     else if (g.attack[1] >= 0 && g.attack[1] < 0.17) pose = 'swing_red';
-    const fallRot = g.falling ? clamp(g.fallTime * 1.35, 0, 1) * (-0.56) + Math.sin(g.stageTime * 13) * 0.06 : 0;
+    const fallDir = g.fallVx < 0 ? 1 : (g.fallVx > 0 ? -1 : 1);
+    const fallRot = g.falling ? clamp(g.fallTime * 1.35, 0, 1) * (-0.56 * fallDir) + Math.sin(g.stageTime * 13) * 0.06 : 0;
     drawHero(ctx, cam, g.playerX, g.playerY + (g.introY || 0), g.z, 1.0, pose,
       g.attack[0], g.attack[1], g.stageTime, fallRot, 0, g.trails, true);
-    drawSlashFX(ctx, cam, g);
   }
 
   window.World = { W, H, drawMenu, drawGame, makeCamera, project, drawNote, drawHero, drawTile, drawSky, COL };

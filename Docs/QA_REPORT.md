@@ -256,6 +256,13 @@ StartPreview.bat
 - 去掉入场掉落：开场就画 10 行出发灯带且角色 y=0，从第一帧就是实体地砖。实测倒计时中 `introY=0, introT=0, beat≈-2.8, running=false`，截图 `12_intro_v2.png` 已换成地砖上的倒计时画面。
 - 全曲 Autoplay 回归仍为 96/96、168/168、331/331 全 Perfect/FC/S/1,000,000，无 JS 异常。
 
+### 8.4.2 第二轮反馈修正（同日）
+
+- **大光球真正来源已找到并删除**：不是粒子，也不是碎晶，而是 `drawSlashFX()` 用 Canvas 画的月牙弧在 `globalCompositeOperation='lighter'` 下产生的巨大叠加光团（此前设置 `g.slashes=[]` 后现场截图光团立即消失，arc 日志 radius 60–73 / lineWidth 10–11 / shadowBlur 26 / globalAlpha 0.78）。现已彻底删除 `drawGame` 中的 `drawSlashFX(ctx, cam, g)` 调用，只留下剑刃自身挥砍（向前）的拖尾与 9 片碎晶；命中瞬间 `particles=0, shards=9`，截图为证。脚本 URL 版本号升到 `?v=20261221f`。
+- **滑出边缘的位移**：`isOutOfTrackX` 的阈值由「外沿」改为「外沿再多 0.55 列宽」，手动横移范围放宽到 `laneX(外列) ± LANE_W*1.15`，故在掉出前会看到角色整个滑出板外；`beginFall` 时沿左右方向给 `fallVx = ±3.4`，坠落期间 `playerX` 继续按 `fallVx*dt` 向外移动并轻微加速，身体还按方向侧倒。实测默认 5 列从中间按住 D：x=4.08→4.68→5.28→5.88（持续在板上滑出），到 **6.12**（板沿 5.0 之外 1.12）才触发 falling；随后 0.16s 内 x 从 6.12 → 6.756，y 从 0 → −0.52，确实有掉出去的位移。跳板落点过界的坠落也改用同样阈值。
+- **光剑透视**：重写 `drawHero`。①剑尖 tipW 改由「静止侧举」与「向前峰值 (x 向中间收拢, y 略抬, z + 0.92*bladeLen)」按攻击进度 lerp，并用投影后的 `lenPx` 反算图片高度，所以朝前刺出时透视缩短；②剑图片用 `drawImage(img, 0,0, w, h*0.89, ...)` 裁掉底部 11% 手柄，只画剑刃；③为保持向前挥砍时能看见剑光，剑刃在人物 sprite 之后叠加绘制，但柄已裁掉；不再出现戳在身外的手柄。静止与峰值截图在 `_logs/sword_rest.png` / `_logs/sword_peak.png`（仅 QA）。
+- 回归：全曲 Autoplay 三首仍为 96/96、168/168、331/331 全 Perfect / Full Combo / S / 1,000,000，无 JS 异常。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版，功能完整，三首曲目、完整 UI 流程与制谱器已通过端到端测试。
