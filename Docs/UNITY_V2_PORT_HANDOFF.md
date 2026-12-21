@@ -4,6 +4,27 @@
 `Unity 2022.3.56f1c1` 重新构建 `Build\Windows\LumenLeap.exe`，并在真实窗口跑通全部三首内置曲目的 Autoplay 与结算，
 另有规则自检与手动输入实窗测试（见下）。
 
+## 追加改动（同日晚 · 用户反馈）
+
+- **相机只平移不旋转**：`RunnerGame` 的 `_camLook.x` 改为与 `_camPos.x` 使用同一系数 `playerX * 0.42`
+  （`UpdateCamera` 中 `lx = pxc`）；左右移动时相机 x 跟随平移、朝向不变（forward.x 始终 0）。
+  `Preview/js/app.js` 的 `createGame` / `updateCamera` 同步改为 `camLook.x = playerX * 0.42`。
+- **设置里可改移动键位**：每个方向两枚键（主 / 副），默认 左 = A / ←，右 = D / →；设置页新增 4 个键位按钮，
+  点击后按新键盘键（Esc 取消，Backspace 清除；重复键自动对调）。`SettingsData.leftKey1/leftKey2/rightKey1/rightKey2`
+  ↔ PlayerPrefs `ll_key_l1/l2/r1/r2`；`RunnerGame.LoadMoveKeys()` + `MoveLeftHeld/MoveRightHeld` 取代硬编码 A/D/方向键，
+  `ApplyLiveSettings` 会热加载。例：左移 1=D、左移 2=A、右移 1=O、右移 2=P 即 **ADOP**。
+  `Preview/js/app.js` 同步支持（存 `keyLeft1/keyLeft2/keyRight1/keyRight2` 的 `ev.code`），预览版本升为 `?v=20261221j`
+  并已重新生成桌面快捷方式。
+- **追加验证（最终 exe）**：`Logs/player_v2_selftest.log` → `SelfTest PASS 38/38`（新增 MoveKeys 解析/Label/mouse 排除检查）；
+  `Logs/player_v2_run.log` → lumen-leap 仍 168/168 Perfect、1,000,000、S；`Screenshots/unity_v2/shot_04_settings.png` 可见新键位区。
+  真实窗口用鼠标点设置把键位改成 ADOP（截图 `keybind_settings_adop_desktop.png`），之后按 **D 向左**滑出：
+  `player_v2_keybind_d.log` 的 `camPan` 行 `playerX=-1..-6`，`Runfailed ... failReason=滑出光轨边缘，坠入虚空`；
+  重开（键位已持久化）按 **O 向右**滑出：`player_v2_keybind_o.log` 的 `camPan` 行 `playerX=+1..+6`；`Runfailed` 同上。
+  所有 `camPan` 采样 `forward=(0.000000, ...)` 且 `camPosX == camLookX`（如 `playerX=-4 → camPosX=-1.101 camLookX=-1.101`），
+  证明横向移动时相机平移无 yaw。验证后已删除 `ll_key_*`，键位恢复默认 A/← D/→（截图 `keybind_settings_default_desktop.png` 为默认界面）。
+  Preview 侧用 headless Edge 脚本验证：重新绑定 ADOP 后 O 使 playerX 正向、D/A 使负向，`camLook[0]==camPos[0]`，无 JS 异常。
+  新截图 `keybind_adop_fail_desktop.png` / `keybind_adop_o_fail_desktop.png` 为真实桌面窗口的 F 结算。
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

@@ -299,6 +299,11 @@ namespace LumenLeap
         public float sfx = 0.86f;        // 0 .. 1
         public float offsetMs = 0f;      // -120 .. 120
         public float runSpeed = 1f;      // 0.60 .. 1.60, sampled at run start
+        // v2 movement key bindings: two slots per direction (KeyCode names; "None" = unbound).
+        public string leftKey1 = "A";
+        public string leftKey2 = "LeftArrow";
+        public string rightKey1 = "D";
+        public string rightKey2 = "RightArrow";
 
         public float OffsetSec => offsetMs * 0.001f;
     }
@@ -355,6 +360,61 @@ namespace LumenLeap
         public string rank = "-";
         public bool fullCombo;
         public bool hasRecord;
+    }
+
+    /// <summary>Helpers for the editable left/right movement key bindings.</summary>
+    public static class MoveKeys
+    {
+        public static KeyCode Parse(string name, KeyCode fallback)
+        {
+            if (string.IsNullOrEmpty(name)) return KeyCode.None;
+            KeyCode k;
+            if (Enum.TryParse(name, true, out k)) return k;
+            return fallback;
+        }
+
+        public static string Label(KeyCode k)
+        {
+            switch (k)
+            {
+                case KeyCode.None: return "—";
+                case KeyCode.LeftArrow: return "←";
+                case KeyCode.RightArrow: return "→";
+                case KeyCode.UpArrow: return "↑";
+                case KeyCode.DownArrow: return "↓";
+                case KeyCode.Space: return "空格";
+                case KeyCode.Return: return "Enter";
+                case KeyCode.Backspace: return "退格";
+                case KeyCode.Delete: return "Del";
+                case KeyCode.Tab: return "Tab";
+                case KeyCode.LeftShift: return "左Shift";
+                case KeyCode.RightShift: return "右Shift";
+                case KeyCode.LeftControl: return "左Ctrl";
+                case KeyCode.RightControl: return "右Ctrl";
+                case KeyCode.LeftAlt: return "左Alt";
+                case KeyCode.RightAlt: return "右Alt";
+                case KeyCode.Semicolon: return ";";
+                case KeyCode.Comma: return ",";
+                case KeyCode.Period: return ".";
+                case KeyCode.Slash: return "/";
+                case KeyCode.Minus: return "-";
+                case KeyCode.Equals: return "=";
+                case KeyCode.LeftBracket: return "[";
+                case KeyCode.RightBracket: return "]";
+                case KeyCode.BackQuote: return "`";
+            }
+            string s = k.ToString();
+            if (s.Length == 6 && s.StartsWith("Alpha")) return s.Substring(5);
+            if (s.StartsWith("Keypad")) return "小键盘" + s.Substring(6);
+            return s;
+        }
+
+        /// <summary>Keyboard keys only (excludes mouse buttons and joystick buttons; Escape is reserved for cancel).</summary>
+        public static bool IsBindableKey(KeyCode k)
+        {
+            int v = (int)k;
+            return v > 0 && v < (int)KeyCode.Mouse0;
+        }
     }
 
     public static class GameConstants

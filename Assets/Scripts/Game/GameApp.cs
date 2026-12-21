@@ -12,6 +12,8 @@ namespace LumenLeap
     {
         public static GameApp Instance { get; private set; }
         public AppState State { get; private set; } = AppState.Boot;
+        /// <summary>--diag: extra QA diagnostics (e.g. camera pan samples) in the player log.</summary>
+        public static bool DevDiag { get; private set; }
         public AudioManager Audio { get; private set; }
         public GameUi Ui { get; private set; }
         public HudUi Hud => Ui != null ? Ui.Hud : null;
@@ -129,6 +131,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--lab=")) _devLabChart = a.Substring("--lab=".Length);
                 else if (a.StartsWith("--shots=")) _devShotsDir = a.Substring("--shots=".Length).Trim('"');
                 else if (a == "--selftest") _devSelfTest = true;
+                else if (a == "--diag") DevDiag = true;
             }
             _autoPlay = _devAutoPlay;
             if (!string.IsNullOrEmpty(_devShotsDir))
@@ -406,6 +409,7 @@ namespace LumenLeap
             State = AppState.SettingsOverlay;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
+            Ui.CancelRebind();
             Ui.ShowSettings();
         }
 
@@ -423,6 +427,7 @@ namespace LumenLeap
         {
             if (State != AppState.SettingsOverlay && State != AppState.HowToOverlay) return;
             State = _overlayReturn;
+            Ui.CancelRebind();
             Ui.ClearOverlay();
             SaveSystem.SaveSettings();
             Audio.ApplySettings();
@@ -475,6 +480,10 @@ namespace LumenLeap
                     else if (Input.GetKeyDown(KeyCode.R)) RetryRun();
                     break;
                 case AppState.SettingsOverlay:
+                    // While a key-binding slot is waiting, consume key presses for rebinding first.
+                    if (Ui != null && Ui.HandleRebindInput()) break;
+                    if (Input.GetKeyDown(KeyCode.Escape)) CloseOverlay();
+                    break;
                 case AppState.HowToOverlay:
                     if (Input.GetKeyDown(KeyCode.Escape)) CloseOverlay();
                     break;
@@ -542,6 +551,12 @@ namespace LumenLeap
             check(RunnerGame.ComputeV2Score(168, 168, 168, 0, 0) == 1000000, "score all perfect = 1,000,000");
             check(RunnerGame.ComputeV2Score(100, 27, 23, 15, 8) == 395400, "score mixed sample = 395400");
             check(RunnerGame.ComputeV2Score(10, 10, 10, 0, 0) == 1000000, "score cap");
+
+            check(MoveKeys.Parse("D", KeyCode.A) == KeyCode.D, "parse key name D");
+            check(MoveKeys.Parse("LeftArrow", KeyCode.A) == KeyCode.LeftArrow, "parse arrow key");
+            check(MoveKeys.Parse("bogus", KeyCode.D) == KeyCode.D, "bad key name falls back");
+            check(MoveKeys.Label(KeyCode.LeftArrow) == "←", "arrow label");
+            check(!MoveKeys.IsBindableKey(KeyCode.Mouse0), "mouse not bindable");
 
             Debug.Log("[LumenLeap] SelfTest " + (fail == 0 ? "PASS" : "FAIL") + " " + pass + "/" + (pass + fail));
             Application.Quit(fail == 0 ? 0 : 1);

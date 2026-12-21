@@ -326,6 +326,27 @@ HOLD 状态机（起手键、1+1/3 列宽容差、松手/移开/坠空整条一�
 `--shots=Screenshots\unity_v2 -logFile Logs\player_v2_run.log -screen-width 1536 -screen-height 864 -screen-fullscreen 0`；
 `--demo=<chart> -logFile Logs\player_v2_<chart>.log`（Autoplay 结果看 `Runfinished` 日志行）。
 
+### 8.6 反馈追加：相机平移不旋转 + 可改键位（2026-12-21 晚，最新）
+
+- **相机**：Unity `RunnerGame.UpdateCamera` 的 `lx` 从 `playerX * 0.56` 改为 `lx = pxc`（`pxc = playerX * 0.42`），
+  `Initialize` 的 `_camLook.x` 同步改 `playerX * 0.42`；`Preview/js/app.js` 的 `createGame` / `updateCamera` 同步。
+  左右移动只平移相机不改变朝向（forward.x = 0）。真实 exe `--diag` 日志采样：`playerX=-1..-6 → camPosX=-0.127..-1.903,
+  camLookX` 与之相等、`forward=(0.000000, -0.330…, 0.944…)`；向右 `playerX=+1..+6 → camPosX=+0.127..+1.903` 同理。
+- **键位设置**：设置页新增「移动键位」4 个按钮（左移 1/2、右移 1/2）。默认 `A / ←` 左、`D / →` 右；点击键位后按新键即改
+  （Esc 取消、Backspace 清除、重复键互换）。Unity 存 `SettingsData.leftKey1/leftKey2/rightKey1/rightKey2` →
+  PlayerPrefs `ll_key_l1/l2/r1/r2`，`RunnerGame` 每帧按 `Input.GetKey(绑定键)` 计算左右移动，`ApplyLiveSettings` 热加载；
+  Preview 同步用 `ev.code`，设置存 `keyLeft1/keyLeft2/keyRight1/keyRight2`。Preview 资源版本升 `?v=20261221j` / `build=20261221j`，
+  `LumenLeap.lnk` / `鲸跃光轨.lnk` 已重新生成。
+- **实窗验证**：`Logs/player_v2_selftest.log` → `SelfTest PASS 38/38`；`Logs/player_v2_run.log`（默认键位、全曲 autoplay）仍
+  `168/168 Perfect · 1,000,000 · S`。真实窗口鼠标点设置 → 把四枚键绑为 左=D/A、右=O/P（ADOP）→ 完成 → Enter 开始 →
+  按 D 实际向左（`player_v2_keybind_d.log` camPan: playerX=-1..-6）并滑出边缘 F；重开按 O 实际向右
+  （`player_v2_keybind_o.log`: playerX=+1..+6）并 F。截图：`Screenshots/unity_v2/shot_04_settings.png`（新键位区默认值）、
+  `keybind_settings_adop_desktop.png`（ADOP 已绑定）、`keybind_adop_fail_desktop.png`、`keybind_adop_o_fail_desktop.png`、
+  `keybind_settings_default_desktop.png`。验证后已删除 `ll_key_*` 恢复默认键位。
+- **Preview 回归**（headless Edge/CDP）：设置界面存在；依次给 4 个槽位发真实 keyDown（D/A/O/P）得到
+  `['KeyD','KeyA','KeyO','KeyP']`；O 使 playerX 正向增加，D、A 使负向减少；`camLook[0] == camPos[0]`，无 JS errors。
+- 追加 QA 开关：`--diag` 在日志打印 `camPan playerX / camPosX / camLookX / forward`（关键横向位移时，每 ~0.9 单位一次）。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

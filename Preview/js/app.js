@@ -58,7 +58,8 @@
   }
   function deepCopy(o) { return JSON.parse(JSON.stringify(o)); }
 
-  const DEFAULT_SETTINGS = { sensitivity: 1.2, runSpeed: 1.0, master: 0.88, music: 0.84, sfx: 0.86, offsetMs: 0 };
+  const DEFAULT_SETTINGS = { sensitivity: 1.2, runSpeed: 1.0, master: 0.88, music: 0.84, sfx: 0.86, offsetMs: 0,
+    keyLeft1: 'KeyA', keyLeft2: 'ArrowLeft', keyRight1: 'KeyD', keyRight2: 'ArrowRight' };
   const leftExtraOf = (c) => clamp(Math.floor(Number(c && c.leftExtra) || 0), 0, 3);
   const rightExtraOf = (c) => clamp(Math.floor(Number(c && c.rightExtra) || 0), 0, 3);
   const laneMinOf = (c) => LANE_DEFAULT_LEFT - leftExtraOf(c);
@@ -131,7 +132,8 @@
   const app = {
     state: 'boot', charts: [], selectedId: 'lumen-leap', custom: {}, settings: Object.assign({}, DEFAULT_SETTINGS, loadStore('ll_preview_settings', {})),
     songPage: 0, overlayReturn: 'menu', game: null, lastConfig: null, editor: null, audioCtx: null, previewAudio: null, previewName: '', devNoAudio: false,
-    result: null, selectedTool: 0, lastFrameTime: 0, stageTime: 0, menuTime: 0, audioUnlocked: false, testStartBeat: 0, appWindow: false
+    result: null, selectedTool: 0, lastFrameTime: 0, stageTime: 0, menuTime: 0, audioUnlocked: false, testStartBeat: 0, appWindow: false,
+    keyRebindSlot: -1
   };
   app.selectedId = loadStore('ll_preview_selected', 'lumen-leap');
   app.custom = loadStore('ll_preview_custom', {}) || {};
@@ -277,7 +279,7 @@
         <div class="ab sep"></div>${bestHtml}
       </div>
       <div class="hero-tag"><span class="dot" style="background:${COL.cyan};box-shadow:0 0 10px ${COL.cyan}"></span><span class="dot" style="background:${COL.red};box-shadow:0 0 10px ${COL.red}"></span><span style="margin-left:6px">鲸鱼娘 · 左手蓝刃 / 右手红刃</span></div>
-      <div class="footer-tip">鼠标左键 / 右键挥刃&nbsp; · &nbsp;键盘 A / D 横移</div>
+      <div class="footer-tip">鼠标左键 / 右键挥刃&nbsp; · &nbsp;键盘 A / D 横移（设置可改键位）</div>
     </div>`;
     app.menuTime = performance.now() / 1000;
     playPreview(c, false);
@@ -337,6 +339,40 @@
   // ---------------------------------------------------------------------
   // Settings / How-to modals
   // ---------------------------------------------------------------------
+  const KEY_SLOTS = ['keyLeft1', 'keyLeft2', 'keyRight1', 'keyRight2'];
+  const KEY_SLOT_TITLES = ['左移 1', '左移 2', '右移 1', '右移 2'];
+  function keyLabel(code) {
+    if (!code || code === 'None') return '—';
+    const named = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: '空格',
+      ShiftLeft: '左Shift', ShiftRight: '右Shift', ControlLeft: '左Ctrl', ControlRight: '右Ctrl',
+      AltLeft: '左Alt', AltRight: '右Alt', Backspace: '退格', Delete: 'Del', Enter: 'Enter', Tab: 'Tab',
+      Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-',
+      Equal: '=', BracketLeft: '[', BracketRight: ']', Backquote: '`' };
+    if (named[code]) return named[code];
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^Numpad/.test(code)) return '小键盘 ' + code.slice(6);
+    return code;
+  }
+  function keySlotLabel(i) {
+    if (app.keyRebindSlot === i) return KEY_SLOT_TITLES[i] + ' · 请按键…';
+    return KEY_SLOT_TITLES[i] + ' · ' + keyLabel(app.settings[KEY_SLOTS[i]]);
+  }
+  function setMoveKey(i, code) {
+    const s = app.settings;
+    if (i < 0 || i >= KEY_SLOTS.length) return;
+    const old = s[KEY_SLOTS[i]];
+    if (code && code !== 'None') {
+      // swap with any slot already owning this key so the same key is not bound twice
+      for (let j = 0; j < KEY_SLOTS.length; j++) {
+        if (j !== i && s[KEY_SLOTS[j]] === code) s[KEY_SLOTS[j]] = old || 'None';
+      }
+    }
+    s[KEY_SLOTS[i]] = code || 'None';
+    saveStore('ll_preview_settings', s);
+    app.keyRebindSlot = -1;
+    renderSettingsOverlay();
+  }
   function rangePct(key, v) {
     if (key === 'sensitivity') return (v - 0.5) / (2.4 - 0.5) * 100;
     if (key === 'runSpeed') return (v - 0.6) / (1.6 - 0.6) * 100;
@@ -359,19 +395,22 @@
     if (app.state !== 'settings' && app.state !== 'howto') app.overlayReturn = app.state;
     app.state = 'settings';
     overlayEl.innerHTML = `<div class="backdrop" data-action="closeOverlay"></div>
-      <div class="modal" style="width:1080px;height:858px">
+      <div class="modal" style="width:1080px;height:1000px">
         <div class="m-accent"></div><div class="m-title">设置</div><div class="m-sub">S E T T I N G S&nbsp;&nbsp; / &nbsp;&nbsp;调整手感与音量</div>
         <button class="x-btn" data-action="closeOverlay">×</button>
-        ${sliderRow('sensitivity', '移动灵敏度', 'A / D 横移速度，默认 1.20×（范围 0.50 – 2.40×）', 0.5, 2.4, 0.01, COL.cyan, 132)}
-        ${sliderRow('runSpeed', '奔跑速度', '每次开始演奏时生效：0.60× 慢跑 – 1.60× 疾跑；只改变前进速度，不改变判定时间窗口', 0.6, 1.6, 0.01, '#6F8CFF', 226)}
+        ${sliderRow('sensitivity', '移动灵敏度', '横移速度，默认 1.20×（范围 0.50 – 2.40×）', 0.5, 2.4, 0.01, COL.cyan, 132)}
+        ${sliderRow('runSpeed', '奔跑速度', '开场采样：0.60× 慢跑 – 1.60× 疾跑，不改判定窗口', 0.6, 1.6, 0.01, '#6F8CFF', 226)}
         ${sliderRow('master', '主音量', '总输出音量，同时影响音乐与全部音效', 0, 1, 0.01, '#6F8CFF', 320)}
         ${sliderRow('music', '音乐音量', '原曲与菜单试听音乐的音量', 0, 1, 0.01, COL.hotpink, 414)}
         ${sliderRow('sfx', '音效音量', '挥刃、命中、漏击与界面提示音', 0, 1, 0.01, COL.red, 508)}
         ${sliderRow('offsetMs', '判定偏移', '按得太早 → 调低；总是太晚 → 调高（±120 ms）', -120, 120, 5, COL.gold, 602)}
-        <div class="modal-sep" style="left:58px;top:738px;width:964px"></div>
-        <div class="ab muted" style="left:58px;top:772px;width:480px;height:34px;line-height:34px;font-size:20px">所有修改立即生效并自动保存</div>
-        ${btnHtml('恢复默认', 1080 - 260 - 180, 760, 180, 64, 'resetSettings', null, '', 24)}
-        ${btnHtml('完成', 1080 - 46 - 200, 754, 200, 72, 'closeOverlay', null, 'primary', 28)}
+        <div class="set-label" style="top:684px">移动键位</div>
+        <div class="set-hint" style="top:723px">每个方向可绑定主 / 副两枚键：点击键位后按新键（Esc 取消，Backspace 清除）</div>
+        ${KEY_SLOTS.map((k, i) => btnHtml(keySlotLabel(i), 58 + i * 234, 752, 224, 52, 'rebindKey', i, app.keyRebindSlot === i ? 'primary' : '', 20)).join('')}
+        <div class="modal-sep" style="left:58px;top:828px;width:964px"></div>
+        <div class="ab muted" style="left:58px;top:860px;width:480px;height:34px;line-height:34px;font-size:20px">所有修改立即生效并自动保存</div>
+        ${btnHtml('恢复默认', 1080 - 260 - 180, 846, 180, 64, 'resetSettings', null, '', 24)}
+        ${btnHtml('完成', 1080 - 46 - 200, 840, 200, 72, 'closeOverlay', null, 'primary', 28)}
       </div>`;
   }
   function applySettingChange(key, val) {
@@ -396,7 +435,7 @@
           <div class="ab bold" style="left:132px;top:12px;width:1040px;height:42px;font-size:31px;line-height:42px">你是「鲸鱼娘」，一位手持双刃的光轨跑者</div>
           <div class="ab muted" style="left:132px;top:56px;width:1050px;height:52px;font-size:22px;line-height:26px">自动向前奔跑，用键盘左右闪避。踩进虚空会失败；光块没有打中只显示 MISS，不会中断演奏。</div>
         </div>
-        <div class="ctrl-card" style="left:48px;top:256px;border:1.5px solid ${hexA(COL.cyan, .55)}"><div class="keycap ab" style="left:24px;top:24px;width:54px;height:54px;font-size:30px">A</div><div class="keycap ab" style="left:86px;top:24px;width:54px;height:54px;font-size:30px">D</div><div class="ct">左右移动</div><div class="cs cyan">键盘 A / D 或方向键</div><div class="cd">默认 5 列地砖，制谱时可向左右各扩 3 列（最多 11 列）。\n最外列没有护栏，滑出会掉入虚空；设置里可调横移灵敏度与奔跑速度。</div></div>
+        <div class="ctrl-card" style="left:48px;top:256px;border:1.5px solid ${hexA(COL.cyan, .55)}"><div class="keycap ab" style="left:24px;top:24px;width:54px;height:54px;font-size:30px">A</div><div class="keycap ab" style="left:86px;top:24px;width:54px;height:54px;font-size:30px">D</div><div class="ct">左右移动</div><div class="cs cyan">默认 A / ← 左移 · D / → 右移（设置可改键）</div><div class="cd">默认 5 列地砖，制谱时可向左右各扩 3 列（最多 11 列）。\n最外列没有护栏，滑出会掉入虚空；设置里可调横移灵敏度、奔跑速度与键位。</div></div>
         <div class="ctrl-card" style="left:464px;top:256px;border:1.5px solid ${hexA(COL.cyan, .55)}"><img src="${ART}mouse_blue.png" style="position:absolute;left:24px;top:20px;width:50px;height:66px"><div class="ct cyan">鼠标左键</div><div class="cs" style="left:90px;top:62px;font-size:21px">挥动左手 · 蓝刃</div><div class="cd">长按可接住蓝色长条并连续挥砍。\n用错色光剑击中判定降一级。</div></div>
         <div class="ctrl-card" style="left:880px;top:256px;width:392px;border:1.5px solid ${hexA(COL.red, .55)}"><img src="${ART}mouse_red.png" style="position:absolute;left:24px;top:20px;width:50px;height:66px"><div class="ct red">鼠标右键</div><div class="cs" style="left:90px;top:62px;font-size:21px">挥动右手 · 红刃</div><div class="cd">红色长条要按住右键并留在该列。\n双色和弦时，左右键一起上！</div></div>
         ${howtoInfoCard(48, 442, '判定 · 看准颜色与落点', COL.cyan, `<img src="${ART}note_blue.png" style="position:absolute;left:22px;top:62px;width:64px;height:64px"><img src="${ART}note_red.png" style="position:absolute;left:92px;top:62px;width:64px;height:64px">`, 'Perfect ±60ms、Great ±100ms、Good ±160ms、BAD ±180ms；BAD 也会打碎方块并中断连击。错色降一级。相邻列内侧 1/3 的擦边击打仍有效，但窗口从 ±60/100/160ms 线性收窄到 ±40/80/120ms（更远则无效）。长按长条只记一个音符，松手或移开即 MISS。')}
@@ -427,10 +466,11 @@
       playPreview(selectedChart(), true);
     },
     songpage: (arg) => { renderSongs(app.songPage + Number(arg)); },
-    settings: () => { unlockAudio(); renderSettingsOverlay(); },
+    settings: () => { unlockAudio(); app.keyRebindSlot = -1; renderSettingsOverlay(); },
     howto: () => { unlockAudio(); renderHowToOverlay(); },
     closeOverlay: () => { closeOverlayAndReturn(); },
-    resetSettings: () => { const ret = app.overlayReturn || 'menu'; app.settings = Object.assign({}, DEFAULT_SETTINGS); saveStore('ll_preview_settings', app.settings); applyAudioSettings(); renderSettingsOverlay(); app.overlayReturn = ret; },
+    resetSettings: () => { const ret = app.overlayReturn || 'menu'; app.settings = Object.assign({}, DEFAULT_SETTINGS); app.keyRebindSlot = -1; saveStore('ll_preview_settings', app.settings); applyAudioSettings(); renderSettingsOverlay(); app.overlayReturn = ret; },
+    rebindKey: (arg) => { const i = Number(arg); if (!(i >= 0 && i < KEY_SLOTS.length)) return; app.keyRebindSlot = i; renderSettingsOverlay(); },
     openEditor: () => { unlockAudio(); enterEditor(selectedChart()); },
     quit: () => {
       try { window.close(); } catch (e) {}
@@ -438,7 +478,7 @@
     },
     resume: () => resumeGame(),
     retry: () => retryRun(),
-    pauseSettings: () => { unlockAudio(); renderSettingsOverlay(); },
+    pauseSettings: () => { unlockAudio(); app.keyRebindSlot = -1; renderSettingsOverlay(); },
     pauseSongs: () => { returnToSongsFromRun(); },
     pauseMenu: () => { returnToMenuFromRun(); },
     backEditor: () => { returnToEditorFromRun(); },
@@ -529,6 +569,16 @@
   // GAMEPLAY
   // =====================================================================
   const keysDown = { left: false, right: false };
+  const heldMove = new Set();
+  function moveBound(code, side) {
+    const s = app.settings;
+    return side === 'left' ? (code === s.keyLeft1 || code === s.keyLeft2) : (code === s.keyRight1 || code === s.keyRight2);
+  }
+  function syncMoveKeys() {
+    keysDown.left = Array.from(heldMove).some((c) => moveBound(c, 'left'));
+    keysDown.right = Array.from(heldMove).some((c) => moveBound(c, 'right'));
+  }
+  function resetMoveKeys() { keysDown.left = false; keysDown.right = false; heldMove.clear(); }
   const mouseHeld = { left: false, right: false };
   let hudCache = {};
   let judgeAudioArmed = true;
@@ -610,7 +660,8 @@
     g.notes = allNotes.map((n, i) => ({ data: deepCopy(n), state: 'pending', stateTime: 0, phase: i * 0.73, mainColor: n.color === 0 ? COL.cyan : COL.red }));
     g.totalNotes = g.notes.length;
     // Initial camera already equals the running camera at beat 0 -> no angle/view transition at GO.
-    g.camPos = [g.playerX * 0.42, 6.95, g.z - 8.7 * runMul]; g.camLook = [g.playerX * 0.56, 1.32, g.z + 8.0 * runMul]; g.camFov = 57 + clamp((g.speed * runMul - 7) * 1.18, -1, 3.8);
+    // pan-only camera: camera x and look x use the same factor, so left/right movement translates the view without rotating it
+    g.camPos = [g.playerX * 0.42, 6.95, g.z - 8.7 * runMul]; g.camLook = [g.playerX * 0.42, 1.32, g.z + 8.0 * runMul]; g.camFov = 57 + clamp((g.speed * runMul - 7) * 1.18, -1, 3.8);
     g.skipCountdown = !!opts.skipCountdown || opts.isTest || startBeat > 0.001;
     if (!g.skipCountdown) { g.runTime = 0; g.chartTime = g.startSec; g.beat = g.startBeat; g.running = false; g.countdownLeft = 4 * spb; }
     else { g.running = true; g.runTime = 0; g.chartTime = spbStart; g.beat = startBeat; g.prevBeat = startBeat; }
@@ -749,7 +800,7 @@
     const g = createGame(chart, opts);
     app.game = g; app.state = 'playing'; hudCache = {};
     if (opts.isTest && app.editor) app.editor.editorVisible = false;
-    keysDown.left = keysDown.right = false;
+    resetMoveKeys();
     renderHud(g);
     applyAudioSettings();
     if (g.running) startAudioNow(g);
@@ -918,7 +969,7 @@
       app.result = g.pendingResult; app.lastResult = g.pendingResult; app.state = 'result';
       if (g.audio) { try { g.audio.pause(); } catch (e) {} }
     }
-    keysDown.left = keysDown.right = false; mouseHeld.left = mouseHeld.right = false;
+    resetMoveKeys(); mouseHeld.left = mouseHeld.right = false;
     closeOverlaysSilently();
     renderResultScreen(g.pendingResult);
   }
@@ -928,9 +979,9 @@
     let tx, ty, tz, lx, ly, lz, fov;
     if (!g.running) {
       tx = g.playerX * 0.36 + Math.sin(g.stageTime * 0.45) * 0.8; ty = 6.45 + Math.sin(g.stageTime * 0.6) * 0.18; tz = g.z - 8.25 * km;
-      lx = g.playerX * 0.48; ly = 1.52; lz = g.z + 7.2 * km; fov = 55.5;
+      lx = tx; ly = 1.52; lz = g.z + 7.2 * km; fov = 55.5;
     } else {
-      tx = g.playerX * 0.42; ty = 6.95 + g.playerY * 0.22; tz = g.z - 8.7 * km; lx = g.playerX * 0.56; ly = 1.32 + g.playerY * 0.28; lz = g.z + 8.0 * km;
+      tx = g.playerX * 0.42; ty = 6.95 + g.playerY * 0.22; tz = g.z - 8.7 * km; lx = tx; ly = 1.32 + g.playerY * 0.28; lz = g.z + 8.0 * km;
       fov = 57 + clamp((g.speed * km - 7) * 1.18, -1, 3.8) + (g.inAir ? 1.1 : 0) + Math.min(g.combo, 40) * 0.025 + (g.finished ? 2.2 : 0) - (g.falling ? 3.0 : 0);
     }
     const k = 1 - Math.exp(-dt * 7.5);
@@ -1102,7 +1153,7 @@
   function pauseGame() {
     const g = app.game; if (!g || app.state !== 'playing' || g.finished || g.falling) return;
     app.state = 'paused'; if (g.audio) { try { g.audio.pause(); } catch (e) {} }
-    keysDown.left = keysDown.right = false;
+    resetMoveKeys();
     const acc = gameAcc(g);
     const accent = g.isTest ? COL.hotpink : diffAccent(g.chart), test = g.isTest;
     const stat = (cx, label, val) => `<div class="mini-stat" style="left:${390 + cx - 110}px;top:162px;border-color:${hexA(accent, .55)}"><div class="l">${label}</div><div class="v">${val}</div></div>`;
@@ -1134,10 +1185,12 @@
     if (app.game.audio) { try { const p = app.game.audio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
   }
   function closeOverlayOnly() {
+    app.keyRebindSlot = -1;
     const ret = app.overlayReturn || 'menu'; overlayEl.innerHTML = ''; app.state = ret;
     if (ret === 'menu' || ret === 'songs') playPreview(selectedChart(), false);
   }
   function closeOverlayAndReturn() {
+    app.keyRebindSlot = -1;
     const ret = app.overlayReturn || 'menu';
     overlayEl.innerHTML = '';
     if (ret === 'paused' && app.game) { app.state = 'playing'; pauseGame(); return; }
@@ -1165,7 +1218,7 @@
   }
 
   function renderResultScreen(r) {
-    app.state = 'result'; overlayEl.innerHTML = ''; keysDown.left = keysDown.right = false;
+    app.state = 'result'; overlayEl.innerHTML = ''; resetMoveKeys();
     const accent = r.failed ? COL.red : diffAccent(r.chart);
     const rankCol = r.rank === 'S' ? COL.gold : r.rank === 'A' ? COL.cyan : r.rank === 'B' ? COL.violet : r.rank === 'C' ? COL.blue : r.rank === 'F' ? COL.red : COL.muted;
     const headline = r.failed ? '坠入虚空' : (r.fullCombo ? '全连通关！' : '演奏完成');
@@ -1263,7 +1316,7 @@
     return c;
   }
   function enterEditor(chart) {
-    stopPreview(); stopGameAudio(); closeOverlaysSilently(); keysDown.left = keysDown.right = false;
+    stopPreview(); stopGameAudio(); closeOverlaysSilently(); resetMoveKeys();
     let c;
     if (chart) { c = normalizeChart(deepCopy(chart)); c._builtin = !!chart._builtin; }
     else c = createBlankChart();
@@ -1731,10 +1784,21 @@
     const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
     const key = ev.key, lower = (key || '').toLowerCase();
     const ctrl = ev.ctrlKey || ev.metaKey;
+    // settings key capture: intercept before any state hotkeys
+    if (app.state === 'settings' && app.keyRebindSlot >= 0) {
+      ev.preventDefault();
+      const code = ev.code || key;
+      if (key === 'Escape') { app.keyRebindSlot = -1; renderSettingsOverlay(); return; }
+      if (/^(Shift|Control|Alt|Meta)(Left|Right)$/.test(code) || code === 'CapsLock') return;
+      if (code === 'Backspace' || code === 'Delete') { setMoveKey(app.keyRebindSlot, 'None'); return; }
+      setMoveKey(app.keyRebindSlot, code);
+      return;
+    }
     // gameplay movement keys
     if (app.state === 'playing' && app.game) {
-      if (lower === 'a' || key === 'ArrowLeft') { keysDown.left = true; ev.preventDefault(); return; }
-      if (lower === 'd' || key === 'ArrowRight') { keysDown.right = true; ev.preventDefault(); return; }
+      const code = ev.code || key;
+      if (moveBound(code, 'left')) { heldMove.add(code); syncMoveKeys(); ev.preventDefault(); return; }
+      if (moveBound(code, 'right')) { heldMove.add(code); syncMoveKeys(); ev.preventDefault(); return; }
       if (key === 'Escape' || lower === 'p') { ev.preventDefault(); pauseGame(); return; }
       return;
     }
@@ -1775,11 +1839,10 @@
     }
   });
   window.addEventListener('keyup', (ev) => {
-    const key = ev.key, lower = (key || '').toLowerCase();
-    if (lower === 'a' || key === 'ArrowLeft') keysDown.left = false;
-    if (lower === 'd' || key === 'ArrowRight') keysDown.right = false;
+    const code = ev.code || ev.key;
+    if (heldMove.delete(code)) syncMoveKeys();
   });
-  window.addEventListener('blur', () => { keysDown.left = keysDown.right = false; mouseHeld.left = mouseHeld.right = false; });
+  window.addEventListener('blur', () => { resetMoveKeys(); mouseHeld.left = mouseHeld.right = false; });
 
   // expose test hooks for the QA harness (headless Edge / CDP)
   Object.assign(window.__preview, {

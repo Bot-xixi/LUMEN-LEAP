@@ -195,7 +195,11 @@ namespace LumenLeap
                 music = PlayerPrefs.GetFloat("ll_music", 0.84f),
                 sfx = PlayerPrefs.GetFloat("ll_sfx", 0.86f),
                 offsetMs = PlayerPrefs.GetFloat("ll_offset", 0f),
-                runSpeed = PlayerPrefs.GetFloat("ll_runspeed", 1f)
+                runSpeed = PlayerPrefs.GetFloat("ll_runspeed", 1f),
+                leftKey1 = PlayerPrefs.GetString("ll_key_l1", "A"),
+                leftKey2 = PlayerPrefs.GetString("ll_key_l2", "LeftArrow"),
+                rightKey1 = PlayerPrefs.GetString("ll_key_r1", "D"),
+                rightKey2 = PlayerPrefs.GetString("ll_key_r2", "RightArrow")
             };
             _settings.sensitivity = Mathf.Clamp(_settings.sensitivity, 0.5f, 2.4f);
             _settings.master = Mathf.Clamp01(_settings.master);
@@ -203,6 +207,10 @@ namespace LumenLeap
             _settings.sfx = Mathf.Clamp01(_settings.sfx);
             _settings.offsetMs = Mathf.Clamp(_settings.offsetMs, -120f, 120f);
             _settings.runSpeed = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.6f, 1.6f);
+            _settings.leftKey1 = MoveKeys.Parse(_settings.leftKey1, KeyCode.A).ToString();
+            _settings.leftKey2 = MoveKeys.Parse(_settings.leftKey2, KeyCode.LeftArrow).ToString();
+            _settings.rightKey1 = MoveKeys.Parse(_settings.rightKey1, KeyCode.D).ToString();
+            _settings.rightKey2 = MoveKeys.Parse(_settings.rightKey2, KeyCode.RightArrow).ToString();
             return _settings;
         }
 
@@ -215,6 +223,10 @@ namespace LumenLeap
             PlayerPrefs.SetFloat("ll_sfx", s.sfx);
             PlayerPrefs.SetFloat("ll_offset", s.offsetMs);
             PlayerPrefs.SetFloat("ll_runspeed", s.runSpeed);
+            PlayerPrefs.SetString("ll_key_l1", s.leftKey1);
+            PlayerPrefs.SetString("ll_key_l2", s.leftKey2);
+            PlayerPrefs.SetString("ll_key_r1", s.rightKey1);
+            PlayerPrefs.SetString("ll_key_r2", s.rightKey2);
             PlayerPrefs.Save();
         }
 

@@ -146,6 +146,11 @@ namespace LumenLeap
         private float _holdEndBeat;
         private float _holdNextSlash;
         private Material _holdMatCyan, _holdMatRed, _holdCoreMat;
+        private float _diagLastPanX = float.NaN;
+
+        // ---------- Editable left/right movement keys (two slots per direction) ----------
+        private KeyCode _keyL1 = KeyCode.A, _keyL2 = KeyCode.LeftArrow;
+        private KeyCode _keyR1 = KeyCode.D, _keyR2 = KeyCode.RightArrow;
 
         // ---------- World ----------
         private Transform _worldRoot, _tileRoot, _noteRoot, _pylonRoot, _moteRoot, _finishRoot;
@@ -182,6 +187,7 @@ namespace LumenLeap
         {
             _app = app;
             _settings = SaveSystem.Settings;
+            LoadMoveKeys();
             Chart = sourceChart.Clone();
             Chart.EnsureDefaults();
             IsTestMode = testMode;
@@ -273,6 +279,7 @@ namespace LumenLeap
             _holdNote = null;
             _holdSide = -1;
             _fallVx = 0f;
+            _diagLastPanX = float.NaN;
             _fxCursor = 0;
             while (_fxCursor < _fxEvents.Count && _fxEvents[_fxCursor].Key < _startBeat) _fxCursor++;
 
@@ -300,7 +307,9 @@ namespace LumenLeap
             // v2: the very first camera pose IS the running pose (no sway, no cut at GO).
             _stageTime = 0f;
             _camPos = new Vector3(_playerX * 0.42f, 6.95f, _z - 8.7f * _runMul);
-            _camLook = new Vector3(_playerX * 0.56f, 1.32f, _z + 8f * _runMul);
+            // Pan-only camera: the look target shifts by the same x as the camera, so moving left/right
+            // translates the view and never rotates it.
+            _camLook = new Vector3(_playerX * 0.42f, 1.32f, _z + 8f * _runMul);
             _camFov = 57f + Mathf.Clamp((_speed - 7f) * 1.18f, -1f, 3.8f);
             ApplyCamera();
             _avatar.SetMode(_running ? AvatarMode.Run : AvatarMode.Idle);
@@ -313,6 +322,16 @@ namespace LumenLeap
         public static float LaneCenterX(int lane) => (lane - ChartData.CenterLane) * ChartData.LaneWidth;
         public static int NearestLane(float x) => Mathf.Clamp(Mathf.RoundToInt(x / ChartData.LaneWidth + ChartData.CenterLane), 0, ChartData.MaxLanes - 1);
         private int Nearest(float x) => Mathf.Clamp(Mathf.RoundToInt(x / ChartData.LaneWidth + ChartData.CenterLane), Chart.LaneMin, Chart.LaneMax);
+        private void LoadMoveKeys()
+        {
+            _keyL1 = MoveKeys.Parse(_settings.leftKey1, KeyCode.A);
+            _keyL2 = MoveKeys.Parse(_settings.leftKey2, KeyCode.LeftArrow);
+            _keyR1 = MoveKeys.Parse(_settings.rightKey1, KeyCode.D);
+            _keyR2 = MoveKeys.Parse(_settings.rightKey2, KeyCode.RightArrow);
+        }
+        private static bool KeyHeld(KeyCode k) => k != KeyCode.None && Input.GetKey(k);
+        private bool MoveLeftHeld => KeyHeld(_keyL1) || KeyHeld(_keyL2);
+        private bool MoveRightHeld => KeyHeld(_keyR1) || KeyHeld(_keyR2);
         private bool IsOutOfTrackX(float x)
         {
             // v2: uniformly fall once the runner's centre is more than one full lane width beyond
@@ -758,8 +777,8 @@ namespace LumenLeap
             else
             {
                 float axis = 0f;
-                if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) axis += 1f;
-                if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) axis -= 1f;
+                if (MoveRightHeld) axis += 1f;
+                if (MoveLeftHeld) axis -= 1f;
                 _playerX += axis * moveSpeed * dt;
                 _playerX = Mathf.Clamp(_playerX, LaneCenterX(Chart.LaneMin) - ChartData.LaneWidth * 1.15f, LaneCenterX(Chart.LaneMax) + ChartData.LaneWidth * 1.15f);
             }
@@ -1228,6 +1247,7 @@ namespace LumenLeap
         public void ApplyLiveSettings()
         {
             _settings = SaveSystem.Settings;
+            LoadMoveKeys();
             if (_music != null && !_falling)
             {
                 _music.volume = Mathf.Clamp01(_settings.music) * 0.92f;
@@ -1384,9 +1404,9 @@ namespace LumenLeap
                 tx = _playerX * 0.36f + Mathf.Sin(_stageTime * 0.45f) * 0.8f;
                 ty = 6.45f + Mathf.Sin(_stageTime * 0.6f) * 0.18f;
                 tz = _z - 8.25f * km;
-                lx = _playerX * 0.48f;
+                lx = tx;
                 ly = 1.52f;
-                lz = _z + 7.2f * km;
+                lz = tz + 15.45f * km;
                 fov = 55.5f;
             }
             else
@@ -1395,7 +1415,7 @@ namespace LumenLeap
                 tx = pxc;
                 ty = 6.95f + _playerY * 0.22f;
                 tz = _z - 8.7f * km;
-                lx = _playerX * 0.56f;
+                lx = pxc;
                 ly = 1.32f + _playerY * 0.28f;
                 lz = _z + 8.0f * km;
                 fov = 57f + Mathf.Clamp((_speed - 7f) * 1.18f, -1f, 3.8f) + (_inAir ? 1.1f : 0f) + Mathf.Min(_combo, 40) * 0.025f;
@@ -1411,6 +1431,15 @@ namespace LumenLeap
             _camLook.z = Mathf.Lerp(_camLook.z, lz, k);
             _camFov = Mathf.Lerp(_camFov, fov, 1f - Mathf.Exp(-dt * 4.5f));
             ApplyCamera();
+            if (GameApp.DevDiag && _running && !_finished && !_falling &&
+                (float.IsNaN(_diagLastPanX) || Mathf.Abs(_playerX - _diagLastPanX) >= 0.9f))
+            {
+                _diagLastPanX = _playerX;
+                Vector3 fw = _cam.transform.forward;
+                Debug.Log(string.Format(
+                    "[LumenLeap] camPan playerX={0:0.00} camPosX={1:0.000} camLookX={2:0.000} forward=({3:0.000000},{4:0.000000},{5:0.000000})",
+                    _playerX, _camPos.x, _camLook.x, fw.x, fw.y, fw.z));
+            }
         }
 
         private void ApplyCamera()

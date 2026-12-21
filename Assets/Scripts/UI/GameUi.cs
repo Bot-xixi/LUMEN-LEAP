@@ -15,6 +15,8 @@ namespace LumenLeap
         private int _songPage;
         private int _lastPageCount = 1;
         private const int SongPerPage = 3;
+        private int _rebindSlot = -1; // 0..3 while waiting for a new movement key
+        public bool IsRebinding => _rebindSlot >= 0;
 
         public HudUi Hud => _hud;
         public RectTransform CanvasRoot => _canvasRoot;
@@ -142,7 +144,7 @@ namespace LumenLeap
             var dotR = UiKit.Center(heroTag, "dotR", -150, 0, 14, 14);
             UiKit.AddImage(dotR, Palette.Red, false, false, ArtLib.Circle);
             UiKit.LabelAt(heroTag, "TagText", "鲸鱼娘 · 左手蓝刃 / 右手红刃", 0.5f, 0.5f, 0.5f, 0.5f, 8, 0, 350, 44, 21, Palette.Text, TextAnchor.MiddleCenter);
-            UiKit.LabelBR(root, "FooterTip", "鼠标左键 / 右键挥刃  ·  键盘 A / D 横移", 62, 12, 700, 24, 17, Palette.Dim, TextAnchor.MiddleRight);
+            UiKit.LabelBR(root, "FooterTip", "鼠标左键 / 右键挥刃  ·  键盘横移（设置可改键位）", 62, 12, 700, 24, 17, Palette.Dim, TextAnchor.MiddleRight);
         }
 
         // ==================================================================
@@ -293,7 +295,7 @@ namespace LumenLeap
             var root = UiKit.Stretch(_overlayRoot, "SettingsOverlay");
             var dim = UiKit.Stretch(root, "Dim");
             UiKit.AddImage(dim, new Color(0.008f, 0.012f, 0.04f, 0.8f), false, true);
-            var panel = UiKit.Center(root, "SettingsPanel", 0, 0, 1080, 858);
+            var panel = UiKit.Center(root, "SettingsPanel", 0, 0, 1080, 1000);
             UiKit.Round(panel, new Color(0.05f, 0.076f, 0.17f, 0.99f), true);
             UiKit.AddOutline(panel, new Color(0.3f, 0.43f, 0.8f, 0.8f));
             var accentBar = UiKit.TL(panel, "Accent", 46, 36, 6, 62);
@@ -304,7 +306,7 @@ namespace LumenLeap
             UiKit.MakeIconButton(panel, "CloseX", "×", 1, 1, 1, 1, -32, -24, 54, 54, () => _app.CloseOverlay(), BtnStyle.Ghost, 34);
 
             float y = 132;
-            AddSliderRow(panel, "移动灵敏度", "A / D 横移速度，默认 1.20×（范围 0.50 – 2.40×）", y, 0.5f, 2.4f, s.sensitivity, Palette.Cyan,
+            AddSliderRow(panel, "移动灵敏度", "横移速度，默认 1.20×（范围 0.50 – 2.40×）", y, 0.5f, 2.4f, s.sensitivity, Palette.Cyan,
                 v => { s.sensitivity = v; _app.ApplySettings(); }, v => v.ToString("0.00") + "×");
             y += 94;
             AddSliderRow(panel, "奔跑速度", "开场采样：0.60× 慢跑 – 1.60× 疾跑，不改判定窗口", y, 0.6f, 1.6f, s.runSpeed, Palette.H("#6F8CFF"),
@@ -327,17 +329,113 @@ namespace LumenLeap
                 }, true);
             y += 98;
 
+            // ---- editable movement key bindings: two slots per direction ----
+            UiKit.LabelTL(panel, "KeyBindLabel", "移动键位", 58, 684, 250, 36, 28, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.LabelTL(panel, "KeyBindHint", "每个方向可绑定主 / 副两枚键：点击键位后按新键（Esc 取消，Backspace 清除）", 58, 714, 900, 26, 18, Palette.Muted);
+            string[] slotPrefix = { "左移 1", "左移 2", "右移 1", "右移 2" };
+            for (int i = 0; i < 4; i++)
+            {
+                int captured = i;
+                string current = SlotKeyLabel(i);
+                var style = _rebindSlot == i ? BtnStyle.Primary : BtnStyle.Secondary;
+                UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + current, 0, 1, 0, 1, 58 + i * 234, -748, 224, 52,
+                    () => BeginRebind(captured), style, 21);
+            }
+
             // footer (v2: no camera-shake option — the camera only ever follows smoothly)
-            UiKit.Separator(panel, 58, 738, 964, new Color(0.28f, 0.37f, 0.62f, 0.36f));
-            UiKit.LabelTL(panel, "AutoSave", "所有修改立即生效并自动保存", 58, 772, 480, 34, 20, Palette.Muted);
-            UiKit.MakeButton(panel, "ResetDefaults", "恢复默认", 1, 1, 1, 1, -260, -756, 180, 64,
+            UiKit.Separator(panel, 58, 822, 964, new Color(0.28f, 0.37f, 0.62f, 0.36f));
+            UiKit.LabelTL(panel, "AutoSave", "所有修改立即生效并自动保存", 58, 852, 480, 34, 20, Palette.Muted);
+            UiKit.MakeButton(panel, "ResetDefaults", "恢复默认", 1, 1, 1, 1, -260, -840, 180, 64,
                 () =>
                 {
                     s.sensitivity = 1.2f; s.runSpeed = 1f; s.master = 0.88f; s.music = 0.84f; s.sfx = 0.86f; s.offsetMs = 0f;
+                    s.leftKey1 = "A"; s.leftKey2 = "LeftArrow"; s.rightKey1 = "D"; s.rightKey2 = "RightArrow";
+                    _rebindSlot = -1;
                     _app.ApplySettings();
                     ShowSettings();
                 }, BtnStyle.Secondary, 24);
-            UiKit.MakeButton(panel, "Done", "完成", 1, 1, 1, 1, -46, -752, 200, 72, () => _app.CloseOverlay(), BtnStyle.Primary, 28);
+            UiKit.MakeButton(panel, "Done", "完成", 1, 1, 1, 1, -46, -838, 200, 72, () => { _rebindSlot = -1; _app.CloseOverlay(); }, BtnStyle.Primary, 28);
+        }
+
+        private string SlotKeyLabel(int i)
+        {
+            if (_rebindSlot == i) return "请按键…";
+            var s = _app.Settings;
+            string raw = i == 0 ? s.leftKey1 : i == 1 ? s.leftKey2 : i == 2 ? s.rightKey1 : s.rightKey2;
+            return MoveKeys.Label(MoveKeys.Parse(raw, KeyCode.None));
+        }
+
+        private static string GetSlotKey(SettingsData s, int i)
+        {
+            switch (i)
+            {
+                case 0: return s.leftKey1;
+                case 1: return s.leftKey2;
+                case 2: return s.rightKey1;
+                default: return s.rightKey2;
+            }
+        }
+
+        private static void SetSlotKey(SettingsData s, int i, string v)
+        {
+            switch (i)
+            {
+                case 0: s.leftKey1 = v; break;
+                case 1: s.leftKey2 = v; break;
+                case 2: s.rightKey1 = v; break;
+                default: s.rightKey2 = v; break;
+            }
+        }
+
+        private void BeginRebind(int slot)
+        {
+            _rebindSlot = slot;
+            ShowSettings();
+        }
+
+        public void CancelRebind()
+        {
+            _rebindSlot = -1;
+        }
+
+        /// <summary>Called from GameApp.Update while the settings overlay is open. Consumes the key press when rebinding.</summary>
+        public bool HandleRebindInput()
+        {
+            if (_rebindSlot < 0) return false;
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                _rebindSlot = -1;
+                ShowSettings();
+                return true;
+            }
+            foreach (KeyCode k in Enum.GetValues(typeof(KeyCode)))
+            {
+                if (!MoveKeys.IsBindableKey(k) || k == KeyCode.Escape) continue;
+                if (!Input.GetKeyDown(k)) continue;
+                ApplyRebind(k);
+                return true;
+            }
+            return true;
+        }
+
+        private void ApplyRebind(KeyCode k)
+        {
+            var s = _app.Settings;
+            string old = GetSlotKey(s, _rebindSlot);
+            string newStr = (k == KeyCode.Backspace || k == KeyCode.Delete) ? "None" : k.ToString();
+            if (newStr != "None")
+            {
+                // Swap with any other slot that already owns this key, so no key is bound twice.
+                for (int i = 0; i < 4; i++)
+                {
+                    if (i == _rebindSlot) continue;
+                    if (GetSlotKey(s, i) == newStr) SetSlotKey(s, i, old);
+                }
+            }
+            SetSlotKey(s, _rebindSlot, newStr);
+            _rebindSlot = -1;
+            _app.ApplySettings();
+            ShowSettings();
         }
 
         private void AddSliderRow(RectTransform panel, string label, string hint, float y, float min, float max, float value,
@@ -391,7 +489,7 @@ namespace LumenLeap
             KeyCap(c1, "A", 24, 24, Palette.Cyan);
             KeyCap(c1, "D", 86, 24, Palette.Cyan);
             UiKit.LabelTL(c1, "T", "左右移动", 158, 22, 210, 42, 29, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(c1, "S", "键盘 A / D 或方向键", 158, 62, 226, 28, 19, Palette.Cyan);
+            UiKit.LabelTL(c1, "S", "默认 A / ← 左移 · D / → 右移（设置可改键）", 158, 62, 290, 28, 18, Palette.Cyan);
             UiKit.LabelTL(c1, "Dsc", "默认 5 列地砖，制谱时可向左右各扩 3 列（最多 11 列）。\n最外列没有护栏，滑出会掉入虚空；设置里可调横移灵敏度与奔跑速度。", 24, 102, 350, 58, 21, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
             var c2 = UiKit.TL(panel, "BlueCard", 464, 256, 396, 170);
