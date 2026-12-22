@@ -811,6 +811,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Fix: UiKit.AddOuterOutline(rt,color,pad=9) calls AddOutline then enlarges its rect offsets by -pad/+pad. Replace in GameUi all four jacket/cover outlines: loading cover (357,pad9), list thumb (534,pad7), SelectedJacket (573,pad9), ResultCover (1199,pad9). 
 - QA: rebuilt, --coverqa on isolated copy, screenshot unity_v20_coverframe/coverqa_01_songselect_legacy_cropped.png. Pixel scan: image 756..1061 x 136..440; gold frame 753..1064 x 133..443 → outside image by ~2-3px each side, full wrap. selftest83/83.
 
+### 8.26 反馈追加 21：制谱器左侧/右侧文字溢出、删滚动按钮与缩放说明、放大上限（v21）
+
+- ChartEditor.UpdatePositionInfo: removed "当前位置" prefix and extra double spaces, font 19→16 at creation, still center in 280 width. QA at preview beat53.96: screenshot line "第53.5拍·行107·试听中" fully inside left panel.
+- RefreshSlideUI no-selection title shortened from "⇄ 平移砖 · 点格子放置或选中" to "⇄ 平移砖 · 未选中"; SlideHint moved x224 w114 (was258 w94) so right-aligned "右键清除" ends at338 inside root352. Crop verified fully visible.
+- BuildLeftBar: deleted ScrollUp/ScrollDown Btn lines; deleted ZoomInfo label; compacted: ToStart/End y412, zoom buttons y460, sep520, SecListen534, prev/next566, preview616, PositionInfo672, sep708, SecPreviewCfg717, speed745, offset label778/buttons800, preview range844, KeyCheat892. _zoomInfo=null. 
+- RowHeights={48,54,62,72,88,104}; default zoom index2 row62 unchanged. QA 3x ZoomIn → zoom=5 rowH=104 visibleRows=8, extra click stays5. Screenshots kept 3 in unity_v21_layout; selftest83/83 build errors0.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

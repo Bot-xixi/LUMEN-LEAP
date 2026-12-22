@@ -56,7 +56,7 @@ namespace LumenLeap
         private int _visibleRows = 14;
         private float _rowHeight = 62f;
         private int _zoomIndex = 2;
-        private static readonly float[] RowHeights = { 48f, 54f, 62f, 72f };
+        private static readonly float[] RowHeights = { 48f, 54f, 62f, 72f, 88f, 104f }; // v21: allow larger than 72px
         private const float GridWidth = 1094f;
         private const float RulerWidth = 70f;
         private const float LaneColWidth = 256f;
@@ -306,40 +306,40 @@ namespace LumenLeap
             UiKit.Separator(_leftPanel, 18, 366, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
 
             Lbl(_leftPanel, "SecScroll", "滚 动 视 图", 20, 380, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            Btn(_leftPanel, "ScrollUp", "▲ 上移 4 行", 20, 412, 134, 42, () => ScrollRows(4), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "ScrollDown", "▼ 下移 4 行", 166, 412, 134, 42, () => ScrollRows(-4), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "ToStartRow", "⏮ 首 拍", 20, 462, 134, 38, () => JumpToBeat(0f), BtnStyle.Ghost, 20);
-            Btn(_leftPanel, "ToEndRow", "末 拍 ⏭", 166, 462, 134, 38, () => JumpToBeat(MaxPlayheadBeat), BtnStyle.Ghost, 20);
-            Btn(_leftPanel, "ZoomOut", "− 缩小网格", 20, 510, 134, 42, () => ChangeZoom(-1), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "ZoomIn", "+ 放大网格", 166, 510, 134, 42, () => ChangeZoom(1), BtnStyle.Secondary, 20);
-            _zoomInfo = Lbl(_leftPanel, "ZoomInfo", "", 20, 558, 280, 24, 16, Palette.Dim, TextAnchor.MiddleCenter);
-            UiKit.Separator(_leftPanel, 18, 594, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+            // v21: removed the top row of scroll buttons and the bottom zoom caption (text overflowed / redundant).
+            Btn(_leftPanel, "ToStartRow", "⏮ 首 拍", 20, 412, 134, 38, () => JumpToBeat(0f), BtnStyle.Ghost, 20);
+            Btn(_leftPanel, "ToEndRow", "末 拍 ⏭", 166, 412, 134, 38, () => JumpToBeat(MaxPlayheadBeat), BtnStyle.Ghost, 20);
+            Btn(_leftPanel, "ZoomOut", "− 缩小网格", 20, 460, 134, 42, () => ChangeZoom(-1), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "ZoomIn", "+ 放大网格", 166, 460, 134, 42, () => ChangeZoom(1), BtnStyle.Secondary, 20);
+            _zoomInfo = null; // v21: zoom level is self-evident from the larger grid; no caption row
+            UiKit.Separator(_leftPanel, 18, 520, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
 
-            Lbl(_leftPanel, "SecListen", "试 听 与 拍 位", 20, 608, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            Btn(_leftPanel, "PrevBeat", "◀ 上一拍", 20, 640, 134, 42, () => NudgePlayhead(-0.5f), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "NextBeat", "下一拍 ▶", 166, 640, 134, 42, () => NudgePlayhead(0.5f), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "Preview", "▶ 试听 / 停止  (空格)", 20, 690, 280, 46, TogglePreview, BtnStyle.Cyan, 21);
-            _positionInfo = Lbl(_leftPanel, "PositionInfo", "", 20, 748, 280, 28, 19, Palette.Text, TextAnchor.MiddleCenter);
-            UiKit.Separator(_leftPanel, 18, 786, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+            Lbl(_leftPanel, "SecListen", "试 听 与 拍 位", 20, 534, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Btn(_leftPanel, "PrevBeat", "◀ 上一拍", 20, 566, 134, 42, () => NudgePlayhead(-0.5f), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "NextBeat", "下一拍 ▶", 166, 566, 134, 42, () => NudgePlayhead(0.5f), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "Preview", "▶ 试听 / 停止  (空格)", 20, 616, 280, 46, TogglePreview, BtnStyle.Cyan, 21);
+            _positionInfo = Lbl(_leftPanel, "PositionInfo", "", 20, 672, 280, 28, 16, Palette.Text, TextAnchor.MiddleCenter);
+            UiKit.Separator(_leftPanel, 18, 708, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
             // v17: preview speed (0.1..1.2x) and per-chart music offset (0.5ms resolution)
-            Lbl(_leftPanel, "SecPreviewCfg", "试 听 参 数", 20, 793, 220, 24, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            Lbl(_leftPanel, "SpeedLbl", "倍速", 20, 821, 46, 30, 16, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Btn(_leftPanel, "SpeedMinus", "−", 66, 821, 34, 30, () => AdjustPreviewSpeed(-0.05f), BtnStyle.Ghost, 21);
-            _previewSpeedText = Lbl(_leftPanel, "SpeedValue", "1.00×", 102, 821, 82, 30, 18, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Btn(_leftPanel, "SpeedPlus", "＋", 184, 821, 34, 30, () => AdjustPreviewSpeed(0.05f), BtnStyle.Ghost, 21);
-            Btn(_leftPanel, "SpeedReset", "复位", 222, 821, 48, 30, () => SetPreviewSpeed(1f), BtnStyle.Ghost, 14);
-            Lbl(_leftPanel, "OffsetLbl", "音乐偏移 ms（+晚  −早）", 20, 852, 280, 20, 13, Palette.Dim, TextAnchor.MiddleLeft);
-            Btn(_leftPanel, "OffsetMinus", "−0.5", 20, 875, 56, 32, () => AdjustMusicOffset(-0.5f), BtnStyle.Secondary, 16);
-            _musicOffsetField = UiKit.MakeInput(_leftPanel, "OffsetInput", 0, 1, 0, 1, 80, -875, 112, 32, "0.0", OnMusicOffsetEdited, 17);
-            Lbl(_leftPanel, "OffsetUnit", "ms", 195, 875, 22, 32, 14, Palette.Dim, TextAnchor.MiddleLeft);
-            Btn(_leftPanel, "OffsetPlus", "+0.5", 218, 875, 58, 32, () => AdjustMusicOffset(0.5f), BtnStyle.Secondary, 16);
+            Lbl(_leftPanel, "SecPreviewCfg", "试 听 参 数", 20, 717, 220, 24, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Lbl(_leftPanel, "SpeedLbl", "倍速", 20, 745, 46, 30, 16, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Btn(_leftPanel, "SpeedMinus", "−", 66, 745, 34, 30, () => AdjustPreviewSpeed(-0.05f), BtnStyle.Ghost, 21);
+            _previewSpeedText = Lbl(_leftPanel, "SpeedValue", "1.00×", 102, 745, 82, 30, 18, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Btn(_leftPanel, "SpeedPlus", "＋", 184, 745, 34, 30, () => AdjustPreviewSpeed(0.05f), BtnStyle.Ghost, 21);
+            Btn(_leftPanel, "SpeedReset", "复位", 222, 745, 48, 30, () => SetPreviewSpeed(1f), BtnStyle.Ghost, 14);
+            Lbl(_leftPanel, "OffsetLbl", "音乐偏移 ms（+晚  −早）", 20, 778, 280, 20, 13, Palette.Dim, TextAnchor.MiddleLeft);
+            Btn(_leftPanel, "OffsetMinus", "−0.5", 20, 800, 56, 32, () => AdjustMusicOffset(-0.5f), BtnStyle.Secondary, 16);
+            _musicOffsetField = UiKit.MakeInput(_leftPanel, "OffsetInput", 0, 1, 0, 1, 80, -800, 112, 32, "0.0", OnMusicOffsetEdited, 17);
+            Lbl(_leftPanel, "OffsetUnit", "ms", 195, 800, 22, 32, 14, Palette.Dim, TextAnchor.MiddleLeft);
+            Btn(_leftPanel, "OffsetPlus", "+0.5", 218, 800, 58, 32, () => AdjustMusicOffset(0.5f), BtnStyle.Secondary, 16);
             // v19: preview segment in beats (song-select loops exactly this audio range with fades)
-            Lbl(_leftPanel, "PreviewRangeLbl", "预览段", 20, 910, 44, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
-            _previewStartInput = UiKit.MakeInput(_leftPanel, "PreviewStartInput", 0, 1, 0, 1, 68, -910, 64, 26, "0", OnPreviewStartBeatEdited, 14);
-            Lbl(_leftPanel, "PreviewRangeDash", "–", 134, 910, 12, 26, 14, Palette.Dim, TextAnchor.MiddleCenter);
-            _previewEndInput = UiKit.MakeInput(_leftPanel, "PreviewEndInput", 0, 1, 0, 1, 148, -910, 64, 26, "0", OnPreviewEndBeatEdited, 14);
-            Lbl(_leftPanel, "PreviewRangeUnit", "拍", 214, 910, 16, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
-            Btn(_leftPanel, "PreviewRangeReset", "全曲", 232, 910, 50, 26, ResetPreviewRange, BtnStyle.Ghost, 12);
+            Lbl(_leftPanel, "PreviewRangeLbl", "预览段", 20, 844, 44, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
+            _previewStartInput = UiKit.MakeInput(_leftPanel, "PreviewStartInput", 0, 1, 0, 1, 68, -844, 64, 26, "0", OnPreviewStartBeatEdited, 14);
+            Lbl(_leftPanel, "PreviewRangeDash", "–", 134, 844, 12, 26, 14, Palette.Dim, TextAnchor.MiddleCenter);
+            _previewEndInput = UiKit.MakeInput(_leftPanel, "PreviewEndInput", 0, 1, 0, 1, 148, -844, 64, 26, "0", OnPreviewEndBeatEdited, 14);
+            Lbl(_leftPanel, "PreviewRangeUnit", "拍", 214, 844, 16, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
+            Btn(_leftPanel, "PreviewRangeReset", "全曲", 232, 844, 50, 26, ResetPreviewRange, BtnStyle.Ghost, 12);
+            Lbl(_leftPanel, "KeyCheat", "空格 试听 · F5 试玩 · Ctrl+S 保存 · Ctrl+Z 撤销", 20, 892, 280, 24, 13, Palette.Muted, TextAnchor.MiddleCenter);
         }
 
         private void BuildGridPanel()
@@ -427,7 +427,7 @@ namespace LumenLeap
             // v17: when the slide brush is active, the same info box becomes the per-slide start/end editor.
             _slideRoot = UiKit.TL(_rightPanel, "SlideRoot", 24, 302, 352, 74);
             _slideTitle = Lbl(_slideRoot, "SlideTitle", "⇄ 平移砖 · 起止设置", 0, 0, 250, 20, 15, Palette.H("#5AD8C8"), TextAnchor.MiddleLeft, FontStyle.Bold);
-            Lbl(_slideRoot, "SlideHint", "右键清除", 258, 0, 94, 20, 12, Palette.Dim, TextAnchor.MiddleRight);
+            Lbl(_slideRoot, "SlideHint", "右键清除", 224, 0, 114, 20, 12, Palette.Dim, TextAnchor.MiddleRight);
             Lbl(_slideRoot, "SlideFromLbl", "起点轨", 0, 23, 46, 24, 14, Palette.Muted);
             _slideFromInput = UiKit.MakeInput(_slideRoot, "SlideFromInput", 0, 1, 0, 1, 48, -21, 88, 28, "1", OnSlideFromLaneEdited, 16);
             Lbl(_slideRoot, "SlideToLbl", "终点轨", 148, 23, 46, 24, 14, Palette.Muted);
@@ -669,8 +669,9 @@ namespace LumenLeap
         {
             if (_positionInfo == null) return;
             int row = Mathf.Clamp(Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f), 0, Mathf.Max(0, _chart.RowCount - 1));
-            string state = _previewing ? "  ·  试听中" : "";
-            _positionInfo.text = "当前位置  第 " + (row * _chart.rowStepBeats).ToString("0.0") + " 拍  ·  行 " + row + state;
+            string state = _previewing ? " · 试听中" : "";
+            // v21: compact wording so the line stays inside the 280px-wide left panel
+            _positionInfo.text = "第 " + (row * _chart.rowStepBeats).ToString("0.0") + " 拍 · 行 " + row + state;
         }
 
         private void SelectTool(int idx, bool announce)
@@ -774,7 +775,7 @@ namespace LumenLeap
             SlideData s = SelectedSlide();
             if (_selectedSlideIndex >= 0 && s == null) _selectedSlideIndex = -1;
             bool has = s != null;
-            if (_slideTitle != null) _slideTitle.text = has ? "⇄ 平移砖 · 起止设置" : "⇄ 平移砖 · 点格子放置或选中";
+            if (_slideTitle != null) _slideTitle.text = has ? "⇄ 平移砖 · 起止设置" : "⇄ 平移砖 · 未选中";
             InputField[] fs = { _slideFromInput, _slideToInput, _slideStartInput, _slideEndInput };
             for (int i = 0; i < fs.Length; i++) if (fs[i] != null) fs[i].interactable = has;
             if (!has) return;
@@ -2126,7 +2127,8 @@ namespace LumenLeap
                    " lengthBeats=" + _chart.lengthBeats.ToString("0.0") + " clip=" + (_previewAudio != null && _previewAudio.clip != null ? _previewAudio.clip.name : "-") +
                    " speed=" + _previewSpeed.ToString("0.00") + " off=" + _chart.musicOffsetMs.ToString("0.0") +
                    " audioTime=" + (_previewAudio != null ? _previewAudio.time.ToString("0.000") : "-") +
-                   " range=" + _chart.previewStartBeat.ToString("0.##") + ".." + _chart.previewEndBeat.ToString("0.##");
+                   " range=" + _chart.previewStartBeat.ToString("0.##") + ".." + _chart.previewEndBeat.ToString("0.##") +
+                   " zoom=" + _zoomIndex + " rowH=" + _rowHeight.ToString("0") + " visibleRows=" + _visibleRows;
         }
 
         /// <summary>Dev-QA: report view range / playhead row so falling-direction scrolling can be verified from the log.</summary>

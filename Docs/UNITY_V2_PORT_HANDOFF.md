@@ -329,6 +329,11 @@
 
 - UiKit.AddOuterOutline(pad): calls existing AddOutline then expands rectTransform offsetMin/offsetMax by -pad/+pad. GameUi replaces cover outlines at loading/list-thumb/selected-jacket/result. pad 9 / 7. Fixes visible gold line inset issue after v18 square fill. QA coverqa screenshot unity_v20_coverframe; pixel check gold 753..1064/133..443 vs image756..1061/136..440. 
 
+## 追加改动 21（v21 · 制谱器窄栏排版/缩放上限）
+
+- ChartEditorController: RowHeights extended with88/104; left BuildLeftBar removed ScrollUp/ScrollDown & ZoomInfo and compacted all lower sections (see README v21); PositionInfo shortened+font16; SlideHint x224 w114; no-selection title "未选中". DevPreviewProbe now logs zoom/rowH/visibleRows. GameApp RangeQARoutine includes previewAt53 screenshot, ZoomIn×3 max check and no-selection slide screenshot (v19 audio-envelope assertions unchanged).
+- QA screenshots `Screenshots/unity_v21_layout/` 3 key frames; logs `player_v21_rangeqa.log`, `player_v21_selftest.log` 83/83. 
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

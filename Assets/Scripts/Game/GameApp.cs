@@ -1437,6 +1437,25 @@ namespace LumenLeap
             yield return new WaitForSecondsRealtime(0.8f);
             Debug.Log("[LumenLeap] rangeQA editor " + _editor.DevPreviewProbe());
             yield return Capture("rangeqa_01_editor_range");
+            _editor.DevClickCellForQA(106, 0, true); // jump to beat 53 for the 3-digit position line screenshot
+            yield return new WaitForSecondsRealtime(0.15f);
+            DevClickButton("Preview");
+            yield return new WaitForSecondsRealtime(0.45f);
+            Debug.Log("[LumenLeap] rangeQA previewAt53 " + _editor.DevPreviewProbe());
+            yield return Capture("rangeqa_03_editor_preview_position");
+            DevClickButton("Preview");
+            yield return new WaitForSecondsRealtime(0.15f);
+            DevClickButton("ZoomIn");
+            yield return new WaitForSecondsRealtime(0.1f);
+            DevClickButton("ZoomIn");
+            yield return new WaitForSecondsRealtime(0.1f);
+            DevClickButton("ZoomIn"); // one extra click: should stay at the new max (104px / 8 rows)
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] rangeQA zoomMax " + _editor.DevPreviewProbe());
+            yield return Capture("rangeqa_04_editor_zoom_max");
+            DevClickButton("Tool_11");
+            yield return new WaitForSecondsRealtime(0.2f);
+            yield return Capture("rangeqa_05_slide_panel_no_selection");
             DevSetInput("PreviewStartInput", "21.5");
             yield return new WaitForSecondsRealtime(0.15f);
             DevSetInput("PreviewEndInput", "26");
