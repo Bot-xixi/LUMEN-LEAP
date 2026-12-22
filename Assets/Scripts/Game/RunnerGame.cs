@@ -403,7 +403,9 @@ namespace LumenLeap
 
             AudioClip clip = null;
             _usingMetronome = true;
-            if (!string.IsNullOrEmpty(Chart.audioName) && Mathf.Abs(Chart.bpm - Chart.sourceBpm) <= 0.01f)
+            // v15: always prefer the attached recording (built-in or imported) even after a BPM edit.
+            // The old sourceBpm guard silently replaced the user's music with a metronome.
+            if (!string.IsNullOrEmpty(Chart.audioName))
             {
                 clip = _app.Audio.Clip(Chart.audioName);
                 if (clip != null) _usingMetronome = false;

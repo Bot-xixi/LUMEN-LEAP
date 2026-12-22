@@ -1131,16 +1131,53 @@ namespace LumenLeap
 
         private void ChangeBpm(int delta)
         {
-            int newBpm = Mathf.Clamp(Mathf.RoundToInt(_chart.bpm) + delta, 40, 300);
-            if (newBpm == Mathf.RoundToInt(_chart.bpm)) return;
+            int oldBpm = Mathf.RoundToInt(_chart.bpm);
+            int newBpm = Mathf.Clamp(oldBpm + delta, 40, 300);
+            if (newBpm == oldBpm) return;
             PushUndo();
-            _chart.bpm = newBpm;
-            _isDirty = true;
             StopPreview(false, false);
+            _chart.bpm = newBpm;
+            bool hasAudio = !string.IsNullOrEmpty(_chart.audioName);
+            if (hasAudio)
+            {
+                // The imported recording always stays the real song. Keep its playable length in beats in sync
+                // with the new BPM instead of silently swapping to a metronome when BPM != sourceBpm.
+                AudioClip clip = _app.Audio.Clip(_chart.audioName);
+                float newLength = clip != null && clip.length > 0.05f
+                    ? clip.length * newBpm / 60f
+                    : _chart.lengthBeats * newBpm / Mathf.Max(1f, oldBpm);
+                float step = _chart.rowStepBeats;
+                newLength = Mathf.Round(newLength / step) * step;
+                float authored = HighestAuthoredBeat();
+                if (authored > 0f) newLength = Mathf.Max(newLength, Mathf.Ceil((authored + step * 4f) / step) * step);
+                _chart.lengthBeats = Mathf.Max(step * 4f, newLength);
+                _chart.sourceBpm = newBpm;
+                _chart.EnsureRowBuffer();
+            }
+            else
+            {
+                _chart.sourceBpm = newBpm;
+            }
+            _isDirty = true;
+            _playheadBeat = Mathf.Clamp(_playheadBeat, 0f, MaxPlayheadBeat);
+            SnapScrollToPlayhead();
             RefreshHeaderFields();
             RedrawGrid();
-            bool usesSong = Mathf.Abs(_chart.bpm - _chart.sourceBpm) <= 0.01f && !string.IsNullOrEmpty(_chart.audioName);
-            SetStatus("BPM 已设为 " + newBpm + "。" + (usesSong ? "试听/试玩将使用原曲。" : "与原曲速度不同，试听与试玩会改用节拍器。"), Palette.Gold);
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
+            SetStatus("BPM 已设为 " + newBpm + "。" + (hasAudio
+                    ? "试听/试玩继续使用原曲，不再改用节拍器；已按 " + newBpm + " BPM 重算总拍数为 " + _chart.lengthBeats.ToString("0.#") + " 拍（约 " + (_chart.lengthBeats * 60f / newBpm).ToString("0.0") + " 秒）。已写音符的拍号位置不变。"
+                    : "尚未导入歌曲，试听/试玩使用 " + newBpm + " BPM 节拍器。"), Palette.Gold);
+        }
+
+        private float HighestAuthoredBeat()
+        {
+            float last = 0f;
+            if (_chart.notes != null) for (int i = 0; i < _chart.notes.Length; i++) if (_chart.notes[i] != null) last = Mathf.Max(last, _chart.notes[i].beat);
+            if (_chart.holds != null) for (int i = 0; i < _chart.holds.Length; i++) if (_chart.holds[i] != null) last = Mathf.Max(last, _chart.holds[i].beat + Mathf.Max(0f, _chart.holds[i].lengthBeats));
+            if (_chart.pads != null) for (int i = 0; i < _chart.pads.Length; i++) if (_chart.pads[i] != null) last = Mathf.Max(last, _chart.pads[i].beat);
+            if (_chart.autoRoute != null) for (int i = 0; i < _chart.autoRoute.Length; i++) if (_chart.autoRoute[i] != null) last = Mathf.Max(last, _chart.autoRoute[i].beat);
+            return last;
         }
 
         /// <summary>v2: extend the active grid by one column on the left or right (max 3 per side).</summary>
@@ -1503,7 +1540,9 @@ namespace LumenLeap
             float lineY = _playheadLine != null ? -_playheadLine.anchoredPosition.y : -1f;
             float gridY = _gridVisuals != null ? _gridVisuals.anchoredPosition.y : 0f;
             return "beat=" + _playheadBeat.ToString("0.00") + " lineY=" + lineY.ToString("0.0") + " viewStart=" + _viewRowStart +
-                   " frac=" + _previewFrac.ToString("0.000") + " gridY=" + gridY.ToString("0.0") + " previewing=" + _previewing;
+                   " frac=" + _previewFrac.ToString("0.000") + " gridY=" + gridY.ToString("0.0") + " previewing=" + _previewing +
+                   " metro=" + _previewUseMetro + " bpm=" + _chart.bpm + " sourceBpm=" + _chart.sourceBpm +
+                   " lengthBeats=" + _chart.lengthBeats.ToString("0.0") + " clip=" + (_previewAudio != null && _previewAudio.clip != null ? _previewAudio.clip.name : "-");
         }
 
         /// <summary>Dev-QA: report view range / playhead row so falling-direction scrolling can be verified from the log.</summary>
@@ -1512,7 +1551,8 @@ namespace LumenLeap
             int row = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
             float lineY = _playheadLine != null && _playheadLine.gameObject.activeSelf ? -_playheadLine.anchoredPosition.y : -999f;
             return "viewStart=" + _viewRowStart + " topRow=" + (_viewRowStart + _visibleRows - 1) + " playRow=" + row +
-                   " lineY=" + lineY.ToString("0.0") + " beat=" + _playheadBeat.ToString("0.0");
+                   " lineY=" + lineY.ToString("0.0") + " beat=" + _playheadBeat.ToString("0.0") +
+                   " bpm=" + _chart.bpm + " sourceBpm=" + _chart.sourceBpm + " lengthBeats=" + _chart.lengthBeats.ToString("0.0");
         }
 
         private void StartPreview()
@@ -1523,7 +1563,9 @@ namespace LumenLeap
             _playheadBeat = startBeat;
             _previewStartBeat = startBeat;
             AudioClip songClip = null;
-            bool useSong = !string.IsNullOrEmpty(_chart.audioName) && Mathf.Abs(_chart.bpm - _chart.sourceBpm) <= 0.01f;
+            // v15: once a song/recording is attached, preview always plays it. Changing BPM re-times the chart,
+            // it must never silently replace the user's music with a metronome.
+            bool useSong = !string.IsNullOrEmpty(_chart.audioName);
             if (useSong) songClip = _app.Audio.Clip(_chart.audioName);
             if (useSong && songClip != null)
             {

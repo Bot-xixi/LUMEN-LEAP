@@ -70,6 +70,7 @@ namespace LumenLeap
                 chart.EnsureDefaults();
                 chart.isBuiltIn = builtIn;
                 chart.filePath = builtIn ? null : path;
+                if (!builtIn) NormalizeBpmChangedAudioChart(chart);
                 return chart;
             }
             catch (Exception e)
@@ -77,6 +78,29 @@ namespace LumenLeap
                 Debug.LogWarning("Could not read chart " + path + ": " + e.Message);
                 return null;
             }
+        }
+
+        /// <summary>v15: older builds saved the original length when BPM was edited (sourceBpm stayed at the import BPM)
+        /// and then fell back to a metronome. Repair such custom audio charts on load: stretch the beat length by the
+        /// BPM ratio so the natural-speed recording covers the whole chart, then mark it as synced at the new BPM.</summary>
+        private static void NormalizeBpmChangedAudioChart(ChartData chart)
+        {
+            if (chart == null || string.IsNullOrEmpty(chart.audioName)) return;
+            if (Mathf.Abs(chart.bpm - chart.sourceBpm) <= 0.01f) return;
+            float step = Mathf.Max(0.0001f, chart.rowStepBeats);
+            float ratio = Mathf.Max(1f, chart.bpm) / Mathf.Max(1f, chart.sourceBpm);
+            float newLength = chart.lengthBeats * ratio;
+            newLength = Mathf.Max(step * 4f, Mathf.Round(newLength / step) * step);
+            float authored = 0f;
+            if (chart.notes != null) for (int i = 0; i < chart.notes.Length; i++) if (chart.notes[i] != null) authored = Mathf.Max(authored, chart.notes[i].beat);
+            if (chart.holds != null) for (int i = 0; i < chart.holds.Length; i++) if (chart.holds[i] != null) authored = Mathf.Max(authored, chart.holds[i].beat + Mathf.Max(0f, chart.holds[i].lengthBeats));
+            if (chart.pads != null) for (int i = 0; i < chart.pads.Length; i++) if (chart.pads[i] != null) authored = Mathf.Max(authored, chart.pads[i].beat);
+            if (authored > 0f) newLength = Mathf.Max(newLength, Mathf.Ceil((authored + step * 4f) / step) * step);
+            Debug.Log("[LumenLeap] bpm auto-audio sync chart=" + chart.id + " sourceBpm " + chart.sourceBpm + " -> " + chart.bpm +
+                      " length " + chart.lengthBeats + " -> " + newLength + " (natural speed song; no metronome fallback)");
+            chart.lengthBeats = newLength;
+            chart.sourceBpm = chart.bpm;
+            chart.EnsureRowBuffer();
         }
 
         public static List<ChartData> LoadAllCharts(bool refresh = false)

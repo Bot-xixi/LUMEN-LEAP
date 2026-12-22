@@ -1412,6 +1412,15 @@ namespace LumenLeap
             }
             yield return new WaitForSecondsRealtime(0.25f);
             Debug.Log("[LumenLeap] scrollProbe zoomRestored " + _editor.DevScrollProbe());
+            var bp = GameObject.Find("BpmPlus1");
+            if (bp != null)
+            {
+                var bb = bp.GetComponent<UnityEngine.UI.Button>();
+                if (bb != null) bb.onClick.Invoke();
+            }
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] scrollProbe bpmPlus1 " + _editor.DevScrollProbe());
+            yield return Capture("scroll_bpm_plus1");
             Debug.Log("[LumenLeap] scroll shots complete");
             yield return new WaitForSecondsRealtime(0.3f);
             Application.Quit();

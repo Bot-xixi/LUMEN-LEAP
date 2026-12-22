@@ -753,6 +753,22 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
   调整 route selftest 跳过 notes+holds==0 的空白谱（仅跳过未成形的自建谱），重跑 `player_v14_selftest.log`: `route selftest skip empty chart id=custom-1222-184217` → `SelfTest PASS 79/79`。
   截图 `Screenshots/unity_v14_fixedline/`（initial / wheel_up_later / preview_run / zoom_out）。构建 errors0 warnings4 size119.2MB。
 
+### 8.20 反馈追加 15：修过 BPM 后试听改放节拍器（v15）
+
+- 根因：`custom-1222-184217.json` (Desultory Signals) 是 `bpm=202, sourceBpm=120, lengthBeats=313.5`。
+  v9 起 `StartPreview` / `RunnerGame.SetupAudio` 有 guard `abs(bpm-sourceBpm)<=0.01`，BPM 改过就停用原曲音频，改放节拍器。
+- 修复：两处 guard 改为仅判断 `!string.IsNullOrEmpty(audioName)`；`ChartEditor.ChangeBpm` 现在同步 `lengthBeats`
+  （clip.length*newBpm/60，clip null 用 oldBpm 比例）保护 authored 末端、设 sourceBpm=newBpm、clamp+snap playhead；
+  `SaveSystem.LoadFromFile` 对旧 custom audio chart 有 `NormalizeBpmChangedAudioChart`：length*=bpm/sourceBpm、sourceBpm=bpm、EnsureRowBuffer，只改内存缓存不改磁盘。
+  加 `HighestAuthoredBeat()` 与 `DevPreviewProbe` 的 metro/sourceBpm/lengthBeats 字段、`DevScrollProbe` 的 bpm/sourceBpm/lengthBeats 字段。
+- QA 对当前用户谱只读克隆：
+  `bpm auto-audio sync chart=custom-1222-184217 sourceBpm 120 -> 202 length 313.5 -> 527.5 (natural speed song; no metronome fallback)`
+  → `scrollProbe previewStart ... metro=False bpm=202 sourceBpm=202 lengthBeats=527.5`；截图信息从 `93.1秒` 变 `156.7秒`，预览状态显示「（原曲）」；
+  `bpmPlus1` → `bpm=203 sourceBpm=203 lengthBeats=530.5`；lineY一直682。
+  磁盘上用户的 chart 文件 lastWrite 18:50:18 未变（测试没保存）；新版本加载时在内存修正，下次保存才落盘。
+  `player_v15_selftest.log`: SelfTest PASS79/79. Build errors0 warnings4 119.2MB. 
+  Screens `Screenshots/unity_v15_bpm_audio/scroll_00_initial.png` (156.7秒), `scroll_preview_start.png` (原曲).
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

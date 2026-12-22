@@ -247,6 +247,24 @@
 
 ---
 
+## v15 修复：改过 BPM 后，试听/试玩仍然播放导入的原曲（不再回退节拍器）
+
+- 原因找到了：你的 `Desultory Signals` 是 `bpm=202`，但 `sourceBpm=120`（导入歌曲那一刻的 BPM）。旧版在
+  `ChartEditor.StartPreview` 和 `RunnerGame.SetupAudio` 里都写了 `Mathf.Abs(bpm-sourceBpm)<=0.01` 才使用原曲，
+  所以你改了 BPM 之后，原曲被有意跳过，改用节拍器。
+- 现在：**只要谱面有 audioName，试听和试玩都优先用这首歌**；BPM 只是节拍网格的速度，不再决定是否用节拍器。
+- 改 BPM 会自动重算时长，保证整首歌都装得下：
+  `ChangeBpm` 用 `clip.length * newBpm / 60`（拿不到 clip 时按 oldBpm 比例推算）更新 `lengthBeats`，保护已写音符/长条/跳板的末尾，
+  把 `sourceBpm` 同步为当前 BPM，并把播放头保持在固定蓝线。
+- 旧存档迁移：`SaveSystem.LoadFromFile` 对 BPM≠sourceBpm 的旧音频谱自动把 `lengthBeats` 按 `bpm/sourceBpm` 拉长并同步 `sourceBpm`。
+  你的谱 `313.5 → 527.5` 拍，即 `93.1 秒 → 156.7 秒`（和实际 6.2MB MP3 的时长一致）。只在内存中修正，不会擅自改你的谱文件。
+- 实测（`Logs/player_v15_scrollshots.log`，对当前选中的这份谱，只读克隆）：
+  `bpm auto-audio sync ... sourceBpm 120 -> 202 length 313.5 -> 527.5`；
+  `scrollProbe previewStart ... metro=False bpm=202 sourceBpm=202 lengthBeats=527.5`（截图状态「正在试听 · 第7.5拍（原曲）」）；
+  再点 +1：`bpm=203 sourceBpm=203 lengthBeats=530.5`；`lineY=682` 全程不变。`SelfTest PASS 79/79`，构建 errors=0。
+
+---
+
 ## v14 修复：蓝线在屏幕内始终不动，鼠标滚轮只滚动谱面
 
 - 起因：v12 的 `UpdatePlayheadVisual` 仍按 `_viewRowStart/_playheadBeat` 计算蓝线 y；滚轮改变 `_viewRowStart` 后蓝线会跟着上下跳甚至滚出屏幕。

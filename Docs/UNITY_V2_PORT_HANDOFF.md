@@ -290,6 +290,14 @@
 - Selftest: route check now skips notes+holds==0 blank user charts (route selftest skip); passes79/79 with user's Desultory Signals blank custom in Charts. User process (pid16676) was not closed; QA run from copy Logs/qa_v14_build with same data and no writes to their open chart.
 - New screenshots unity_v14_fixedline. Build errors0 warnings4 119.2MB. 
 
+## 追加改动 15（v15 · BPM 修改后仍放原曲）
+
+- `ChartEditor.StartPreview`: useSong = !empty(audioName) (remove |bpm-sourceBpm| guard). `RunnerGame.SetupAudio`: same guard removal.
+- `ChartEditor.ChangeBpm`: oldBpm/newBpm; StopPreview; set bpm; if audio: newLength from Audio.Clip.length*newBpm/60 else oldLength*ratio; round to rowStep; protect HighestAuthoredBeat()+4 step; update length/sourceBpm/EnsureRowBuffer; clamp beat/Snap; status text says继续原曲; else metronome.
+- `SaveSystem.LoadFromFile`: for !builtIn call private NormalizeBpmChangedAudioChart: if audio and bpm!=sourceBpm, scale length by bpm/sourceBpm (min step*4, protect authored), sourceBpm=bpm, EnsureRowBuffer; logs `bpm auto-audio sync ...`. No disk mutation.
+- QA probes additions: DevPreviewProbe `metro`, bpm, sourceBpm, lengthBeats, clip; DevScrollProbe bpm/sourceBpm/lengthBeats. ScrollShotsRoutine clicks BpmPlus1 at end.
+- Log player_v15_scrollshots.log: sync 313.5→527.5; previewStart/Run metro=False; bpmPlus1 203 len530.5; all lineY682. user chart file unchanged (lastWrite18:50:18). selftest79. screenshots unity_v15_bpm_audio two kept.
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
