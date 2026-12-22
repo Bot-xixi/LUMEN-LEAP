@@ -239,6 +239,15 @@
 - **QA**：`--shots` now covers library->editor->preview probes->settings->OpenSongSelect→AutoplaySelected→Loading→countdown→run→result; shots 12张 at unity_v9.
   `--tutorialshots` new run screenshots unity_v9_tutorial (25); logs player_v9_* ; tests run with user's prior selected lumen-leap-off, control=2 etc left intact.
 
+## 追加改动 10（v10 · 设置页随模式显示键位）
+
+- `GameUi.ShowSettings`：sliders y 增量 86→80；模式按钮 210×56 两行（A/B/C/D + 移动/挥刃设备说明）x=158+mi*219 top670；
+  ModeLabel 636 / ModeHint730 动态「当前 X」；`needMoveKeys=!s.MoveByMouse`, `needSlashKeys=s.SlashByKeyboard`；
+  KeyBindHint 仅在需要键盘键位时显示；keyY=758，KeyBindLabel / SlashBindLabel 动态模式名；鼠标功能显示「鼠标…· 无需自定义键位」；
+  D仅 NoKeyNeeded。未改 SettingsData 存储：移动键 A/C 共用、挥刃 B/C 各自独立（现有功能）。
+- 新增 dev `--settingsshots=<dir>` → `SettingsShotsRoutine()`（点击 Mode0..3 截图 + settingsProbe 日志 + 还原 originalMode，CloseOverlay 保存/退出）。
+  证据 `Screenshots/unity_v10_settings/settings_mode*.png`、`Logs/player_v10_settingsshots.log`；`Logs/player_v10_selftest.log` 79/79。
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

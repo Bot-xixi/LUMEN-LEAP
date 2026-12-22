@@ -670,6 +670,20 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
   `Logs/player_v9_shots.log`、`Screenshots/unity_v9/`（12张）与 `Logs/player_v9_tutorialshots.log`、`unity_v9_tutorial/`（25张）。
   当前用户设置未被重置：selected 仍 `lumen-leap-off`、control_mode=2(C)、chordGlow=1（测试前 12:08 用户已运行并可能设置，不强行改回）。
 
+### 8.15 反馈追加 10：设置页模式按钮放大、下方仅展示当前模式键位（v10）
+
+- 四个模式按钮：210×56、两行 19 号字（A/B/C/D 标题 + 输入设备说明），位置 x=158+mi*219, top=670。
+  为容纳更大的按钮，6 个滑杆的 y 增量由 86 变 80；ModeLabel 回到 636（不再压到判定偏移提示），ModeHint 730，键位区从 758 开始；
+  最后一组键位按钮 bottom≈892，仍低于 footer 分隔线 898，无重叠。
+- 键位区由 `needMoveKeys=!s.MoveByMouse`、`needSlashKeys=s.SlashByKeyboard` 条件生成，KeyBindHint 现在也只在有键盘键位时创建：
+  - A（键盘移动+鼠标挥刃）：仅 Bind0..3（A/←/D/→），另有「鼠标挥刃 · 无需自定义键位」，无挥刃按钮。
+  - B（鼠标移动+键盘挥刃）：仅 Bind4..5（Q/E），另有「鼠标移动 · 无需自定义键位」，无移动按钮。
+  - C（双键盘）：Bind0..3 + Bind4..5，标题分别「移动键位 · C 模式」「挥刃键位 · C 模式（独立键位）」。
+  - D（全鼠标）：无任何 Bind 按钮/无 KeyBindHint，仅「移动与挥刃都由鼠标操作，无需配置任何键盘键位。」
+- 验证：`--settingsshots=<dir>` 自动点 `Mode0..3` Button.onClick，读回控件：mode0 bind0 True / bind4 False / mouseSlash True；mode1 bind4 True / mouseMove True；
+  mode2 bind0 bind4 True；mode3 bind0 bind4 False / noKey True。`Logs/player_v10_settingsshots.log` `originalMode=2 now=2`（自动还原）。
+  截图 `Screenshots/unity_v10_settings/settings_mode0..3.png`；`Logs/player_v10_selftest.log` 79/79。用户设置未变（lumen-leap-off / 模式 C）。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

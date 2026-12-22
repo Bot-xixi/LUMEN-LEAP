@@ -45,6 +45,7 @@ namespace LumenLeap
         private string _devTutorialShotsDir;
         private string _devV7ShotsDir;
         private string _devV8ShotsDir;
+        private string _devSettingsShotsDir;
         private bool _devSelfTest;
         private int _devShotIndex;
         private float _devClock;
@@ -144,6 +145,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--tutorialshots=")) { _devTutorialShotsDir = a.Substring("--tutorialshots=".Length).Trim('"'); _devAutoPlay = true; }
                 else if (a.StartsWith("--v7shots=")) { _devV7ShotsDir = a.Substring("--v7shots=".Length).Trim('"'); _devAutoPlay = true; }
                 else if (a.StartsWith("--v8shots=")) { _devV8ShotsDir = a.Substring("--v8shots=".Length).Trim('"'); }
+                else if (a.StartsWith("--settingsshots=")) { _devSettingsShotsDir = a.Substring("--settingsshots=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--diag") DevDiag = true;
             }
@@ -165,6 +167,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devV8ShotsDir);
                 _devShotsDir = _devV8ShotsDir;
                 StartCoroutine(V8ShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devSettingsShotsDir))
+            {
+                Directory.CreateDirectory(_devSettingsShotsDir);
+                _devShotsDir = _devSettingsShotsDir;
+                StartCoroutine(SettingsShotsRoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -1205,6 +1213,44 @@ namespace LumenLeap
             yield return Capture("v7_11_gameplay");
             Debug.Log("[LumenLeap] v7 auto shots complete state=" + State);
             yield return new WaitForSecondsRealtime(0.6f);
+            Application.Quit();
+        }
+
+        /// <summary>--settingsshots=&lt;dir&gt;: capture the settings panel for modes A/B/C/D and verify only relevant bind rows exist.</summary>
+        private IEnumerator SettingsShotsRoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.6f);
+            if (State != AppState.Menu) yield break;
+            int originalMode = Settings.controlMode;
+            OpenSettings();
+            yield return new WaitForSecondsRealtime(0.45f);
+            for (int m = 0; m < 4; m++)
+            {
+                var mb = GameObject.Find("Mode" + m);
+                if (mb != null)
+                {
+                    var b = mb.GetComponent<UnityEngine.UI.Button>();
+                    if (b != null) b.onClick.Invoke();
+                }
+                yield return new WaitForSecondsRealtime(0.4f);
+                yield return Capture("settings_mode" + m);
+                Debug.Log("[LumenLeap] settingsProbe mode=" + Settings.controlMode +
+                          " bind0=" + (GameObject.Find("Bind0") != null) +
+                          " bind4=" + (GameObject.Find("Bind4") != null) +
+                          " noKey=" + (GameObject.Find("NoKeyNeeded") != null) +
+                          " mouseMove=" + (GameObject.Find("MouseMoveNoKeys") != null) +
+                          " mouseSlash=" + (GameObject.Find("MouseSlashNoKeys") != null));
+            }
+            var orig = GameObject.Find("Mode" + originalMode);
+            if (orig != null)
+            {
+                var ob = orig.GetComponent<UnityEngine.UI.Button>();
+                if (ob != null) ob.onClick.Invoke();
+            }
+            yield return new WaitForSecondsRealtime(0.3f);
+            CloseOverlay();
+            yield return new WaitForSecondsRealtime(0.4f);
+            Debug.Log("[LumenLeap] settings shots complete originalMode=" + originalMode + " now=" + Settings.controlMode);
             Application.Quit();
         }
 

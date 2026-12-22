@@ -206,6 +206,25 @@
 
 ---
 
+## v10 追加（本轮：设置页四个模式按钮放大 + 只显示当前模式的键盘键位）
+
+- 四个模式按钮由 188×44 / 单行 18 号字放大为 **210×56、两行说明 19 号字**：
+  `A / 键盘移动 + 鼠标挥刃`、`B / 鼠标移动 + 键盘挥刃`、`C / 键盘移动 + 键盘挥刃`、`D / 鼠标移动 + 鼠标挥刃`。
+  为腾出垂直空间，把 5 个滑杆行的间距从 86 压到 80，模式说明行/键位行重新排版，不与上方判定偏移说明或底部按钮重叠。
+- 模式说明行只描述**当前模式**：
+  A = 键盘移动（可改键）+ 鼠标挥刃（无需键位）；B = 鼠标移动（无需键位）+ 键盘挥刃（可改键）；
+  C = 键盘移动 + 键盘挥刃（两组都可改键）；D = 鼠标移动 + 鼠标挥刃（无需任何自定义键位）。
+  加上「下方只显示此模式用到的键位」。
+- 下方按键区**按当前模式动态创建**：A 只创建移动 4 键（`Bind0..3`），并显示「鼠标挥刃 · 无需自定义键位」；
+  B 只创建挥刃 2 键（`Bind4..5`），并显示「鼠标移动 · 无需自定义键位」；C 两组都创建（移动 A/←/D/→，挥刃 J/L）；
+  D 不创建任何键位按钮，也不显示「点击键位」提示，只显示「移动与挥刃都由鼠标操作，无需配置任何键盘键位」。
+- 验证：新增内部 `--settingsshots=<dir>` 自动依次点 Mode0..3 并截图、统计存在哪些控件：
+  `Logs/player_v10_settingsshots.log` → mode0: bind0=True bind4=False mouseSlash=True；mode1: bind0=False bind4=True mouseMove=True；
+  mode2: bind0=True bind4=True；mode3: bind0=False bind4=False noKey=True。跑完自动还原原模式（C）。
+  截图 `Screenshots/unity_v10_settings/settings_mode0..3.png`。`Logs/player_v10_selftest.log` → **SelfTest PASS 79/79**；构建 errors=0。
+
+---
+
 ## 立即运行（Unity v2）
 
 - 双击根目录的 **`鲸跃光轨.lnk`** 或 **`LumenLeap.lnk`**（两个快捷方式现在都指向 Unity v2 播放器）。

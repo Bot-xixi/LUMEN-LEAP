@@ -635,19 +635,19 @@ namespace LumenLeap
             float y = 126;
             AddSliderRow(panel, "移动灵敏度", "横移速度（四模式通用），默认 1.20×（0.50–2.40×）", y, 0.5f, 2.4f, s.sensitivity, Palette.Cyan,
                 v => { s.sensitivity = v; _app.ApplySettings(); }, v => v.ToString("0.00") + "×");
-            y += 86;
+            y += 80;
             AddSliderRow(panel, "奔跑速度", "开场采样：0.50×–3.00×（1.00× 时地砖为方形，随速度拉伸）", y, 0.5f, 3.0f, s.runSpeed, Palette.H("#6F8CFF"),
                 v => { s.runSpeed = v; _app.ApplySettings(); }, v => v.ToString("0.00") + "×");
-            y += 86;
+            y += 80;
             AddSliderRow(panel, "主音量", "总输出音量，同时影响音乐与全部音效", y, 0f, 1f, s.master, Palette.Blue,
                 v => { s.master = v; _app.ApplySettings(); }, v => Mathf.RoundToInt(v * 100f) + "%");
-            y += 86;
+            y += 80;
             AddSliderRow(panel, "音乐音量", "原曲与菜单试听音乐的音量", y, 0f, 1f, s.music, Palette.HotPink,
                 v => { s.music = v; _app.ApplySettings(); }, v => Mathf.RoundToInt(v * 100f) + "%");
-            y += 86;
+            y += 80;
             AddSliderRow(panel, "音效音量", "命中、漏击与界面提示音（空挥无声）", y, 0f, 1f, s.sfx, Palette.Red,
                 v => { s.sfx = v; _app.ApplySettings(); }, v => Mathf.RoundToInt(v * 100f) + "%");
-            y += 86;
+            y += 80;
             AddSliderRow(panel, "判定偏移", "按得太早 → 调低；总是太晚 → 调高（±120 ms）", y, -120f, 120f, s.offsetMs, Palette.Gold,
                 v => { s.offsetMs = Mathf.Round(v / 5f) * 5f; _app.ApplySettings(); }, v =>
                 {
@@ -660,57 +660,63 @@ namespace LumenLeap
                 () => { s.chordGlow = !s.chordGlow; _app.ApplySettings(); ShowSettings(); },
                 s.chordGlow ? BtnStyle.Cyan : BtnStyle.Secondary, 15);
 
-            // ---- control scheme: 4 combinations of movement source x slash source ----
-            UiKit.LabelTL(panel, "ModeLabel", "操作模式", 58, 640, 160, 36, 28, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            string[] modeLabels = { "A 键移·鼠刃", "B 鼠移·键刃", "C 键移·键刃", "D 鼠移·鼠刃" };
+            // ---- control scheme: four larger two-line buttons; below only the selected mode's keyboard controls ----
+            UiKit.LabelTL(panel, "ModeLabel", "操作模式", 58, 636, 180, 34, 27, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            string[] modeLabels = { "A\n键盘移动 + 鼠标挥刃", "B\n鼠标移动 + 键盘挥刃", "C\n键盘移动 + 键盘挥刃", "D\n鼠标移动 + 鼠标挥刃" };
             for (int mi = 0; mi < 4; mi++)
             {
                 int captured = mi;
-                UiKit.MakeButton(panel, "Mode" + mi, modeLabels[mi], 0, 1, 0, 1, 252 + mi * 194, -642, 188, 44,
-                    () => SetControlMode(captured), s.controlMode == mi ? BtnStyle.Cyan : BtnStyle.Secondary, 18);
+                UiKit.MakeButton(panel, "Mode" + mi, modeLabels[mi], 0, 1, 0, 1, 158 + mi * 219, -670, 210, 56,
+                    () => SetControlMode(captured), s.controlMode == mi ? BtnStyle.Cyan : BtnStyle.Secondary, 19);
             }
             string modeNow;
-            if (s.controlMode == 0) modeNow = "当前 A：键盘移动 · 鼠标左右键挥刃";
-            else if (s.controlMode == 1) modeNow = "当前 B：鼠标左右移动 · " + MoveKeys.Label(MoveKeys.Parse(s.slashBlue, KeyCode.None)) + " / " + MoveKeys.Label(MoveKeys.Parse(s.slashRed, KeyCode.None)) + " 挥刃（独立键位）";
-            else if (s.controlMode == 2) modeNow = "当前 C：键盘 " + MoveKeys.Label(MoveKeys.Parse(s.leftKey1, KeyCode.None)) + "/" + MoveKeys.Label(MoveKeys.Parse(s.rightKey1, KeyCode.None)) + " 移动 · " + MoveKeys.Label(MoveKeys.Parse(s.slashBlueC, KeyCode.None)) + " / " + MoveKeys.Label(MoveKeys.Parse(s.slashRedC, KeyCode.None)) + " 挥刃（独立键位）";
-            else modeNow = "当前 D：鼠标左右移动 · 鼠标左右键挥刃";
-            UiKit.LabelTL(panel, "ModeHint", modeNow + "  ·  下方只显示当前模式使用的键位", 58, 688, 964, 24, 17, Palette.Cyan);
+            if (s.controlMode == 0) modeNow = "当前 A · 键盘移动（可改键） + 鼠标挥刃（无需键位）";
+            else if (s.controlMode == 1) modeNow = "当前 B · 鼠标移动（无需键位） + 键盘挥刃（可改键）";
+            else if (s.controlMode == 2) modeNow = "当前 C · 键盘移动 + 键盘挥刃（两组都可改键）";
+            else modeNow = "当前 D · 鼠标移动 + 鼠标挥刃（无需任何自定义键位）";
+            UiKit.LabelTL(panel, "ModeHint", modeNow + "  ·  下方只显示此模式用到的键位", 58, 730, 964, 24, 17, Palette.Cyan);
 
-            // ---- key slots shown only for the selected mode's keyboard-controlled parts ----
-            UiKit.LabelTL(panel, "KeyBindHint", "点击键位后按新键 · Esc 取消 · Backspace 清除 · 重复键互换", 500, 712, 520, 24, 16, Palette.Muted, TextAnchor.MiddleRight);
-            string[] slotPrefix = { "左移 1", "左移 2", "右移 1", "右移 2", "蓝刃挥砍", "红刃挥砍" };
             bool needMoveKeys = !s.MoveByMouse;
             bool needSlashKeys = s.SlashByKeyboard;
-            float keyY = 712f;
+            float keyY = 758f;
+            if (needMoveKeys || needSlashKeys)
+                UiKit.LabelTL(panel, "KeyBindHint", "点击键位后按新键 · Esc 取消 · Backspace 清除 · 重复键互换", 580, keyY, 442, 24, 15, Palette.Muted, TextAnchor.MiddleRight);
+            string[] slotPrefix = { "左移 1", "左移 2", "右移 1", "右移 2", "蓝刃挥砍", "红刃挥砍" };
             if (needMoveKeys)
             {
-                UiKit.LabelTL(panel, "KeyBindLabel", "移动键位 · A / C 键盘移动共用", 58, keyY, 420, 26, 22, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+                string moveOwner = s.controlMode == 0 ? "A 模式" : "C 模式";
+                UiKit.LabelTL(panel, "KeyBindLabel", "移动键位 · " + moveOwner + "（键盘移动）", 58, keyY, 500, 24, 21, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
                 for (int i = 0; i < 4; i++)
                 {
                     int captured = i;
                     var style = _rebindSlot == i ? BtnStyle.Primary : BtnStyle.Secondary;
-                    UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + i * 234, -(keyY + 27f), 224, 42,
+                    UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + i * 234, -(keyY + 26f), 224, 40,
                         () => BeginRebind(captured), style, 19);
                 }
-                keyY += 74f;
+                keyY += 68f;
             }
             if (needSlashKeys)
             {
-                string slashOwner = s.controlMode == 2 ? "C 模式（独立键位）" : "B 模式（独立键位）";
-                UiKit.LabelTL(panel, "SlashBindLabel", "挥砍键位 · " + slashOwner, 58, keyY, 460, 26, 22, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+                string slashOwner = s.controlMode == 2 ? "C 模式" : "B 模式";
+                UiKit.LabelTL(panel, "SlashBindLabel", "挥刃键位 · " + slashOwner + "（键盘挥刃 · 独立键位）", 58, keyY, 500, 24, 21, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
                 for (int i = 4; i < 6; i++)
                 {
                     int captured = i;
                     var style = _rebindSlot == i ? BtnStyle.Primary : BtnStyle.Secondary;
-                    UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + (i - 4) * 234, -(keyY + 27f), 224, 42,
+                    UiKit.MakeButton(panel, "Bind" + i, slotPrefix[i] + "  ·  " + SlotKeyLabel(i), 0, 1, 0, 1, 58 + (i - 4) * 234, -(keyY + 26f), 224, 40,
                         () => BeginRebind(captured), style, 19);
                 }
+                keyY += 68f;
             }
             if (!needMoveKeys && !needSlashKeys)
             {
-                UiKit.LabelTL(panel, "NoKeyNeeded", "D 模式：移动与挥刃都由鼠标操作，无需配置键盘键位。", 58, 742, 900, 40, 23, Palette.Muted, TextAnchor.MiddleLeft);
+                UiKit.LabelTL(panel, "NoKeyNeeded", "D 模式：移动与挥刃都由鼠标操作，无需配置任何键盘键位。", 58, keyY + 4f, 964, 40, 23, Palette.Muted, TextAnchor.MiddleLeft);
             }
-            // footer
+            else
+            {
+                if (!needMoveKeys) UiKit.LabelTL(panel, "MouseMoveNoKeys", "鼠标移动 · 无需自定义键位", 58, keyY + 2f, 600, 30, 20, Palette.Dim, TextAnchor.MiddleLeft);
+                if (!needSlashKeys) UiKit.LabelTL(panel, "MouseSlashNoKeys", "鼠标挥刃 · 无需自定义键位", 58, keyY + 2f + (!needMoveKeys ? 34f : 0f), 600, 30, 20, Palette.Dim, TextAnchor.MiddleLeft);
+            }            // footer
             UiKit.Separator(panel, 58, 898, 964, new Color(0.28f, 0.37f, 0.62f, 0.36f));
             UiKit.LabelTL(panel, "AutoSave", "所有修改立即生效并自动保存", 58, 920, 480, 34, 20, Palette.Muted);
             UiKit.MakeButton(panel, "ResetDefaults", "恢复默认", 1, 1, 1, 1, -260, -910, 180, 64,
