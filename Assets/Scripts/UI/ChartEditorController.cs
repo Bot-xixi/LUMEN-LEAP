@@ -61,7 +61,7 @@ namespace LumenLeap
         private const float LaneColWidth = 256f;
         private const float GridTop = 56f;
         private const int EditorLaneCount = 11; // always show all 11 editable lanes (default chart only activates the middle five)
-        private const int PreviewLineRowsFromBottom = 2; // fixed blue character line 2 rows above the bottom during preview
+        private const float FixedLineY = 682f; // blue playhead line stays here (grid-local px) for wheel scroll, zoom and preview
         private const float GridViewMaxHeight = 868f;
 
         // ---- UI refs ----
@@ -94,7 +94,18 @@ namespace LumenLeap
         private int _previewMetroBeats;
 
         private float GridHeight => _visibleRows * _rowHeight;
-        private int MaxViewStart => Mathf.Max(0, _chart.RowCount - _visibleRows);
+        private int MinViewStart => Mathf.FloorToInt(FixedLineY / _rowHeight - (_visibleRows - 1) + 0.0001f);
+        private int MaxViewStart
+        {
+            get
+            {
+                float lastBeat = Mathf.Max(0f, _chart.lengthBeats - _chart.rowStepBeats);
+                float lastRow = lastBeat / _chart.rowStepBeats;
+                return Mathf.Max(MinViewStart, Mathf.FloorToInt(lastRow + FixedLineY / _rowHeight - (_visibleRows - 1) + 0.0001f));
+            }
+        }
+        private float RowAtLine => _viewRowStart + _previewFrac + (_visibleRows - 1) - FixedLineY / _rowHeight;
+        private float MaxPlayheadBeat => Mathf.Max(0f, _chart.lengthBeats - _chart.rowStepBeats);
 
         // ==================================================================
         // Lifecycle
@@ -113,6 +124,8 @@ namespace LumenLeap
             _zoomIndex = 2;
             _rowHeight = RowHeights[_zoomIndex];
             _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
+            _viewRowStart = MinViewStart; // put beat 0 on the fixed blue line
+            _previewFrac = 0f;
             _undo.Clear();
             _previewing = false;
             _previewAudio = gameObject.AddComponent<AudioSource>();
@@ -271,8 +284,8 @@ namespace LumenLeap
             Lbl(_leftPanel, "SecScroll", "滚 动 视 图", 20, 380, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             Btn(_leftPanel, "ScrollUp", "▲ 上移 4 行", 20, 412, 134, 42, () => ScrollRows(4), BtnStyle.Secondary, 20);
             Btn(_leftPanel, "ScrollDown", "▼ 下移 4 行", 166, 412, 134, 42, () => ScrollRows(-4), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "ToStartRow", "⏮ 首 拍", 20, 462, 134, 38, () => SetViewRow(0), BtnStyle.Ghost, 20);
-            Btn(_leftPanel, "ToEndRow", "末 拍 ⏭", 166, 462, 134, 38, () => SetViewRow(MaxViewStart), BtnStyle.Ghost, 20);
+            Btn(_leftPanel, "ToStartRow", "⏮ 首 拍", 20, 462, 134, 38, () => JumpToBeat(0f), BtnStyle.Ghost, 20);
+            Btn(_leftPanel, "ToEndRow", "末 拍 ⏭", 166, 462, 134, 38, () => JumpToBeat(MaxPlayheadBeat), BtnStyle.Ghost, 20);
             Btn(_leftPanel, "ZoomOut", "− 缩小网格", 20, 510, 134, 42, () => ChangeZoom(-1), BtnStyle.Secondary, 20);
             Btn(_leftPanel, "ZoomIn", "+ 放大网格", 166, 510, 134, 42, () => ChangeZoom(1), BtnStyle.Secondary, 20);
             _zoomInfo = Lbl(_leftPanel, "ZoomInfo", "", 20, 558, 280, 24, 16, Palette.Dim, TextAnchor.MiddleCenter);
@@ -520,7 +533,8 @@ namespace LumenLeap
             if (_gridContent == null) return;
             if (_gridVisuals != null) UiKit.DestroyChildren(_gridVisuals);
             _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
-            _viewRowStart = Mathf.Clamp(_viewRowStart, _previewing ? -PreviewLineRowsFromBottom : 0, MaxViewStart);
+            _viewRowStart = Mathf.Clamp(_viewRowStart, MinViewStart, MaxViewStart);
+            _previewFrac = Mathf.Clamp01(_previewFrac);
             _gridContent.sizeDelta = new Vector2(GridWidth, GridHeight);
             _gridInput.rect = _gridContent;
             float rowH = _rowHeight;
@@ -715,7 +729,7 @@ namespace LumenLeap
         private Vector2 CellTopLeft(Vector2 local)
         {
             // local is relative to the grid's top-left pivot (x right, y down)
-            int vr = Mathf.FloorToInt((-local.y) / _rowHeight);
+            int vr = Mathf.FloorToInt((-local.y - _previewFrac * _rowHeight) / _rowHeight);
             float lx = local.x - RulerWidth;
             int lane = Mathf.FloorToInt(lx / LaneColWidth);
             return new Vector2(vr, lane);
@@ -725,7 +739,8 @@ namespace LumenLeap
         {
             row = -1; lane = -1; vr = -1;
             if (local.x < RulerWidth) return false;
-            vr = Mathf.FloorToInt(-local.y / _rowHeight);
+            // the whole row layer is shifted down by _previewFrac*rowHeight; compensate so clicks stay on the visible cell
+            vr = Mathf.FloorToInt((-local.y - _previewFrac * _rowHeight) / _rowHeight);
             float colW = (GridWidth - RulerWidth) / EditorLaneCount;
             int col = Mathf.FloorToInt((local.x - RulerWidth) / colW);
             if (vr < 0 || vr >= _visibleRows || col < 0 || col >= EditorLaneCount) return false;
@@ -746,7 +761,7 @@ namespace LumenLeap
             _hoverRect.gameObject.SetActive(true);
             float colW = (GridWidth - RulerWidth) / EditorLaneCount;
             _hoverRect.sizeDelta = new Vector2(colW - 4f, _rowHeight - 4f);
-            _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * colW + 2f, -(vr * _rowHeight + 2f));
+            _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * colW + 2f, -(vr * _rowHeight + _previewFrac * _rowHeight + 2f));
         }
 
         public void EditorPointerExit()
@@ -768,7 +783,7 @@ namespace LumenLeap
             if (_previewing) StopPreview(false, false);
             int row, lane, vr;
             if (!LocateCell(local, out row, out lane, out vr)) return;
-            _playheadBeat = _chart.BeatOfRow(row);
+            float clickedBeat = _chart.BeatOfRow(row); // clicking edits that row; the blue line never jumps to it
             if (button == PointerEventData.InputButton.Right)
             {
                 PushUndo();
@@ -777,7 +792,7 @@ namespace LumenLeap
                 if (changed)
                 {
                     _isDirty = true;
-                    AfterChartEdited("已清除第 " + _playheadBeat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的光块与跳板。", Palette.Muted);
+                    AfterChartEdited("已清除第 " + clickedBeat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的光块与跳板。", Palette.Muted);
                 }
                 else
                 {
@@ -831,6 +846,7 @@ namespace LumenLeap
                     _chart.EnsureRowBuffer();
                     _isDirty = true;
                     _playheadBeat = Mathf.Clamp(_playheadBeat, 0, Mathf.Max(0, _chart.lengthBeats - _chart.rowStepBeats));
+                    SnapScrollToPlayhead();
                     RefreshEverything();
                     SetStatus("已撤销上一步操作。", Palette.Cyan);
                 }
@@ -1153,7 +1169,7 @@ namespace LumenLeap
                 a[newLane] = 'S';
                 row.fx = new string(a);
             }
-            _viewRowStart = Mathf.Clamp(_viewRowStart, 0, MaxViewStart);
+            SnapScrollToPlayhead();
             _isDirty = true;
             RefreshEverything();
             SetStatus("已在" + (left ? "左" : "右") + "侧扩展 1 列：当前 " + _chart.LaneCount + " 列（左扩 " + _chart.ClampedLeft + "/3，右扩 " + _chart.ClampedRight + "/3）。注意最外列之外没有护栏，滑出去会坠入虚空。", Palette.Cyan);
@@ -1208,7 +1224,8 @@ namespace LumenLeap
             _isDirty = false;
             _undo.Clear();
             _playheadBeat = 0f;
-            _viewRowStart = 0;
+            _viewRowStart = MinViewStart;
+            _previewFrac = 0f;
             RecalculateNoteHeights();
             EnsureTilesForGroundNotes();
             BuildUi();
@@ -1225,10 +1242,24 @@ namespace LumenLeap
 
         private void SetViewRow(int start)
         {
-            int clamped = Mathf.Clamp(start, 0, MaxViewStart);
+            int clamped = Mathf.Clamp(start, MinViewStart, MaxViewStart);
             if (clamped == _viewRowStart) return;
             _viewRowStart = clamped;
+            // wheel / scroll buttons only move the chart; the blue line is fixed and the beat under it changes
+            _playheadBeat = Mathf.Clamp(Mathf.Round(RowAtLine) * _chart.rowStepBeats, 0f, MaxPlayheadBeat);
             RedrawGrid();
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
+        }
+
+        private void JumpToBeat(float beat)
+        {
+            StopPreview(false, false);
+            _playheadBeat = Mathf.Clamp(beat, 0f, MaxPlayheadBeat);
+            SnapScrollToPlayhead();
+            RedrawGrid();
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
         }
 
         private void ChangeZoom(int delta)
@@ -1239,60 +1270,62 @@ namespace LumenLeap
             _zoomIndex = newIndex;
             _rowHeight = RowHeights[_zoomIndex];
             _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
-            int playRow = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats);
-            // falling layout: keep the play row near the bottom, so new (future) rows appear above and slide down
-            _viewRowStart = Mathf.Clamp(playRow - 1, 0, MaxViewStart);
+            SnapScrollToPlayhead(); // keep the same beat under the fixed line; its screen Y stays 682
             RedrawGrid();
             UpdateCounts();
             UpdatePlayheadVisual();
+            UpdatePositionInfo();
         }
 
         private void NudgePlayhead(float beats)
         {
             StopPreview(false, false);
             float step = _chart.rowStepBeats;
-            _playheadBeat = Mathf.Clamp((Mathf.Round(_playheadBeat / step) + Mathf.Round(beats / step)) * step, 0f, Mathf.Max(0f, _chart.lengthBeats - step));
-            EnsurePlayheadInView();
+            _playheadBeat = Mathf.Clamp((Mathf.Round(_playheadBeat / step) + Mathf.Round(beats / step)) * step, 0f, MaxPlayheadBeat);
+            SnapScrollToPlayhead(); // scroll the chart so the new beat sits exactly under the fixed blue line
+            RedrawGrid();
             UpdatePlayheadVisual();
             UpdatePositionInfo();
         }
 
         private void SetViewToPlayhead()
         {
-            int row = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
-            int target = Mathf.Clamp(row - 1, 0, MaxViewStart);
-            bool changed = target != _viewRowStart;
-            _viewRowStart = target;
-            if (changed) RedrawGrid(); else UpdatePlayheadVisual();
+            SnapScrollToPlayhead();
+            RedrawGrid();
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
+        }
+
+        /// <summary>Put the current beat exactly on the fixed blue line using integer viewStart + fractional scroll offset.</summary>
+        private void SnapScrollToPlayhead()
+        {
+            float fRow = _playheadBeat / Mathf.Max(0.0001f, _chart.rowStepBeats);
+            float desired = fRow + FixedLineY / _rowHeight - (_visibleRows - 1);
+            int baseStart = Mathf.FloorToInt(desired + 0.0001f);
+            int clamped = Mathf.Clamp(baseStart, MinViewStart, MaxViewStart);
+            _viewRowStart = clamped;
+            _previewFrac = clamped == baseStart ? Mathf.Clamp01(desired - baseStart) : 0f;
+            // if an extreme chart end clamped the scroll, keep the reported beat in sync with what is under the line
+            float rowAtLine = RowAtLine;
+            if (Mathf.Abs(rowAtLine - fRow) > 0.01f)
+                _playheadBeat = Mathf.Clamp(Mathf.Round(rowAtLine) * _chart.rowStepBeats, 0f, MaxPlayheadBeat);
         }
 
         private void EnsurePlayheadInView()
         {
-            int row = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
-            // Editing (not preview): arrow steps move the blue line ONE ROW on screen until it reaches an edge;
-            // only then the grid follows by one row. (Preview uses SetPreviewScroll and keeps the blue line fixed.)
-            int last = _viewRowStart + _visibleRows - 1;
-            if (row > last) _viewRowStart = row - (_visibleRows - 1);
-            else if (row < _viewRowStart) _viewRowStart = row;
-            else return;
-            _viewRowStart = Mathf.Clamp(_viewRowStart, 0, MaxViewStart);
+            SnapScrollToPlayhead();
             RedrawGrid();
         }
 
         private void UpdatePlayheadVisual()
         {
             if (_playheadLine == null) return;
-            // falling layout: higher beats are on top; _viewRowStart is the bottom-most visible row
-            float y = (_viewRowStart + _previewFrac + _visibleRows - 1 - _playheadBeat / _chart.rowStepBeats) * _rowHeight;
-            bool visible = y >= -2f && y <= GridHeight + 2f;
-            _playheadLine.gameObject.SetActive(visible);
-            if (visible)
-            {
-                _playheadLine.anchoredPosition = new Vector2(0f, -y);
-                Color c = Palette.Cyan; // the blue line is the character's horizontal line; it stays put while previewing
-                if (_playheadImg != null) _playheadImg.color = new Color(c.r, c.g, c.b, 0.95f);
-                _playheadLine.SetAsLastSibling();
-            }
+            // v14: the blue line is pinned to the same screen Y in editing, wheel scrolling, zooming and preview.
+            _playheadLine.gameObject.SetActive(true);
+            _playheadLine.anchoredPosition = new Vector2(0f, -FixedLineY);
+            Color c = Palette.Cyan;
+            if (_playheadImg != null) _playheadImg.color = new Color(c.r, c.g, c.b, 0.95f);
+            _playheadLine.SetAsLastSibling();
         }
 
         /// <summary>v9: put the current beat on the fixed blue character line (PreviewLineRowsFromBottom from the bottom)
@@ -1301,8 +1334,8 @@ namespace LumenLeap
         {
             if (!_previewing) return;
             float fRow = beat / Mathf.Max(0.0001f, _chart.rowStepBeats);
-            float desired = Mathf.Clamp(fRow - PreviewLineRowsFromBottom, -PreviewLineRowsFromBottom, MaxViewStart + 0.999f);
-            int baseStart = Mathf.FloorToInt(desired + 0.0001f);
+            float desired = fRow + FixedLineY / _rowHeight - (_visibleRows - 1);
+            int baseStart = Mathf.Clamp(Mathf.FloorToInt(desired + 0.0001f), MinViewStart, MaxViewStart);
             float frac = Mathf.Clamp01(desired - baseStart);
             bool changed = baseStart != _viewRowStart;
             _viewRowStart = baseStart;
@@ -1534,11 +1567,12 @@ namespace LumenLeap
             if (_previewAudio != null) _previewAudio.Stop();
             bool was = _previewing;
             _previewing = false;
-            _previewFrac = 0f;
             if (was)
             {
+                _previewFrac = 0f;
                 if (resetBeatToStart || naturalEnd) _playheadBeat = _previewStartBeat;
-                _viewRowStart = Mathf.Clamp(Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats) - 1, 0, MaxViewStart);
+                _playheadBeat = Mathf.Clamp(Mathf.Round(_playheadBeat / _chart.rowStepBeats) * _chart.rowStepBeats, 0f, MaxPlayheadBeat);
+                SnapScrollToPlayhead(); // keep the blue line fixed when leaving preview; the chart stays at that beat
                 RedrawGrid();
                 UpdatePlayheadVisual();
                 UpdatePositionInfo();

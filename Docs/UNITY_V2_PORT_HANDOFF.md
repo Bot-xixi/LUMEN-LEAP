@@ -281,6 +281,15 @@
 - QA: `--packagetest=<dir>` dev hook. Log Logs/player_v13_packagetest.log: custom WAV+PNG roundtrip info=True audioRebased=True coverRebased=True decoded=True clipLength1.00 autoRoute=True count11→12; builtin exports audioRef=song_normal jacketRef=jacket-lumen-leap same=True. Cleaned imported QA chart & assets; CustomAssets folder exists empty; user's overclock-nebula.json untouched.
 - `--shots` v13 → 12 screenshots unity_v13_package; only shot_03_library & shot_04_editor kept (new buttons visible). Selftest79; build errors0 warnings4 size119.2MB.
 
+## 追加改动 14（v14 · 蓝线固定 / 滚轮只滚谱面）
+
+- `ChartEditorController`: removed `PreviewLineRowsFromBottom`; add `FixedLineY=682f`, `MinViewStart`, `MaxViewStart`(derived from last valid beat alignment), `MaxPlayheadBeat`, `RowAtLine`, `SnapScrollToPlayhead()`, `JumpToBeat()`.
+  `UpdatePlayheadVisual()` always anchor at -682 (no visibility calc). `SetViewRow` updates beat from RowAtLine; Nudge -> Snap+Redraw; ChangeZoom -> Snap+Redraw+UpdatePositionInfo; ToStart/End buttons -> JumpToBeat; EditorClick no longer sets `_playheadBeat` (uses clickedBeat for message); click/hover `LocateCell` compensates `_previewFrac*rowHeight`.
+  `SetPreviewScroll` uses FixedLineY formula, clamps base to Min/Max; `StopPreview` resets frac only if was previewing, rounds beat, Snap; Init/LoadChart set viewStart=MinViewStart; Undo/Extend use Snap; RedrawGrid clamp Min..Max.
+- QA extended ScrollShotsRoutine to add preview/idle start/run/stop, ZoomOut via button, ZoomIn restore. Logs player_v14_scrollshots.log: every lineY=682.0 from initial through wheel/next/preview/zoom; viewStart changes -2→1 (wheelUp playRow3) etc.
+- Selftest: route check now skips notes+holds==0 blank user charts (route selftest skip); passes79/79 with user's Desultory Signals blank custom in Charts. User process (pid16676) was not closed; QA run from copy Logs/qa_v14_build with same data and no writes to their open chart.
+- New screenshots unity_v14_fixedline. Build errors0 warnings4 119.2MB. 
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

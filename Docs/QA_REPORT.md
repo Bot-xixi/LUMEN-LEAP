@@ -736,6 +736,23 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - `--shots` v13 重新跑整套：previewProbe lineY682恒定，autoRoute valid points287，autoplay完成，12张截图无异常。保留 shot_03_library/shot_04_editor 验证新按钮布局。
 - `SelfTest 79/79`；构建 errors0 warnings4 size119.2MB。文档已更新。
 
+### 8.19 反馈追加 14：制谱工坊蓝线固定，滚轮只滚谱面（v14）
+
+- 现象：v12 的滚轮只改 `_viewRowStart`，而 `UpdatePlayheadVisual` 的 y 还是 `(viewStart+frac+visibleRows-1-playRow)*rowHeight`，所以滚轮会把蓝线滚走；
+  ↑/↓（Nudge）也仍移动蓝线。用户要求蓝线在屏幕内始终不动，鼠标滚轮只滚动谱面。
+- 重构成固定判定线模型：`FixedLineY=682f`；`UpdatePlayheadVisual` 永远将 `_playheadLine.anchoredPosition=(0,-682)` 且 active。
+  `_viewRowStart` + `_previewFrac` 共同表示连续滚动（编辑和预览共用）；`RowAtLine` 决定当前拍。
+  `SetViewRow`（滚轮 ±3、按钮 ±4、Page ±visible）只改滚动并反推 `_playheadBeat=Round(RowAtLine)*step`；`NudgePlayhead`/↑↓/首末拍 `JumpToBeat` 改 beat 后用 `SnapScrollToPlayhead` 滚谱面把拍放回固定线；EditorClick 不再改 playheadBeat（只编辑所点行）；ChangeZoom 后 Snap；StopPreview 取整并 Snap，保持蓝线 y682。
+  边界模型 `MinViewStart=floor(FixedLineY/rowHeight-(visibleRows-1)+eps)`（默认 -2，允许多行空区在底部）；`MaxViewStart` 取最后有效拍对齐所需 viewStart，确保首末拍能落在线上。
+  `SetPreviewScroll` 改为用 FixedLineY 求 desired/fraction；`LocateCell`、hover 对 `_previewFrac*rowHeight` 的格层下移做补偿（缩放后小数值不再错格）。
+- QA log `Logs/player_v14_scrollshots.log`：
+  initial viewStart=-2 topRow11 playRow0 lineY682 → wheelUp viewStart1 topRow14 playRow3 lineY682 beat1.5 → wheelDown -2/0/682 →
+  next1 viewStart-1 lineY682; next5 viewStart3 lineY682; next13 viewStart11 lineY682; next14 viewStart12 lineY682; next15 viewStart13 lineY682;
+  previewStart beat7.95 lineY682 frac.897; previewRun beat10.75 lineY682 frac.507; afterPreview playRow22 lineY682; zoomOut viewStart19 lineY682 beat11; zoomRestored viewStart20 lineY682 beat11。
+- 因用户正在编辑的新自建谱 `custom-1222-184217`「Desultory Signals」(0 音符/0 长条/空白) 无 autoplay 路线，原 selftest 会 78/79；
+  调整 route selftest 跳过 notes+holds==0 的空白谱（仅跳过未成形的自建谱），重跑 `player_v14_selftest.log`: `route selftest skip empty chart id=custom-1222-184217` → `SelfTest PASS 79/79`。
+  截图 `Screenshots/unity_v14_fixedline/`（initial / wheel_up_later / preview_run / zoom_out）。构建 errors0 warnings4 size119.2MB。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

@@ -247,6 +247,25 @@
 
 ---
 
+## v14 修复：蓝线在屏幕内始终不动，鼠标滚轮只滚动谱面
+
+- 起因：v12 的 `UpdatePlayheadVisual` 仍按 `_viewRowStart/_playheadBeat` 计算蓝线 y；滚轮改变 `_viewRowStart` 后蓝线会跟着上下跳甚至滚出屏幕。
+- 现在 `FixedLineY = 682f` 是网格内固定的蓝色判定线位置。`UpdatePlayheadVisual` 永远把 Playhead 锚在 `y = -682`，编辑、滚轮、缩放、试听全部一样。
+- 滚动状态统一为 `_viewRowStart`（整数）+ `_previewFrac`（0..1 的平滑小数），当前拍由固定线所在的连续行推导：
+  `RowAtLine = _viewRowStart + _previewFrac + (visibleRows - 1) - FixedLineY / rowHeight`。
+  - 鼠标滚轮上/「▲ 上移 4 行」/PageUp：viewStart 增 3/4 行 → 谱面向上翻到更晚的拍（拍值变大）；滚轮下/下移/PageDown同理向更早拍。
+    只改 viewStart 与线下的 `_playheadBeat`，**蓝线 y 不动**。
+  - 「上一拍/下一拍」、↑/↓：改变 `_playheadBeat` 后 `SnapScrollToPlayhead()` 反向滚动谱面，让新拍仍落在固定蓝线上（而不是移动蓝线）。
+  - 点击格子只编辑该行，不再把蓝线/playheadBeat 跳到所点行；首拍/末拍按钮用 `JumpToBeat` 把首/末拍滚到固定线。
+  - 缩小/放大网格：保持同一拍在蓝线下，行高变化后 `_previewFrac` 可能是小数；`LocateCell`/hover 已补偿 `_previewFrac*rowHeight` 的垂直偏移，点击不会错行。
+  - 试听 `SetPreviewScroll` 用同一固定线公式；停止试听会取最近拍并 `SnapScrollToPlayhead`，蓝线依然不动。
+- QA（`Logs/player_v14_scrollshots.log`，最终 build 重跑）：initial `lineY=682 viewStart=-2 playRow=0` → wheelUp `lineY=682 viewStart=1 playRow=3 beat=1.5` → wheelDown 回到 `viewStart=-2 playRow=0 lineY=682`
+  → next1/5/13/14/15 全部 `lineY=682` 而 viewStart -1→3→13；previewStart/Run 与 afterPreview、zoomOut、zoomRestored 全部 `lineY=682`（zoomOut 后 viewStart19 frac≈.63，blue line/report拍11不变）。
+  截图 `Screenshots/unity_v14_fixedline/`。`SelfTest 79/79`，构建 errors=0。
+  自检同时修正：尚未写任何音符/长条的空白自建谱（用户正在编辑）不再被“必须已有自动路线”的断言误判；其余谱仍全部通过。
+
+---
+
 ## v13 新功能：本地素材文件夹 + 可分享的谱面包 `.llchart`（含音频/曲绘/谱面信息）
 
 ### 本地素材文件夹（直接可用）
@@ -286,7 +305,7 @@
 
 ---
 
-## v12 修复：制谱工坊上下滚动方向与下落式一致
+## v12 修复：制谱工坊上下滚动方向与下落式一致（滚动模型已被 v14 固定蓝线取代）
 
 - 翻转后时间轴是「上=更晚拍、下=更早拍」，但滚轮/按钮仍沿用翻转前的映射：
   已修正 `EditorScroll`（滚轮上→+3 行 → 更晚/上方；滚轮下→-3 行 → 更早/下方）；

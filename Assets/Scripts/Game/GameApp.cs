@@ -1139,6 +1139,13 @@ namespace LumenLeap
             {
                 var rc = routeCharts[ri];
                 if (rc == null) continue;
+                // a freshly-created custom chart legitimately has zero notes (the author is still writing it);
+                // it has no playable route to validate yet and must not fail the built-in route self-test
+                if (((rc.notes != null ? rc.notes.Length : 0) + (rc.holds != null ? rc.holds.Length : 0)) == 0)
+                {
+                    Debug.Log("[LumenLeap] route selftest skip empty chart id=" + rc.id);
+                    continue;
+                }
                 routeTotal++;
                 string re;
                 if (RunnerGame.RebuildAutoRoute(rc, out re)) routePass++;
@@ -1377,6 +1384,34 @@ namespace LumenLeap
                     yield return Capture("scroll_next_" + i.ToString("00"));
                 }
             }
+            _editor.DevStartPreviewForQA();
+            yield return new WaitForSecondsRealtime(0.12f);
+            Debug.Log("[LumenLeap] scrollProbe previewStart " + _editor.DevPreviewProbe());
+            yield return Capture("scroll_preview_start");
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] scrollProbe previewRun " + _editor.DevPreviewProbe());
+            yield return Capture("scroll_preview_run");
+            _editor.DevStopPreviewForQA();
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] scrollProbe afterPreview " + _editor.DevScrollProbe());
+            yield return Capture("scroll_after_preview");
+            var zo = GameObject.Find("ZoomOut");
+            if (zo != null)
+            {
+                var zb = zo.GetComponent<UnityEngine.UI.Button>();
+                if (zb != null) zb.onClick.Invoke();
+            }
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] scrollProbe zoomOut " + _editor.DevScrollProbe());
+            yield return Capture("scroll_zoom_out");
+            var zi = GameObject.Find("ZoomIn");
+            if (zi != null)
+            {
+                var zb = zi.GetComponent<UnityEngine.UI.Button>();
+                if (zb != null) zb.onClick.Invoke();
+            }
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] scrollProbe zoomRestored " + _editor.DevScrollProbe());
             Debug.Log("[LumenLeap] scroll shots complete");
             yield return new WaitForSecondsRealtime(0.3f);
             Application.Quit();
