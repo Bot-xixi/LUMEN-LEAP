@@ -325,6 +325,10 @@
 - Fade in=min(.45s,30%len), fade out=min(.65s,30%len), base volume music*.52.
 - QA log player_v19_rangeqa.log confirms editor values, invalid rejection, loop reset to start and volumes 0.062→0.437→0.296→0.166→0.437; selftest83/83; screenshots unity_v19_range 2.
 
+## 追加改动 20（v20 · 金框外扩圈住曲绘）
+
+- UiKit.AddOuterOutline(pad): calls existing AddOutline then expands rectTransform offsetMin/offsetMax by -pad/+pad. GameUi replaces cover outlines at loading/list-thumb/selected-jacket/result. pad 9 / 7. Fixes visible gold line inset issue after v18 square fill. QA coverqa screenshot unity_v20_coverframe; pixel check gold 753..1064/133..443 vs image756..1061/136..440. 
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

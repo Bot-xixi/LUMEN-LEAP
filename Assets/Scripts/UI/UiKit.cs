@@ -91,6 +91,21 @@ namespace LumenLeap
             return img;
         }
 
+        /// <summary>v20: outer frame for covers. The 9-slice outline is drawn just INSIDE its rect, so the rect is
+        /// expanded by <paramref name="pad"/> px to make the visible border wrap around the image instead of
+        /// cutting across its edge.</summary>
+        public static Image AddOuterOutline(RectTransform rt, Color color, float pad = 9f)
+        {
+            var img = AddOutline(rt, color);
+            if (img != null)
+            {
+                var ort = img.rectTransform;
+                ort.offsetMin = new Vector2(-pad, -pad);
+                ort.offsetMax = new Vector2(pad, pad);
+            }
+            return img;
+        }
+
         public static RectTransform Panel(Transform parent, string name, float ax, float ay, float px, float py, float x, float y, float w, float h, Color fill, Color? border = null)
         {
             var rt = Rect(parent, name, ax, ay, px, py, x, y, w, h);

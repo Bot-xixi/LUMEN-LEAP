@@ -247,6 +247,18 @@
 
 ---
 
+## v20 修复：曲绘金框现在真的在图片外面，把 1:1 曲绘完整圈住
+
+- 原因：`UiKit.AddOutline` 的 9-slice 描边是画在**它自己的矩形内部**的（可见金线在框边约 4–10px 处）。
+  v18 图片经过 1:1 裁剪后正好铺满 380×380 的 `cover` 矩形，于是金线压在图片里面、图片四边露在金框外，看起来“框没圈住图”。
+- 新增 `UiKit.AddOuterOutline(rt,color,pad)`：先按原方式建描边，再把描边 RectTransform 的 offsetMin/offsetMax 各向外扩（`-pad,+pad`），
+  让可见金线落在图片边缘外侧约 2–3px，四边和圆角都完整包围曲绘。
+- 已应用到全部曲绘显示处：选曲页大曲绘（pad=9）、选曲列表缩略图（pad=7）、加载页曲绘（pad=9）、结算页曲绘（pad=9）。
+- 实测：选曲页截图 `Screenshots/unity_v20_coverframe/coverqa_01_songselect_legacy_cropped.png`；
+  原来金线 x≈757..1061 与图片同宽，现在金框 x≈753..1064、y≈133..443，包住图片的 756..1061 / 136..440。`SelfTest 83/83`，构建 errors=0。
+
+---
+
 ## v19 新功能：制谱器设置选曲预览时段；选曲界面只循环该段并淡入淡出
 
 - 新数据：`ChartData.previewStartBeat / previewEndBeat`（单位：拍，左闭右开）。`EnsureDefaults` 调用 `NormalizePreviewRange()`：

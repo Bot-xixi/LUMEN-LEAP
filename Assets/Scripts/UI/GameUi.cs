@@ -354,7 +354,7 @@ namespace LumenLeap
             var cover = UiKit.Center(root, "LoadCover", 0, 40, 320, 320);
             var cimg = UiKit.AddImage(cover, Color.white, false, false, ArtLib.Spr(string.IsNullOrEmpty(chart.jacket) ? "logo" : chart.jacket));
             cimg.preserveAspect = true;
-            UiKit.AddOutline(cover, new Color(accent.r, accent.g, accent.b, 0.85f), 3f);
+            UiKit.AddOuterOutline(cover, new Color(accent.r, accent.g, accent.b, 0.85f), 9f);
 
             UiKit.LabelCenter(root, "LoadOverline", "N O W   L O A D I N G   /   光 轨 准 备 中", 0, -222, 1200, 30, 19, accent,
                 TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
@@ -531,7 +531,7 @@ namespace LumenLeap
                 string jname = string.IsNullOrEmpty(g.jacket) ? "logo" : g.jacket;
                 var thumbImg = UiKit.AddImage(thumb, Color.white, false, false, ArtLib.Spr(jname));
                 thumbImg.preserveAspect = true;
-                UiKit.AddOutline(thumb, new Color(accent.r, accent.g, accent.b, 0.65f));
+                UiKit.AddOuterOutline(thumb, new Color(accent.r, accent.g, accent.b, 0.65f), 7f);
                 // title / artist / meta
                 var ttl = UiKit.LabelTL(row, "Title", g.title, 194f, 22f, 580f, 56f, 44, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
                 ttl.resizeTextForBestFit = true; ttl.resizeTextMinSize = 26; ttl.resizeTextMaxSize = 44;
@@ -570,7 +570,7 @@ namespace LumenLeap
             var cover = UiKit.TL(root, "SelectedJacket", 946f, 170f, 380f, 380f);
             var coverImg = UiKit.AddImage(cover, Color.white, false, false, ArtLib.Spr(string.IsNullOrEmpty(selected.jacket) ? "logo" : selected.jacket));
             coverImg.preserveAspect = true;
-            UiKit.AddOutline(cover, new Color(selAccent.r, selAccent.g, selAccent.b, 0.8f), 2f);
+            UiKit.AddOuterOutline(cover, new Color(selAccent.r, selAccent.g, selAccent.b, 0.8f), 9f);
             UiKit.LabelTL(root, "SelSubtitle", string.IsNullOrEmpty(selected.subtitle) ? "ORIGINAL TRACK" : selected.subtitle, 1350f, 160f, 500f, 28f, 20f, selAccent,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             var selTitle = UiKit.LabelTL(root, "SelTitle", selected.title, 1348f, 188f, 520f, 64f, 50f, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -1196,7 +1196,7 @@ namespace LumenLeap
             var cover = UiKit.TL(root, "ResultCover", 88, 192, 420, 420);
             var cimg = UiKit.AddImage(cover, Color.white, false, false, ArtLib.Spr(string.IsNullOrEmpty(r.chart.jacket) ? "logo" : r.chart.jacket));
             cimg.preserveAspect = true;
-            UiKit.AddOutline(cover, new Color(accent.r, accent.g, accent.b, 0.85f), 3f);
+            UiKit.AddOuterOutline(cover, new Color(accent.r, accent.g, accent.b, 0.85f), 9f);
             var songTitle = UiKit.LabelTL(root, "SongTitle", r.chart.title, 90, 628, 520, 58, 42, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             songTitle.resizeTextForBestFit = true; songTitle.resizeTextMinSize = 26; songTitle.resizeTextMaxSize = 42;
             UiKit.LabelTL(root, "SongArtist", r.chart.subtitle + "  ·  " + r.chart.artist, 92, 690, 520, 28, 19, Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);

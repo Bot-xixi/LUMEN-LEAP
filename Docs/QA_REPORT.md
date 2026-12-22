@@ -805,6 +805,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - AudioManager: fields _previewSegmentLoop,_previewRangeStart/End, constants fadeIn .45s fadeOut .65s; ApplyPreviewEnvelope volume=music*.52 * min(fadeInRamp,fadeOutRamp) with ramp min(const,30%segment). Update manual loop: if !playing→time=start Play; if t>=end-.002 or t<start-.05 → Stop;time=start;Play (bug fix: setting time while playing MP3 didn't seek → stopped first). PlayPreview computes seconds from beats+musicOffset, clamps, sets loop=false,time=start,volume=0,Play,ApplyEnvelope. StopPreview segmentLoop=false. Added DevPreviewProbe.
 - QA --rangeqa=<dir>: chart20..24 → editor after Inputs21.5..26, invalidInput & invalidEndLeStart rejected same range; audio t0 time9.439 vol.062, t1 10.015 vol.437, t2 10.868 vol.296, t3 9.546 vol.166 (looped), t4 9.908 vol.437. range9.375..11.250 clip song_normal bpm128. screenshots unity_v19_range 2 kept; selftest83/83; build errors0.
 
+### 8.25 反馈追加 20：曲绘金框圈住图片（v20）
+
+- 原因：ui_outline 9-slice 的可见描边位于 sprite rect 内侧（边框像素4..10/72），v18 将图片铺满整380 rect 后金线压在图像边缘内，四边露图。 
+- Fix: UiKit.AddOuterOutline(rt,color,pad=9) calls AddOutline then enlarges its rect offsets by -pad/+pad. Replace in GameUi all four jacket/cover outlines: loading cover (357,pad9), list thumb (534,pad7), SelectedJacket (573,pad9), ResultCover (1199,pad9). 
+- QA: rebuilt, --coverqa on isolated copy, screenshot unity_v20_coverframe/coverqa_01_songselect_legacy_cropped.png. Pixel scan: image 756..1061 x 136..440; gold frame 753..1064 x 133..443 → outside image by ~2-3px each side, full wrap. selftest83/83.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与
