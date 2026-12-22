@@ -684,6 +684,28 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
   mode2 bind0 bind4 True；mode3 bind0 bind4 False / noKey True。`Logs/player_v10_settingsshots.log` `originalMode=2 now=2`（自动还原）。
   截图 `Screenshots/unity_v10_settings/settings_mode0..3.png`；`Logs/player_v10_selftest.log` 79/79。用户设置未变（lumen-leap-off / 模式 C）。
 
+### 8.16 反馈追加 11：导入对话框修复（先推）+ 光剑握持 + 挥砍动效（v11）
+
+- **导入**：旧 FilePicker 的 `GetOpenFileNameW` 在日志里 “FilePicker failed: The requested operation caused a stack overflow.”，从未创建窗口。
+  新实现：`FilePicker.OpenFile` 用 `powershell.exe -NoProfile -STA -WindowStyle Hidden -EncodedCommand` 执行 `System.Windows.Forms.OpenFileDialog`，
+  stdout 回传路径（UTF8）；`-EncodedCommand` 避免 filter 引号；filter 原样 `|` 分隔；取消 stderr CLIXML 且 exit0 时不再打 warning。
+  `--filepicktest`：EnumWindows 发现可见 `#32770` 标题 LumenLeapFilePickTest（约4.8s出现）；PostMessage WM_CLOSE 后 app exit0 并记录 `returned path=`。
+  此修复单独提交 `1af077b` 已 push。
+- **握持**：`PlayerAvatar` 根节点=body SpriteRenderer。手部像素 left(178,338)/right(332,338) on 512, ppu100；root-local:
+  xL=(178-256)/100=-.78, xR=(332-256)/100=.76, y=(256-338)/100=-.82。修正 HandOffsetXLeft/Right=.78/.76、HandOffsetY=-.82、Back用相同 local（BackBodyDrop已整个root下移）。
+  BladeScale .24→.30；slash arc 中心 local(0,.05)（root origin=身体中心）。
+  `Screenshots/unity_v11_avatar/avatar_menu_hold.png`：菜单下蓝刃从左袖口手部、红刃从右袖口手部出发；此前在额侧。
+- **挥砍**：
+  - ApplyBladeSorting always above body: coreL24,glowL25,coreR26,glowR27,trailL28,trailR29（旧 back18/19被头发遮）。
+  - Tip local y5.05→5.72；Trail startWidth .38→1.45，time .18→.22。
+  - 新 `slash_arc.png`（512×512 RGBA白色月牙）→ `PlayerAvatar.MakeSlashArc` 两个 SpriteRenderer（ArtLib.GlowMat additive，22/23）；
+    `_slashArcTimeL/R`、`SlashArcDuration .28`；`TriggerHand` 设0；`UpdateSlashArc` alpha=sin、scale .52→.98、左旋转-62→28、右62→-28；ResetPose 隐藏。
+  - 自动游玩命中 `TryJudgeCandidate` 成功后 now 调 `_avatar.TriggerHand(nv.data.color)`（此前只在手动 ProcessHand 中调用），所以自动与手动均可见挥砍。
+  - `--swingshots`：6张 `unity_v11_avatar/avatar_menu_hold.png`, `avatar_gameplay_idle.png`, `avatar_swing_blue_a/b.png`, `avatar_swing_red_a/b.png`；
+    log `swing shots complete state=Playing autoplay=True`。截图可见弧形光带扫过身体 + 左右刃摆动 + 拖尾。
+- **模型**：DeepFish3D 的 GLB 已做可行性调查（18MB、glb/skins/10动画/手骨 hand_l/hand_r），但未引入/未替换当前 2D 资源，避免无谓增包与风格风险；
+  用户给的3D仓库源码和在用2D资源都未删除。此次只修2D绑定。`SelfTest 79/79`（最终 build 后复跑），warnings=4。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

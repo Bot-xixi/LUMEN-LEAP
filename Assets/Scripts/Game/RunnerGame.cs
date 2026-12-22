@@ -14,6 +14,8 @@ namespace LumenLeap
         public ChartData Chart { get; private set; }
         public bool IsTestMode { get; private set; }
         public bool IsAutoplay { get; private set; }
+        /// <summary>Dev-QA only: force one visible swing so the effect can be captured deterministically.</summary>
+        public void DevTriggerSlash(int color) { if (_avatar != null) _avatar.TriggerHand(color); }
         // These read-only surface properties are bound to the live private state fields.
         public float Beat => _beat;
         public int Score => _score;
@@ -1046,6 +1048,7 @@ namespace LumenLeap
                             Candidate cand;
                             if (TryJudgeCandidate(nv, judgeNow, nv.data.color, out cand))
                             {
+                                _avatar.TriggerHand(nv.data.color); // v11: autoplay also visibly swings the sabers
                                 HitNote(nv, cand.kind);
                             }
                         }

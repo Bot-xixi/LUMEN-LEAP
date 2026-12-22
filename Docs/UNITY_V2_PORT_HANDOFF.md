@@ -248,6 +248,18 @@
 - 新增 dev `--settingsshots=<dir>` → `SettingsShotsRoutine()`（点击 Mode0..3 截图 + settingsProbe 日志 + 还原 originalMode，CloseOverlay 保存/退出）。
   证据 `Screenshots/unity_v10_settings/settings_mode*.png`、`Logs/player_v10_settingsshots.log`；`Logs/player_v10_selftest.log` 79/79。
 
+## 追加改动 11（v11 · 导入修复先推 1af077b，随后剑/挥砍）
+
+- FilePicker 重写为 PowerShell STA/WinForms helper（System.Diagnostics.Process, -EncodedCommand, stdout UTF8, filter 不改'|'），彻底绕开 Unity Mono GetOpenFileNameW 的 stack overflow/无窗口问题；
+  dev `--filepicktest` + `FilePickTestRoutine`（1.5s 后调用 OpenFile 并打日志）；实际由外部 EnumWindows 找到 #32770 title LumenLeapFilePickTest 后 WM_CLOSE 验证。
+- PlayerAvatar：根节点scale=.52/pos y1.2 被之前误当“无缩放”。手部像素 left178,338/right332,338→root-local x -.78/right+.76、y-.82；常量 HandOffsetXLeft .78,Right .76,Y -.82；
+  BladeScale .30；ApplyBladeSorting always above body 24..29；trail Tip y5.72, startWidth1.45,time.22.
+  new `slash_arc.png` + `_slashArcL/R`, `_slashArcTimeL/R`, `SlashArcDuration=.28`; `TriggerHand` sets timer0; `UpdateSlashArc` with glow; `ResetPose` clears; moved arc local to (0,.05) (root-local because root scaled).
+  Autoplay: in TryJudgeCandidate successful branch call `_avatar.TriggerHand(nv.data.color)` before HitNote.
+  `RunnerGame.DevTriggerSlash(color)` public QA hook; dev `--swingshots=<dir>` + `SwingShotsRoutine` captures menu hold, gameplay idle, blue a/b, red a/b.
+  Screens `Screenshots/unity_v11_avatar/`; log `Logs/player_v11_swingshots.log`.
+- Did NOT adopt DeepFish3D 3D model; repo/model only inspected outside git (workspace/_deepfish_ref/dafeiyu.glb), no current 2D/3D source removed. Can revert avatar file from git if effect judged poor.
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

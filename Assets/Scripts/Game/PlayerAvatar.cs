@@ -14,11 +14,15 @@ namespace LumenLeap
     {
         public const float BodyScale = 0.52f;
         public const float BodyCenterY = 1.20f;
-        // Re-measured for the cutout whale-girl sprite (hands rest higher and closer to the body).
-        public const float HandOffsetX = 0.64f;
-        public const float HandOffsetXBack = 0.88f;   // back-view hands sit outside the hair silhouette
-        public const float HandOffsetY = 0.735f;
-        public const float HandOffsetYBack = 0.631f;  // rear cutout is lowered by BackBodyDrop
+        // v11: these are positions relative to the avatar ROOT, whose transform is also the body SpriteRenderer
+        // (scale BodyScale, localPosition BodyCenterY). Pixel hands 178/332,338 on the 512px sheet with 100 ppu
+        // -> root-local x -0.78 / +0.76, y -0.82. The old positive values landed at the temples instead.
+        public const float HandOffsetXLeft = 0.78f;
+        public const float HandOffsetXRight = 0.76f;
+        public const float HandOffsetY = -0.82f;
+        public const float HandOffsetXBackLeft = 0.78f;
+        public const float HandOffsetXBackRight = 0.76f;
+        public const float HandOffsetYBack = -0.82f;  // same local grip; BackBodyDrop already moves the whole root
         public const float BackBodyDrop = -0.104f;    // 20 sprite px in world units
         /// <summary>True only for the menu stage: front-facing portrait showcase, never runs backwards.</summary>
         public bool FrontShowcase = false;
@@ -30,16 +34,19 @@ namespace LumenLeap
         private const float RestRight = -24f;
         private const float BackRest = 32f;           // wider idle angle so the blades peek out from behind the hair
         private const float BackSwing = 72f;
-        private const float BladeScale = 0.24f;       // slightly longer + brighter than the old 0.20
+        private const float BladeScale = 0.30f;       // local to the .52-scaled avatar root -> ~.84 world height
         // Forward/depth slash: blades sweep INWARD toward the front and are foreshortened,
         // instead of flinging down/behind the runner.
         private const float SwingLeft = -34f;
         private const float SwingRight = 34f;
         private const float AttackDuration = 0.23f;
+        private const float SlashArcDuration = 0.28f;
 
         private SpriteRenderer _body;
         private SpriteRenderer _bladeL, _bladeR;
         private SpriteRenderer _glowL, _glowR;
+        private SpriteRenderer _slashArcL, _slashArcR;
+        private float _slashArcTimeL = -1f, _slashArcTimeR = -1f;
         private TrailRenderer _trailL, _trailR;
         private SpriteRenderer _shadow;
         private AvatarMode _mode = AvatarMode.Idle;
@@ -65,9 +72,47 @@ namespace LumenLeap
             _body.sortingOrder = 20;
             transform.localPosition = Vector3.zero;
 
-            _bladeL = MakeBlade("BladeBlue", "blade_blue", new Vector3(-HandOffsetX, HandOffsetY, 0f), 21, out _trailL, new Color(0.35f, 0.90f, 1f, 1f), out _glowL);
-            _bladeR = MakeBlade("BladeRed", "blade_red", new Vector3(HandOffsetX, HandOffsetY, 0f), 22, out _trailR, new Color(1f, 0.32f, 0.44f, 1f), out _glowR);
+            _bladeL = MakeBlade("BladeBlue", "blade_blue", new Vector3(-HandOffsetXLeft, HandOffsetY, 0f), 24, out _trailL, new Color(0.35f, 0.90f, 1f, 1f), out _glowL);
+            _bladeR = MakeBlade("BladeRed", "blade_red", new Vector3(HandOffsetXRight, HandOffsetY, 0f), 25, out _trailR, new Color(1f, 0.32f, 0.44f, 1f), out _glowR);
+            _slashArcL = MakeSlashArc("SlashArcBlue", "slash_arc", 22);
+            _slashArcR = MakeSlashArc("SlashArcRed", "slash_arc", 23);
             ApplyAngles(RestLeft, RestRight);
+        }
+
+        /// <summary>Bright crescent slash flash shown in front of the character on every hand swing (manual or autoplay).</summary>
+        private SpriteRenderer MakeSlashArc(string name, string tex, int order)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.05f, 0f); // root origin == body-sprite centre
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = ArtLib.Spr(tex);
+            sr.sharedMaterial = ArtLib.GlowMat(tex);
+            sr.sortingOrder = order;
+            sr.color = new Color(1f, 1f, 1f, 0f);
+            go.SetActive(false);
+            return sr;
+        }
+
+        private void UpdateSlashArc(ref float t, SpriteRenderer arc, bool left, float dt)
+        {
+            if (arc == null || t < 0f) return;
+            t += dt;
+            float u = Mathf.Clamp01(t / SlashArcDuration);
+            if (u >= 1f)
+            {
+                t = -1f;
+                arc.gameObject.SetActive(false);
+                return;
+            }
+            arc.gameObject.SetActive(true);
+            Color c = left ? new Color(0.42f, 0.92f, 1f, 1f) : new Color(1f, 0.36f, 0.50f, 1f);
+            c.a = Mathf.Sin(u * Mathf.PI) * 0.95f;
+            arc.color = c;
+            float s = Mathf.Lerp(0.52f, 0.98f, Mathf.SmoothStep(0f, 1f, u));
+            arc.transform.localScale = new Vector3(s, s, 1f);
+            arc.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+            arc.transform.localRotation = Quaternion.Euler(0f, 0f, left ? Mathf.Lerp(-62f, 28f, u) : Mathf.Lerp(62f, -28f, u));
         }
 
         private SpriteRenderer MakeBlade(string name, string tex, Vector3 pos, int order, out TrailRenderer trail, Color trailColor, out SpriteRenderer glow)
@@ -110,10 +155,10 @@ namespace LumenLeap
 
             var tip = new GameObject("Tip");
             tip.transform.SetParent(go.transform, false);
-            tip.transform.localPosition = new Vector3(0f, 5.05f, 0f);
+            tip.transform.localPosition = new Vector3(0f, 5.72f, 0f);
             trail = tip.AddComponent<TrailRenderer>();
-            trail.time = 0.18f;
-            trail.startWidth = 0.38f;
+            trail.time = 0.22f;
+            trail.startWidth = 1.45f;   // local to the 0.24-scaled blade -> visibly thick world-space ribbon
             trail.endWidth = 0.0f;
             trail.minVertexDistance = 0.035f;
             trail.alignment = LineAlignment.View;
@@ -139,15 +184,14 @@ namespace LumenLeap
         /// </summary>
         private void ApplyBladeSorting()
         {
-            bool front = FrontShowcase;
-            int lo = front ? 21 : 18;
-            int ro = front ? 22 : 19;
-            if (_bladeL != null) _bladeL.sortingOrder = lo;
-            if (_bladeR != null) _bladeR.sortingOrder = ro;
-            if (_glowL != null) _glowL.sortingOrder = lo + 1;
-            if (_glowR != null) _glowR.sortingOrder = ro + 1;
-            if (_trailL != null) _trailL.sortingOrder = front ? 24 : 16;
-            if (_trailR != null) _trailR.sortingOrder = front ? 25 : 17;
+            // v11: draw both sabers above the body in menu AND gameplay. The old back-view orders (18/19)
+            // hid the whole swing behind the hair/dress, which is why hits had no visible slash.
+            if (_bladeL != null) _bladeL.sortingOrder = 24;
+            if (_glowL != null) _glowL.sortingOrder = 25;
+            if (_bladeR != null) _bladeR.sortingOrder = 26;
+            if (_glowR != null) _glowR.sortingOrder = 27;
+            if (_trailL != null) _trailL.sortingOrder = 28;
+            if (_trailR != null) _trailR.sortingOrder = 29;
         }
 
         public void BindShadow(SpriteRenderer shadow)
@@ -176,6 +220,10 @@ namespace LumenLeap
             _animTime = 0f;
             _atkL = -1f;
             _atkR = -1f;
+            _slashArcTimeL = -1f;
+            _slashArcTimeR = -1f;
+            if (_slashArcL != null) _slashArcL.gameObject.SetActive(false);
+            if (_slashArcR != null) _slashArcR.gameObject.SetActive(false);
             ApplyAngles(FrontShowcase ? RestLeft : BackRest, FrontShowcase ? RestRight : -BackRest);
             if (_trailL != null) { _trailL.emitting = false; _trailL.Clear(); }
             if (_trailR != null) { _trailR.emitting = false; _trailR.Clear(); }
@@ -187,11 +235,13 @@ namespace LumenLeap
             if (color == 0)
             {
                 _atkL = 0f;
+                _slashArcTimeL = 0f;
                 if (_trailL != null) { _trailL.Clear(); _trailL.emitting = true; }
             }
             else
             {
                 _atkR = 0f;
+                _slashArcTimeR = 0f;
                 if (_trailR != null) { _trailR.Clear(); _trailR.emitting = true; }
             }
             // a quick lean sells the impact
@@ -228,6 +278,8 @@ namespace LumenLeap
                 _atkR += dt;
                 if (_atkR >= AttackDuration) { _atkR = -1f; if (_trailR != null) _trailR.emitting = false; }
             }
+            UpdateSlashArc(ref _slashArcTimeL, _slashArcL, true, dt);
+            UpdateSlashArc(ref _slashArcTimeR, _slashArcR, false, dt);
 
             float restL = FrontShowcase ? RestLeft : BackRest;
             float restR = FrontShowcase ? RestRight : -BackRest;
@@ -257,9 +309,10 @@ namespace LumenLeap
             if (_bladeL != null) _bladeL.transform.localScale = new Vector3(BladeScale, BladeScale * Mathf.Lerp(1f, 0.62f, pulseL), 1f);
             if (_bladeR != null) _bladeR.transform.localScale = new Vector3(BladeScale, BladeScale * Mathf.Lerp(1f, 0.62f, pulseR), 1f);
             float handY = FrontShowcase ? HandOffsetY : HandOffsetYBack;
-            float handX = FrontShowcase ? HandOffsetX : HandOffsetXBack;
-            if (_bladeL != null) _bladeL.transform.localPosition = new Vector3(-handX, handY, 0f);
-            if (_bladeR != null) _bladeR.transform.localPosition = new Vector3(handX, handY, 0f);
+            float handXL = FrontShowcase ? HandOffsetXLeft : HandOffsetXBackLeft;
+            float handXR = FrontShowcase ? HandOffsetXRight : HandOffsetXBackRight;
+            if (_bladeL != null) _bladeL.transform.localPosition = new Vector3(-handXL, handY, 0f);
+            if (_bladeR != null) _bladeR.transform.localPosition = new Vector3(handXR, handY, 0f);
 
             // sprite + procedural bounce
             float bob = 0f;

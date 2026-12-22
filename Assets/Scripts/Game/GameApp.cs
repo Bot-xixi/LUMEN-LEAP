@@ -46,6 +46,7 @@ namespace LumenLeap
         private string _devV7ShotsDir;
         private string _devV8ShotsDir;
         private string _devSettingsShotsDir;
+        private string _devSwingShotsDir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private int _devShotIndex;
@@ -148,6 +149,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v7shots=")) { _devV7ShotsDir = a.Substring("--v7shots=".Length).Trim('"'); _devAutoPlay = true; }
                 else if (a.StartsWith("--v8shots=")) { _devV8ShotsDir = a.Substring("--v8shots=".Length).Trim('"'); }
                 else if (a.StartsWith("--settingsshots=")) { _devSettingsShotsDir = a.Substring("--settingsshots=".Length).Trim('"'); }
+                else if (a.StartsWith("--swingshots=")) { _devSwingShotsDir = a.Substring("--swingshots=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--diag") DevDiag = true;
@@ -176,6 +178,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devSettingsShotsDir);
                 _devShotsDir = _devSettingsShotsDir;
                 StartCoroutine(SettingsShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devSwingShotsDir))
+            {
+                Directory.CreateDirectory(_devSwingShotsDir);
+                _devShotsDir = _devSwingShotsDir;
+                StartCoroutine(SwingShotsRoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -1227,6 +1235,31 @@ namespace LumenLeap
             yield return Capture("v7_11_gameplay");
             Debug.Log("[LumenLeap] v7 auto shots complete state=" + State);
             yield return new WaitForSecondsRealtime(0.6f);
+            Application.Quit();
+        }
+
+        /// <summary>--swingshots=&lt;dir&gt;: capture the fixed 2D avatar and forced blue/red swing frames for visual QA.</summary>
+        private IEnumerator SwingShotsRoutine()
+        {
+            yield return new WaitForSecondsRealtime(2.2f);
+            if (State != AppState.Menu) yield break;
+            yield return Capture("avatar_menu_hold");
+            StartGame(SelectedChart, false, 0f, true);
+            yield return new WaitForSecondsRealtime(4.85f); // 4s countdown + a few frames of gameplay
+            yield return Capture("avatar_gameplay_idle");
+            Runner.DevTriggerSlash(0);
+            yield return new WaitForSecondsRealtime(0.07f);
+            yield return Capture("avatar_swing_blue_a");
+            yield return new WaitForSecondsRealtime(0.08f);
+            yield return Capture("avatar_swing_blue_b");
+            yield return new WaitForSecondsRealtime(0.35f);
+            Runner.DevTriggerSlash(1);
+            yield return new WaitForSecondsRealtime(0.07f);
+            yield return Capture("avatar_swing_red_a");
+            yield return new WaitForSecondsRealtime(0.08f);
+            yield return Capture("avatar_swing_red_b");
+            Debug.Log("[LumenLeap] swing shots complete state=" + State + " autoplay=" + (Runner != null && Runner.IsAutoplay));
+            yield return new WaitForSecondsRealtime(0.3f);
             Application.Quit();
         }
 

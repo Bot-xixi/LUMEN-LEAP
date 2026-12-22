@@ -225,6 +225,28 @@
 
 ---
 
+## v11 修复：导入对话框真的弹出 + 主界面/游戏内光剑握在手上 + 挥砍动效
+
+- **导入按钮修复**：原来的 Win32 `GetOpenFileNameW` 在 Unity Mono 下会卡住/抛 stack overflow，对话框根本没创建。
+  现在 `FilePicker.OpenFile` 起一个隐藏的 Windows PowerShell（`-NoProfile -STA`）加载 `System.Windows.Forms.OpenFileDialog`，
+  只通过 stdout 回传所选路径；Unity 侧不阻塞。`--filepicktest` 实测出现标题 `LumenLeapFilePickTest` 的可见 `#32770` 对话框；
+  关闭后路径为空、程序正常退出。**此修复已先行单独推送（commit 1af077b）**。
+- **主界面光剑没握在手上**：根因是 Avatar 的根节点同时是身体 SpriteRenderer，会按 `BodyScale=.52` 缩放并平移到 `BodyCenterY=1.2`；
+  旧 `HandOffsetX=.64/Y=.735` 是 root-local，实际落到太阳穴。现在按 512px 原图手部像素（左178,338 / 右332,338）换算 root-local：
+  左 x=.78、右 x=.76、y=-.82（前视与后视同 grip，后视的 BackBodyDrop 由根节点统一处理）。`BladeScale .24→.30`。
+  主界面现在蓝刃从左手、红刃从右手握点出发；截图 `Screenshots/unity_v11_avatar/avatar_menu_hold.png`。
+- **游戏内挥砍动效**：
+  - 根因：背面时 `ApplyBladeSorting` 把双刃放在 18/19（低于身体20，被头发/裙子遮住），且 `Tip` 在本地5.05、Trail 宽.38（又乘 .24 缩放）几乎看不见；自动游玩分支只调用 `HitNote`、从未 `TriggerHand`。
+  - 修复：双刃/光效/拖尾统一画在身体上方（core 24/26、glow 25/27、trail 28/29），Trail startWidth 1.45、time .22、Tip y=5.72；
+    自动游玩命中 now 调 `_avatar.TriggerHand(nv.data.color)`（手动本就通过 `ProcessHand` 调用）。
+  - 新增手绘生成的白调月牙贴图 `Assets/Resources/Art/slash_arc.png`；`PlayerAvatar` 创建 `SlashArcBlue/Red`（GlowMat additive、排序22/23），
+    `TriggerHand` 同时启动0.28s弧光：alpha=sin、scale .52→.98、左刃旋转 -62°→28°、右刃 62°→-28°，随时间扫过角色前方。`ResetPose` 会清掉。
+  - 验证：`--swingshots` 截6帧：`avatar_menu_hold.png`（握在手中）、`avatar_gameplay_idle.png`（自动命中自然出现光弧）、
+    `avatar_swing_blue_a/b.png`、`avatar_swing_red_a/b.png`（青/红扫击光弧+拖尾清楚）。`Logs/player_v11_swingshots.log` `swing shots complete state=Playing autoplay=True`。
+- **没换 3D 模型**：2D 握持/挥砍修复后效果可见；DeepFish3D 源码与原有 2D 资源均未删除/未替换。`SelfTest 79/79`，构建 errors=0。
+
+---
+
 ## 立即运行（Unity v2）
 
 - 双击根目录的 **`鲸跃光轨.lnk`** 或 **`LumenLeap.lnk`**（两个快捷方式现在都指向 Unity v2 播放器）。
