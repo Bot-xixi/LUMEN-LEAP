@@ -49,6 +49,7 @@ namespace LumenLeap
         private string _devSwingShotsDir;
         private string _devScrollShotsDir;
         private string _devPackageTestDir;
+        private string _devPadAirShotsDir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -158,6 +159,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--swingshots=")) { _devSwingShotsDir = a.Substring("--swingshots=".Length).Trim('"'); }
                 else if (a.StartsWith("--scrollshots=")) { _devScrollShotsDir = a.Substring("--scrollshots=".Length).Trim('"'); }
                 else if (a.StartsWith("--packagetest=")) { _devPackageTestDir = a.Substring("--packagetest=".Length).Trim('"'); }
+                else if (a.StartsWith("--padairshots=")) { _devPadAirShotsDir = a.Substring("--padairshots=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -199,6 +201,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devScrollShotsDir);
                 _devShotsDir = _devScrollShotsDir;
                 StartCoroutine(ScrollShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devPadAirShotsDir))
+            {
+                Directory.CreateDirectory(_devPadAirShotsDir);
+                _devShotsDir = _devPadAirShotsDir;
+                StartCoroutine(PadAirShotsRoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -1132,6 +1140,25 @@ namespace LumenLeap
             check(tc.notes[0].beat == 69f, "no tutorial notes while the welcome / move / terrain / pad explanations play; blue practice starts at 69");
             var tcap = BuildTutorialCaptions();
             check(tcap.Length == 24 && tcap[0].from == 0f && tcap[tcap.Length - 1].to == 140f && tcap[tcap.Length - 1].step == "教程完成", "tutorial 24 timed captions cover beats 0..140");
+            // v16: jump-pad airtime defaults and per-pad overrides
+            var pc = new ChartData { jumpAirBeats = 2f, rowStepBeats = 0.5f };
+            pc.EnsureDefaults();
+            var pp = new PadData { beat = 10f, lane = 5 };
+            pc.pads = new[] { pp };
+            check(Mathf.Abs(pc.PadAirBeats(pp) - 2f) < 0.01f, "jump pad without override uses the chart default airtime");
+            pp.airBeats = 3f;
+            check(Mathf.Abs(pc.PadAirBeats(pp) - 3f) < 0.01f && pc.IsAirBeat(10.25f + 2.9f) && !pc.IsAirBeat(10.25f + 3.1f), "per-pad jump airtime 3 beats extends the airborne window");
+            pp.airBeats = 0f;
+            pc.jumpAirBeats = 4f;
+            check(Mathf.Abs(pc.PadAirBeats(pp) - 4f) < 0.01f && pc.IsAirBeat(10.25f + 3.9f) && !pc.IsAirBeat(10.25f + 4.1f), "changed chart default applies to pads without an override");
+            var padRouteChart = BuildTutorialChart();
+            var p0 = padRouteChart.pads[0];
+            p0.airBeats = 3f;
+            var padRoute = RunnerGame.BuildAutoRoute(padRouteChart, 0f);
+            bool padLandFound = false;
+            for (int i = 0; i < padRoute.Count; i++)
+                if (padRoute[i].kind == "land" && Mathf.Abs(padRoute[i].beat - (p0.beat + padRouteChart.rowStepBeats * 0.5f + 3f)) < 0.001f) padLandFound = true;
+            check(padLandFound, "auto-route landing waypoint uses the per-pad airtime");
             // v9: autoplay route is pre-designed per chart and the validator must catch a void fall
             var routeCharts = SaveSystem.LoadAllCharts(true);
             int routeTotal = 0, routePass = 0;
@@ -1349,6 +1376,59 @@ namespace LumenLeap
             SaveSystem.InvalidateChartCache();
             Debug.Log("[LumenLeap] packageTest complete");
             yield return new WaitForSecondsRealtime(0.5f);
+            Application.Quit();
+        }
+
+        /// <summary>--padairshots=&lt;dir&gt;: drive the real pad brush / pad-air +/- buttons and log default + per-pad values.</summary>
+        private IEnumerator PadAirShotsRoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            var airChart = SaveSystem.GetChart("lumen-leap-high").Clone();
+            Debug.Log("[LumenLeap] padAir start pads=" + airChart.pads.Length + " default=" + airChart.jumpAirBeats);
+            EnterEditor(airChart);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] padAir probe initial " + _editor.DevPadAirProbe());
+            yield return Capture("padair_00_initial");
+
+            var t4 = GameObject.Find("Tool_4");
+            if (t4 != null) { var b = t4.GetComponent<UnityEngine.UI.Button>(); if (b != null) b.onClick.Invoke(); }
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] padAir probe tool4 " + _editor.DevPadAirProbe());
+
+            bool sel0 = _editor.DevClickPadForQA(0);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] padAir probe selected0=" + sel0 + " " + _editor.DevPadAirProbe());
+            yield return Capture("padair_01_pad0_selected");
+
+            var plus = GameObject.Find("PadAirPlus");
+            if (plus != null) { var b = plus.GetComponent<UnityEngine.UI.Button>(); if (b != null) b.onClick.Invoke(); }
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] padAir probe pad0Plus1 " + _editor.DevPadAirProbe());
+            if (plus != null) { var b = plus.GetComponent<UnityEngine.UI.Button>(); if (b != null) b.onClick.Invoke(); }
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] padAir probe pad0Plus2 " + _editor.DevPadAirProbe());
+            yield return Capture("padair_02_pad0_air3");
+
+            bool sel1 = _editor.DevClickPadForQA(1);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] padAir probe selected1=" + sel1 + " " + _editor.DevPadAirProbe());
+            yield return Capture("padair_03_pad1_selected");
+
+            var t0 = GameObject.Find("Tool_0");
+            if (t0 != null) { var b = t0.GetComponent<UnityEngine.UI.Button>(); if (b != null) b.onClick.Invoke(); }
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] padAir probe tool0Cleared " + _editor.DevPadAirProbe());
+            var t4b = GameObject.Find("Tool_4");
+            if (t4b != null) { var b = t4b.GetComponent<UnityEngine.UI.Button>(); if (b != null) b.onClick.Invoke(); }
+            yield return new WaitForSecondsRealtime(0.2f);
+            var plus2 = GameObject.Find("PadAirPlus");
+            if (plus2 != null) { var b = plus2.GetComponent<UnityEngine.UI.Button>(); if (b != null) b.onClick.Invoke(); }
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] padAir probe defaultPlus1 " + _editor.DevPadAirProbe());
+            yield return Capture("padair_04_default25");
+            Debug.Log("[LumenLeap] padAir shots complete");
+            yield return new WaitForSecondsRealtime(0.3f);
             Application.Quit();
         }
 

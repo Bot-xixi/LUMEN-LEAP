@@ -42,6 +42,8 @@ namespace LumenLeap
     {
         public float beat;
         public int lane;
+        // v16: per-pad airtime in beats. <=0 keeps the chart-wide jumpAirBeats (old charts & new default pads).
+        public float airBeats;
     }
 
     [Serializable]
@@ -268,10 +270,17 @@ namespace LumenLeap
                 var p = pads[i];
                 if (p == null) continue;
                 float start = p.beat + rowStepBeats * 0.5f;
-                float end = start + jumpAirBeats;
+                float end = start + PadAirBeats(p);
                 if (beat > start - 0.0001f && beat < end - 0.0001f) return true;
             }
             return false;
+        }
+
+        /// <summary>v16: effective airtime for one jump pad (custom airBeats, else the chart-wide default).</summary>
+        public float PadAirBeats(PadData p)
+        {
+            float a = p != null && p.airBeats > 0.01f ? p.airBeats : jumpAirBeats;
+            return Mathf.Clamp(a, 0.01f, 64f);
         }
 
         public float NoteHeightForBeat(float beat)

@@ -298,6 +298,14 @@
 - QA probes additions: DevPreviewProbe `metro`, bpm, sourceBpm, lengthBeats, clip; DevScrollProbe bpm/sourceBpm/lengthBeats. ScrollShotsRoutine clicks BpmPlus1 at end.
 - Log player_v15_scrollshots.log: sync 313.5→527.5; previewStart/Run metro=False; bpmPlus1 203 len530.5; all lineY682. user chart file unchanged (lastWrite18:50:18). selftest79. screenshots unity_v15_bpm_audio two kept.
 
+## 追加改动 16（v16 · 跳板腾空时长自定义）
+
+- PadData.airBeats; ChartData.PadAirBeats(p) fallback; IsAirBeat.
+- RunnerGame BuildAutoRoute/ValidateAutoRoute/StartJump accept per-pad; removed _jumpAir.
+- ChartEditor: `_padAirRoot`, `_padAirText`, `_selectedPadBeat/Lane`, FindPadAt/SelectedPad/ClearPadSelection/RefreshPadAirUI/AdjustPadAir/TrySelectPadAt/DevClickPadForQA/DevPadAirProbe.
+  tool4 info box switches to pad airtime control (−/+ each .5; default .5–12), no selection edits jumpAirBeats default, selected pad edits p.airBeats only; placement selects new pad; right click/eraser removes; badge shows duration; landing tile auto ensure; autoRoute invalid flag set; Active toggled in RefreshToolInfo.
+- GameApp `--padairshots=<dir>` + PadAirShotsRoutine drives real Tool_4 click, actual EditorClick via DevClickPadForQA, PadAirPlus clicks, tool clear, default +; log player_v16_padair.log values as QA report. Selftest PASS83/83 with 4 new checks. Screens unity_v16_padair (3 kept).
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

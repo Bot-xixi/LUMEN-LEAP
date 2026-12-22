@@ -769,6 +769,17 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
   `player_v15_selftest.log`: SelfTest PASS79/79. Build errors0 warnings4 119.2MB. 
   Screens `Screenshots/unity_v15_bpm_audio/scroll_00_initial.png` (156.7秒), `scroll_preview_start.png` (原曲).
 
+### 8.21 反馈追加 16：跳板腾空时长可自定义（v16）
+
+- Models: PadData.airBeats (0=inherit), ChartData.PadAirBeats(p) returns custom if >0.01 else clamp(jumpAirBeats,.01,64); IsAirBeat uses PadAirBeats.
+- RunnerGame: removed `_jumpAir` global field & usage; BuildAutoRoute land waypoint center+PadAirBeats(p); ValidateAutoRoute jumpEnd=center+PadAirBeats(p); trigger now `StartJump(center,pv.data)` and `_jumpEndBeat=centerBeat+Chart.PadAirBeats(pad)`.
+- Editor: ToolLabels[4] "▲ 跳板\n自定腾空". Right panel InfoBox (16,298,368,82) switches to PadAirRoot (24,302,352,74) only when tool4 selected: title + hint, minus "−" (Btn PadAirMinus), `_padAirText` value, plus "＋" (Btn PadAirPlus), 0.5 step, clamp 0.5..12.
+  AdjustPadAir: selected pad -> PushUndo, set airBeats, ensure landing tile at row+airRows, invalidate autoRoute, AfterChartEdited recalculates note heights, status; no selection -> edits chart.jumpAirBeats, ensure landing tile for pads airBeats<=.01 only.
+  EditorClick tool4 left: TrySelectPadAt existing pad (cyan border via selection, badge) instead of removing; otherwise ApplyToolAt places new PadData airBeats=0 and selects it. Right-click/eraser RemovePadAt clears selection. SelectTool other tool clears selection. RefreshPadAirUI updates text "选中/默认 X.X 拍"; called from RefreshEverything, AfterChartEdited, SelectTool, RemovePadAt.
+  Badge "▲ X.X拍". ToolInfoTitle/Desc hidden when tool4.`
+- QA: new --padairshots shows lumen-leap-high clone; logs: initial default2.0 pad0=2 pad1=2; tool4; selected0=True 39.0/lane7/air2.0 ui选中2.0; +→2.5; +→3.0 (pad1 2.0); selected1 60.0/lane6/air2.0 pad0=3.0; tool0 cleared default2.0; tool4 + -> default2.5, pad0 remains3.0 pad1 becomes2.5, ui默认2.5. 5 screenshots before cleanup; 3 kept.
+- Selftest new 4 checks (total PASS 83/83): no override→default2; override3 → IsAirBeat window 3; default4 applies fallback; tutorial auto-route land waypoint uses pad override3. Build errors0 warnings4 size119.2MB.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

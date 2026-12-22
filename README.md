@@ -247,6 +247,25 @@
 
 ---
 
+## v16 更新：跳板腾空时长可以自定义（默认 + 单个跳板覆盖）
+
+- 数据：`PadData` 新增 `airBeats`（>0 表示该跳板自己的腾空拍数；0 表示跟随 `ChartData.jumpAirBeats` 默认值，兼容旧谱）。
+  新增 `ChartData.PadAirBeats(p)` 统一取有效时长。
+- 编辑（制谱工坊 → 选 **▲ 跳板** 笔刷）：右侧原笔刷说明框会切换成 **「▲ 跳板 · 腾空时长」** 控件，带 **− / +** 按钮，每次 0.5 拍，范围 0.5–12 拍：
+  - 未选中任何跳板时显示 **「默认 X.X 拍」**：改的是整张谱的默认腾空，所有没有单独设置的跳板跟着变。
+  - **左键点已有跳板**会选中它（格子青色描边，值显示 **「选中 X.X 拍」**），再用 −/＋只改这一个跳板；右键/橡皮擦仍可删除。
+  - 放置新跳板后会立即选中它，方便马上单独调；每个跳板的格子里会直接显示自己的 **「▲ X.X拍」** 徽标。
+  - 改时长会自动把新的落点行补成实心砖（旧落点地砖保留），并把 `autoRouteValid` 标为待检查/保存时自动重建。
+- 玩法/路线：`IsAirBeat`（空中光块高度）、`RunnerGame.StartJump` 的 `_jumpEndBeat`（实际腾空与落地）、
+  `BuildAutoRoute` 的 land 路点、`ValidateAutoRoute` 的跳板落地模拟都改为使用 `chart.PadAirBeats(pad)`，不再是全局 2 拍。
+- QA（`Logs/player_v16_padair.log`）：对 `lumen-leap-high` 的克隆在编辑器里用真实左键点到第39拍跳板 → 选中 2.0 拍 →
+  + 两次 → **3.0 拍**（`pad0=3.0, pad1=2.0`）；再选第二个跳板显示 2.0；切回其他笔刷再切到跳板笔刷后点 + →
+  **默认 2.5 拍**，此时 `pad0=3.0`（单独覆盖保留）、`pad1=2.5`（跟随默认）。
+  截图 `Screenshots/unity_v16_padair/padair_01_pad0_selected.png` / `padair_02_pad0_air3.png` / `padair_04_default25.png`。
+  `SelfTest PASS 83/83`（新增默认继承、单个 3 拍腾空窗口、默认 4 拍覆盖、自动路线 land 路点用 per-pad 时长的检查），构建 errors=0。
+
+---
+
 ## v15 修复：改过 BPM 后，试听/试玩仍然播放导入的原曲（不再回退节拍器）
 
 - 原因找到了：你的 `Desultory Signals` 是 `bpm=202`，但 `sourceBpm=120`（导入歌曲那一刻的 BPM）。旧版在

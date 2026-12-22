@@ -15,7 +15,7 @@ namespace LumenLeap
         private static readonly string[] ToolLabels =
         {
             "◆ 蓝块\n左手 · 蓝刃", "◆ 红块\n右手 · 红刃", "◇ 双色和弦\n蓝 + 红",
-            "× 擦除\n清光块/跳板", "▲ 跳板\n腾空 2 拍", "■ 实心砖\n保留地砖",
+            "× 擦除\n清光块/跳板", "▲ 跳板\n自定腾空", "■ 实心砖\n保留地砖",
             "□ 虚空\n踩空失败", "↓ 掉落砖\n会坠入深渊", "↑ 飞天砖\n会升上星海",
             "▮ 蓝长条\n长按 · 1拍", "▮ 红长条\n长按 · 1拍", "⇄ 平移砖\n左右滑动"
         };
@@ -30,7 +30,7 @@ namespace LumenLeap
             "在格子中放置一枚红色光块，用鼠标右键斩击。",
             "同一格内放置蓝红两枚光块，需要左右键一起挥动。",
             "左键清除该格的光块与跳板，地砖保持不变。",
-            "放置/移除跳板。会自动把落点（后 4 行）补成实心砖。",
+            "放置跳板/点选已有跳板。右侧「跳板腾空」可按 0.5 拍调整：未选中时改默认时长，选中后用 ± 单独改这一个；右键清除。落点会自动补成实心砖。",
             "把该格变为实心砖，可正常站立。",
             "清空该格地砖并移除其上的光块与跳板；踩到即失败。",
             "变成掉落砖：跑过之后会摇晃并坠入深渊。",
@@ -72,6 +72,10 @@ namespace LumenLeap
         private Text _navTitle, _bpmText, _diffText, _countsTop, _infoStats, _zoomInfo, _positionInfo, _statusText;
         private Text _extendLeftText, _extendRightText;
         private Text _routeBtnText, _importAudioText, _importCoverText;
+        private Text _padAirText;
+        private RectTransform _padAirRoot;
+        private float _selectedPadBeat = -1f;
+        private int _selectedPadLane = -1;
         private Text _toolInfoTitle, _toolInfoDesc;
         private Image _diffBg, _diffOutline, _playheadImg;
         private UiButtonFx _diffFx;
@@ -119,6 +123,8 @@ namespace LumenLeap
             _chart.isBuiltIn = source != null && source.isBuiltIn;
             _isDirty = false;
             _tool = 0;
+            _selectedPadBeat = -1f;
+            _selectedPadLane = -1;
             _playheadBeat = 0f;
             _viewRowStart = 0;
             _zoomIndex = 2;
@@ -375,6 +381,14 @@ namespace LumenLeap
             UiKit.AddOutline(infoBox, new Color(0.24f, 0.34f, 0.62f, 0.65f));
             _toolInfoTitle = Lbl(infoBox, "ToolTitle", "", 14, 8, 340, 30, 22, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
             _toolInfoDesc = Lbl(infoBox, "ToolDesc", "", 14, 38, 340, 38, 17, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            // v16: when the pad brush is active the info box becomes the jump-airtime editor (no extra vertical space needed).
+            _padAirRoot = UiKit.TL(_rightPanel, "PadAirRoot", 24, 302, 352, 74);
+            Lbl(_padAirRoot, "PadAirTitle", "▲ 跳板 · 腾空时长", 0, 0, 210, 26, 18, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Lbl(_padAirRoot, "PadAirHint", "左键放/选 · 右键清除", 184, 0, 168, 26, 13, Palette.Dim, TextAnchor.MiddleRight);
+            Btn(_padAirRoot, "PadAirMinus", "−", 0, 31, 40, 36, () => AdjustPadAir(-0.5f), BtnStyle.Ghost, 22);
+            _padAirText = Lbl(_padAirRoot, "PadAirValue", "默认 2.0 拍", 44, 31, 238, 36, 18, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Btn(_padAirRoot, "PadAirPlus", "＋", 286, 31, 40, 36, () => AdjustPadAir(0.5f), BtnStyle.Ghost, 22);
+            _padAirRoot.gameObject.SetActive(false);
             UiKit.Separator(_rightPanel, 18, 394, 364, new Color(0.26f, 0.36f, 0.62f, 0.4f));
 
             Lbl(_rightPanel, "SecTest", "试 玩 与 测 试", 20, 408, 240, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
@@ -404,6 +418,7 @@ namespace LumenLeap
             RefreshToolInfo();
             RedrawGrid();
             UpdatePlayheadVisual();
+            RefreshPadAirUI();
         }
 
         private void RefreshHeaderFields()
@@ -490,9 +505,15 @@ namespace LumenLeap
         private void SelectTool(int idx, bool announce)
         {
             _tool = Mathf.Clamp(idx, 0, ToolLabels.Length - 1);
+            if (_tool != 4) ClearPadSelection();
             ApplyToolStyles();
             RefreshToolInfo();
-            if (announce) SetStatus("已选择笔刷：" + ToolNames[_tool] + "。点击节拍格落笔，右键清除光块/跳板。", ToolColors[_tool]);
+            RefreshPadAirUI();
+            if (announce)
+            {
+                if (_tool == 4) SetStatus("跳板笔刷：点空格放跳板，点已有跳板可选中；用右侧「跳板腾空」−/＋按 0.5 拍调整（未选中＝默认时长，选中后＝只改这一个）。右键或橡皮擦清除。", Palette.Gold);
+                else SetStatus("已选择笔刷：" + ToolNames[_tool] + "。点击节拍格落笔，右键清除光块/跳板。", ToolColors[_tool]);
+            }
         }
 
         private void ApplyToolStyles()
@@ -515,6 +536,103 @@ namespace LumenLeap
             _toolInfoTitle.text = ToolNames[_tool];
             _toolInfoTitle.color = ToolColors[_tool];
             _toolInfoDesc.text = ToolDescs[_tool];
+            bool padTool = _tool == 4;
+            _toolInfoTitle.gameObject.SetActive(!padTool);
+            if (_toolInfoDesc != null) _toolInfoDesc.gameObject.SetActive(!padTool);
+            if (_padAirRoot != null) _padAirRoot.gameObject.SetActive(padTool);
+        }
+
+        private PadData FindPadAt(int row, int lane)
+        {
+            if (_chart == null || _chart.pads == null) return null;
+            float b = _chart.BeatOfRow(row);
+            for (int i = 0; i < _chart.pads.Length; i++)
+            {
+                var p = _chart.pads[i];
+                if (p != null && p.lane == lane && Mathf.Abs(p.beat - b) < 0.001f) return p;
+            }
+            return null;
+        }
+
+        private PadData SelectedPad()
+        {
+            if (_chart == null || _chart.pads == null || _selectedPadLane < 0) return null;
+            for (int i = 0; i < _chart.pads.Length; i++)
+            {
+                var p = _chart.pads[i];
+                if (p != null && p.lane == _selectedPadLane && Mathf.Abs(p.beat - _selectedPadBeat) < 0.001f) return p;
+            }
+            return null;
+        }
+
+        private void ClearPadSelection()
+        {
+            _selectedPadBeat = -1f;
+            _selectedPadLane = -1;
+        }
+
+        private void RefreshPadAirUI()
+        {
+            PadData p = SelectedPad();
+            if (_selectedPadLane >= 0 && p == null) ClearPadSelection();
+            if (_padAirText != null && _chart != null)
+            {
+                _padAirText.text = p != null
+                    ? "选中 " + _chart.PadAirBeats(p).ToString("0.0") + " 拍"
+                    : "默认 " + _chart.jumpAirBeats.ToString("0.0") + " 拍";
+                _padAirText.color = p != null ? Palette.Gold : Palette.Text;
+            }
+        }
+
+        /// <summary>v16: +/- 0.5 beat. A selected pad gets its own airBeats; with none selected edits the chart default.</summary>
+        private void AdjustPadAir(float delta)
+        {
+            if (_chart == null) return;
+            if (_previewing) StopPreview(false, false);
+            PadData selected = SelectedPad();
+            if (_selectedPadLane >= 0 && selected == null) { ClearPadSelection(); RefreshPadAirUI(); return; }
+            float step = _chart.rowStepBeats;
+            if (selected != null)
+            {
+                float old = _chart.PadAirBeats(selected);
+                int row = Mathf.RoundToInt(selected.beat / step);
+                float maxAir = Mathf.Max(0.5f, (_chart.RowCount - 1 - row) * step);
+                float nv = Mathf.Clamp(Mathf.Round((old + delta) * 2f) / 2f, 0.5f, Mathf.Min(12f, maxAir));
+                if (Mathf.Abs(nv - old) < 0.001f) { SetStatus("跳板腾空范围 0.5–12 拍（0.5 拍步进），已到可调边界。", Palette.Gold); return; }
+                PushUndo();
+                selected.airBeats = nv;
+                int landRow = row + Mathf.Max(1, Mathf.RoundToInt(nv / step));
+                if (landRow < _chart.RowCount) EnsureTileSolid(landRow, selected.lane);
+                _chart.autoRouteValid = false;
+                _chart.autoRouteError = "跳板腾空已改变，请重新检查自动路线。";
+                _isDirty = true;
+                AfterChartEdited("第 " + selected.beat.ToString("0.0") + " 拍跳板腾空改为 " + nv.ToString("0.0") + " 拍（落点第 " + landRow + " 行已补实；右键可清除这个跳板）。", Palette.Cyan);
+                RefreshPadAirUI();
+            }
+            else
+            {
+                float old = _chart.jumpAirBeats;
+                float nv = Mathf.Clamp(Mathf.Round((old + delta) * 2f) / 2f, 0.5f, 12f);
+                if (Mathf.Abs(nv - old) < 0.001f) { SetStatus("跳板默认腾空范围 0.5–12 拍（0.5 拍步进），已到可调边界。", Palette.Gold); return; }
+                PushUndo();
+                _chart.jumpAirBeats = nv;
+                if (_chart.pads != null)
+                {
+                    for (int i = 0; i < _chart.pads.Length; i++)
+                    {
+                        var p = _chart.pads[i];
+                        if (p == null || p.airBeats > 0.01f) continue; // individually-tuned pads keep their own time
+                        int row = Mathf.RoundToInt(p.beat / step);
+                        int landRow = row + Mathf.Max(1, Mathf.RoundToInt(nv / step));
+                        if (landRow < _chart.RowCount) EnsureTileSolid(landRow, p.lane);
+                    }
+                }
+                _chart.autoRouteValid = false;
+                _chart.autoRouteError = "跳板腾空已改变，请重新检查自动路线。";
+                _isDirty = true;
+                AfterChartEdited("跳板默认腾空已设为 " + nv.ToString("0.0") + " 拍；未单独设置的跳板生效（落点已自动补实），已单独设置的跳板保持不变。", Palette.Cyan);
+                RefreshPadAirUI();
+            }
         }
 
         private void SetStatus(string text, Color? color = null)
@@ -598,6 +716,7 @@ namespace LumenLeap
                     bool present = (mask & (1 << lane)) != 0;
                     char f = fx[lane];
                     bool hasPad = _chart.PadAt(row, lane);
+                    PadData padHere = hasPad ? FindPadAt(row, lane) : null;
                     bool laneInRange = lane >= lmin && lane <= lmax;
                     List<NoteData> cellNotes = _chart.NotesInRow(row, lane);
                     cellNotes.Sort((a, b) => a.color.CompareTo(b.color));
@@ -635,6 +754,8 @@ namespace LumenLeap
                     {
                         fill = new Color(0.20f, 0.17f, 0.075f, 0.96f);
                         border = new Color(1f, 0.83f, 0.36f, 0.72f);
+                        if (padHere != null && _selectedPadLane == padHere.lane && Mathf.Abs(_selectedPadBeat - padHere.beat) < 0.001f)
+                            border = Palette.Cyan;
                     }
                     else
                     {
@@ -670,7 +791,9 @@ namespace LumenLeap
                         if (hasPad)
                         {
                             var padLbl = UiKit.TL(cell, "PadBadge", 8, 2, 120, 22);
-                            UiKit.AddText(padLbl, "▲ 跳板", 15, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+                            bool padSelected = padHere != null && _selectedPadLane == padHere.lane && Mathf.Abs(_selectedPadBeat - padHere.beat) < 0.001f;
+                            UiKit.AddText(padLbl, "▲ " + _chart.PadAirBeats(padHere).ToString("0.0") + "拍", 15,
+                                padSelected ? Palette.Cyan : Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
                         }
                     }
 
@@ -803,8 +926,23 @@ namespace LumenLeap
                 return;
             }
             if (button != PointerEventData.InputButton.Left) return;
+            if (_tool == 4 && TrySelectPadAt(row, lane)) return;
             ApplyToolAt(row, lane);
             UpdatePlayheadVisual();
+        }
+
+        /// <summary>v16: with the pad brush, left-clicking an existing pad selects it for individual airtime editing.</summary>
+        private bool TrySelectPadAt(int row, int lane)
+        {
+            var p = FindPadAt(row, lane);
+            if (p == null) return false;
+            _selectedPadBeat = p.beat;
+            _selectedPadLane = p.lane;
+            RefreshPadAirUI();
+            RedrawGrid();
+            SetStatus("已选中第 " + p.beat.ToString("0.0") + " 拍（轨道 " + (p.lane + 1) + "）的跳板，当前腾空 " +
+                      _chart.PadAirBeats(p).ToString("0.0") + " 拍。用右侧「跳板腾空」−/＋ 单独调整；右键或橡皮擦删除。", Palette.Gold);
+            return true;
         }
 
         // ==================================================================
@@ -867,6 +1005,7 @@ namespace LumenLeap
             RedrawGrid();
             UpdatePlayheadVisual();
             UpdatePositionInfo();
+            RefreshPadAirUI();
             SetStatus(message, color);
         }
 
@@ -911,22 +1050,18 @@ namespace LumenLeap
             }
             else if (_tool == 4) // jump pad
             {
-                if (RemovePadAt(row, lane))
-                {
-                    msg = "已移除第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的跳板。";
-                    msgCol = Palette.Gold;
-                }
-                else
-                {
-                    if (row + 4 >= _chart.RowCount) _chart.EnsureRowBuffer();
-                    EnsureTileSolid(row, lane);
-                    EnsureTileSolid(row + 4, lane);
-                    var list = new List<PadData>(_chart.pads);
-                    list.Add(new PadData { beat = beat, lane = lane });
-                    _chart.pads = list.ToArray();
-                    msg = "已在第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 放置跳板，落点在第 " + (row + 4) + " 行（已自动补实）。";
-                    msgCol = Palette.Gold;
-                }
+                float air = _chart.jumpAirBeats;
+                int airRows = Mathf.Max(1, Mathf.RoundToInt(air / _chart.rowStepBeats));
+                if (row + airRows >= _chart.RowCount) _chart.EnsureRowBuffer();
+                EnsureTileSolid(row, lane);
+                EnsureTileSolid(row + airRows, lane);
+                var list = new List<PadData>(_chart.pads);
+                list.Add(new PadData { beat = beat, lane = lane, airBeats = 0f });
+                _chart.pads = list.ToArray();
+                _selectedPadBeat = beat;
+                _selectedPadLane = lane;
+                msg = "已在第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 放置跳板（腾空 " + air.ToString("0.0") + " 拍，落点在第 " + (row + airRows) + " 行已自动补实）。已选中它，可用右侧「跳板腾空」单独调整。";
+                msgCol = Palette.Gold;
             }
             else if (_tool == 5) // solid
             {
@@ -1053,7 +1188,15 @@ namespace LumenLeap
                 if (p.lane == lane && Mathf.Abs(p.beat - b) < 0.0001f) { removed = true; continue; }
                 list.Add(p);
             }
-            if (removed) _chart.pads = list.ToArray();
+            if (removed)
+            {
+                _chart.pads = list.ToArray();
+                if (_selectedPadLane == lane && Mathf.Abs(_selectedPadBeat - b) < 0.0001f)
+                {
+                    ClearPadSelection();
+                    RefreshPadAirUI();
+                }
+            }
             return removed;
         }
 
@@ -1260,6 +1403,8 @@ namespace LumenLeap
             _chart.EnsureRowBuffer();
             _isDirty = false;
             _undo.Clear();
+            _selectedPadBeat = -1f;
+            _selectedPadLane = -1;
             _playheadBeat = 0f;
             _viewRowStart = MinViewStart;
             _previewFrac = 0f;
@@ -1553,6 +1698,37 @@ namespace LumenLeap
             return "viewStart=" + _viewRowStart + " topRow=" + (_viewRowStart + _visibleRows - 1) + " playRow=" + row +
                    " lineY=" + lineY.ToString("0.0") + " beat=" + _playheadBeat.ToString("0.0") +
                    " bpm=" + _chart.bpm + " sourceBpm=" + _chart.sourceBpm + " lengthBeats=" + _chart.lengthBeats.ToString("0.0");
+        }
+
+        /// <summary>Dev-QA: drive an actual left click on a pad cell after bringing it onto the fixed blue line.</summary>
+        public bool DevClickPadForQA(int padIndex)
+        {
+            if (_chart == null || _chart.pads == null || padIndex < 0 || padIndex >= _chart.pads.Length) return false;
+            var p = _chart.pads[padIndex];
+            if (p == null) return false;
+            _playheadBeat = Mathf.Clamp(p.beat, 0f, MaxPlayheadBeat);
+            SnapScrollToPlayhead();
+            RedrawGrid();
+            int row = Mathf.RoundToInt(p.beat / _chart.rowStepBeats);
+            int vr = _viewRowStart + (_visibleRows - 1) - row;
+            if (vr < 0 || vr >= _visibleRows) return false;
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
+            float x = RulerWidth + (p.lane + 0.5f) * colW;
+            float y = vr * _rowHeight + _previewFrac * _rowHeight + _rowHeight * 0.5f;
+            EditorClick(new Vector2(x, -y), PointerEventData.InputButton.Left);
+            return _selectedPadLane == p.lane && Mathf.Abs(_selectedPadBeat - p.beat) < 0.001f;
+        }
+
+        public string DevPadAirProbe()
+        {
+            var sel = SelectedPad();
+            int n = _chart.pads != null ? _chart.pads.Length : 0;
+            float first = n > 0 ? _chart.PadAirBeats(_chart.pads[0]) : -1f;
+            float second = n > 1 ? _chart.PadAirBeats(_chart.pads[1]) : -1f;
+            return "tool=" + _tool + " default=" + _chart.jumpAirBeats.ToString("0.0") +
+                   " selected=" + (sel != null ? sel.beat.ToString("0.0") + "/lane" + (sel.lane + 1) + "/air" + _chart.PadAirBeats(sel).ToString("0.0") : "none") +
+                   " pad0=" + first.ToString("0.0") + " pad1=" + second.ToString("0.0") + " pads=" + n +
+                   " ui=\"" + (_padAirText != null ? _padAirText.text : "-") + "\" autoRouteValid=" + _chart.autoRouteValid;
         }
 
         private void StartPreview()

@@ -61,7 +61,7 @@ namespace LumenLeap
         // ---------- Configuration / clock ----------
         private GameApp _app;
         private SettingsData _settings;
-        private float _spb, _lengthBeats, _rowStep, _jumpAir, _speed, _startBeat, _startSec;
+        private float _spb, _lengthBeats, _rowStep, _speed, _startBeat, _startSec;
         private float _runTime;     // seconds relative to _startBeat
         private float _chartTime;   // _startSec + _runTime
         private float _beat;
@@ -217,7 +217,6 @@ namespace LumenLeap
             IsAutoplay = autoplay;
             _lengthBeats = Chart.lengthBeats;
             _rowStep = Chart.rowStepBeats;
-            _jumpAir = Chart.jumpAirBeats;
             _spb = Chart.SecondsPerBeat;
             _runMul = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.5f, 3.0f);
             _speed = Chart.RunSpeed * _runMul;
@@ -778,7 +777,7 @@ namespace LumenLeap
                     float center = p.beat + chart.rowStepBeats * 0.5f;
                     if (center < startBeat - 0.001f) continue;
                     temp.Add(new AutoRoutePoint { beat = center, lane = p.lane, kind = "pad" });
-                    temp.Add(new AutoRoutePoint { beat = center + chart.jumpAirBeats, lane = p.lane, kind = "land" });
+                    temp.Add(new AutoRoutePoint { beat = center + chart.PadAirBeats(p), lane = p.lane, kind = "land" });
                 }
             // Tutorial guides: reach the right-most safe lane before the left-side hole, then return to the centre.
             if (chart.id == "tutorial-basic")
@@ -815,7 +814,6 @@ namespace LumenLeap
             if (route == null || route.Length == 0) { error = "没有自动路线"; return false; }
             float spb = Mathf.Max(0.05f, chart.SecondsPerBeat);
             float rowStep = Mathf.Max(0.01f, chart.rowStepBeats);
-            float jumpAir = Mathf.Max(0.01f, chart.jumpAirBeats);
             float speed = GameConstants.BaseMoveSpeed * 1.2f; // same fixed speed the autoplay uses
             float dt = 1f / 240f;
             float beatStep = dt / spb;
@@ -849,7 +847,7 @@ namespace LumenLeap
                         {
                             padsHit[i] = true;
                             inAir = true;
-                            jumpEnd = center + jumpAir;
+                            jumpEnd = center + chart.PadAirBeats(p);
                         }
                     }
                 }
@@ -996,7 +994,7 @@ namespace LumenLeap
                     if (_padPrevBeat < center - 0.0001f && _beat >= center - 0.0001f && Mathf.Abs(_playerX - LaneCenterX(pv.lane)) <= 1.94f * 1.2f * 0.5f)
                     {
                         _triggeredPads.Add(i);
-                        StartJump(center);
+                        StartJump(center, pv.data);
                         pv.flash = 1f;
                     }
                 }
@@ -1238,11 +1236,11 @@ namespace LumenLeap
             PushHud();
         }
 
-        private void StartJump(float centerBeat)
+        private void StartJump(float centerBeat, PadData pad)
         {
             _inAir = true;
             _jumpStartBeat = centerBeat;
-            _jumpEndBeat = centerBeat + _jumpAir;
+            _jumpEndBeat = centerBeat + Chart.PadAirBeats(pad);
             _playerY = 0f;
             _avatar.SetMode(AvatarMode.Jump);
             _avatar.TriggerHand(0); // little stylish spin-up with the blue saber
