@@ -1460,7 +1460,8 @@ namespace LumenLeap
             if (State != AppState.Menu) yield break;
             string beforeId = SelectedChart != null ? SelectedChart.id : "none";
             Debug.Log("[LumenLeap] v22 menu " + Audio.DevMenuProbe() + " howto=" + (GameObject.Find("HowToButton") != null) +
-                      " cardJacket=" + (GameObject.Find("CardJacket") != null));
+                      " cardJacket=" + (GameObject.Find("CardJacket") != null) +
+                      " songCard=" + (GameObject.Find("SelectedChartCard") != null));
             yield return Capture("v22_01_main_menu_opening_theme");
             yield return new WaitForSecondsRealtime(2.0f);
             Debug.Log("[LumenLeap] v22 menuLater " + Audio.DevMenuProbe());

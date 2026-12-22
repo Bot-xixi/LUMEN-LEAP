@@ -247,6 +247,16 @@
 
 ---
 
+## v23 更正：主菜单左下角的「当前曲目 / NOW SELECTED」歌曲卡片整块移除
+
+- 上一版把“底下的曲子不显示”误解成“卡片缺曲绘”，反而补了 `CardJacket`。这次按真实意思更正：**不保留、不显示**主菜单左下角整张 `SelectedChartCard`。
+- `GameUi.ShowMainMenu` 中删除了整块 card：标题 `当前曲目 / NOW SELECTED`、主题色边框、`CardTitle/CardSub`、难度/作者、曲绘 `CardJacket`、最佳成绩/「尚未留下成绩」、提示文字、整卡点击进选曲的 Button/UiButtonFx 全部去掉。
+- 主菜单现在只保留左上的标题/菜单按钮与右侧 3D 舞台/角色皮肤入口；选曲从上方「选曲 / 开始演奏 ▶」按钮进入。v22 的循环开场曲、去掉玩法说明入口、选曲页「编辑该谱面」返回选曲逻辑全部保留。
+- QA `Logs/player_v23_qa.log`: menu `menu[playing=True time=1.216 loop=True length=32.000 clip=menu_lumen_overture] preview[playing=False] howto=False cardJacket=False songCard=False`；afterEdit/afterBack 仍正常；`SelfTest PASS 83/83`，构建 errors=0。
+- 截图 `Screenshots/unity_v23_no_card/v22_01_main_menu_opening_theme.png`（主菜单左下已无歌曲卡片）。
+
+---
+
 ## v22 主菜单：开场曲循环 / 补上当前曲目曲绘 / 去掉玩法说明入口 / 选曲页「编辑该谱面」
 
 - **开场曲《Lumen Overture》**：`Assets/Resources/Audio/menu_lumen_overture.wav`（32.000 秒，120 BPM，16 小节，D 大调 Dmaj9–Bm9–Gmaj7–A6/9，44.1kHz 16-bit 立体声，5.4 MB）。

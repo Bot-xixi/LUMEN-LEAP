@@ -340,6 +340,10 @@
 - GameUi main menu: removed HowToButton, full-width Settings, CardJacket on selected card. GameUi song select: EditSelected -> "编辑该谱面", calls EditSelectedChartFromSongSelect. GameApp flag `_editorOpenedFromSongSelect` & property EditorOpenedFromSongSelect; EnterEditor resets; DestroyEditorAndEnterMenu routes ReturnToSongSelect when set. ChartEditor.BackToMenu only OpenChartLibrary when not returning to select.
 - QA `--v22shots=<dir>` V22ShotsRoutine logs BGM routing/round-trip; selftest83/83; screenshots 5 unity_v22_menu_edit.
 
+## 追加改动 23（v23 · 主菜单歌曲卡片更正移除）
+
+- v22 添加的 ShowMainMenu CardJacket 及整张 SelectedChartCard 已删除（主菜单左下不再显示当前曲目卡片）。其它 v22 开场曲/无玩法说明/编辑该谱面流程不变。QA v23 log songCard=False cardJacket=False；selftest83/83；截图 unity_v23_no_card。
+
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
    超过 1+1/3 列宽拒绝；错色 `V2Demote` 降一级）；`RegisterJudgement` 统一计分（BAD 入 `_bad`、combo=0、acc=0 权重）；
    `ComputeV2Score = round(50000*maxCombo/total + 950000*acc)`，上限 1,000,000；HUD 每次判定重算。

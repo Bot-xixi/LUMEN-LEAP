@@ -825,6 +825,11 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Song select: EditSelected label "编辑该谱面" font25, calls new EditSelectedChartFromSongSelect (clone selected, EnterEditor then flag true); EnterEditor resets flag false; BackToMenu captures EditorOpenedFromSongSelect; DestroyEditorAndEnterMenu routes ReturnToSongSelect if true else EnterMenu; ChartEditor only calls OpenChartLibrary if not backToSongSelect.
 - QA v22shots log: menu theme playing time1.195→3.221 looptrue length32 previewfalse howtoFalse cardJacketTrue; songselect editLabel编辑该谱面 menufalse previewtrue; afterEdit ChartEditor fromSelectTrue; afterBack SongSelect sameIdTrue previewtrue; themeRestart playing true; settingsOverlay returnMenu playing true then settingsClosed still playing. Selftest83/83 errors0 warnings4. 5 screenshots in unity_v22_menu_edit.
 
+### 8.29 反馈更正 23：主菜单左下歌曲卡片整块不保留（v23）
+
+- v22 误解“底下的曲子不显示”为缺曲绘；v23 更正为删除整张 SelectedChartCard。GameUi.ShowMainMenu 从“// Selected chart card (clickable)”到 UiButtonFx 一整块移除（含 NowLabel/CardTitle/CardSub/DiffPill/Artist/CardJacket/Best*/NoBest*/Button）。
+- V22ShotsRoutine log now adds songCard; QA player_v23_qa.log: howto=False cardJacket=False songCard=False; BGM still playing/time1.216 loopTrue previewFalse; afterEdit ChartEditor fromSelectTrue; afterBack SongSelect sameIdTrue previewTrue; themeRestart playingTrue. Screenshots unity_v23_no_card 5 (first main menu shows no bottom card). selftest83/83 errors0.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

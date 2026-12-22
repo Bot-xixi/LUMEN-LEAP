@@ -124,47 +124,8 @@ namespace LumenLeap
             UiKit.MakeButton(root, "QuitButton", "退出游戏", 0, 1, 0, 1, 84, -652, 520, 54,
                 () => _app.QuitGame(), BtnStyle.Ghost, 22);
 
-            // Selected chart card (clickable)
-            Color accent = GameConstants.Hex(chart.colorHex);
-            var card = UiKit.TL(root, "SelectedChartCard", 84, 746, 590, 286);
-            var cardBg = UiKit.Round(card, new Color(0.048f, 0.074f, 0.17f, 0.95f), true);
-            UiKit.AddOutline(card, new Color(accent.r, accent.g, accent.b, 0.62f));
-            var bar = UiKit.TL(card, "AccentBar", 14, 24, 6, 238);
-            UiKit.Round(bar, accent, false);
-            UiKit.LabelTL(card, "NowLabel", "当 前 曲 目   /   NOW SELECTED", 34, 16, 380, 26, 18, Palette.Cyan,
-                TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-            var cardTitle = UiKit.LabelTL(card, "CardTitle", chart.title, 34, 44, 380, 52, 37, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            cardTitle.resizeTextForBestFit = true; cardTitle.resizeTextMinSize = 22; cardTitle.resizeTextMaxSize = 37;
-            var sub = UiKit.LabelTL(card, "CardSub", chart.subtitle + "  ·  " + Mathf.RoundToInt(chart.bpm) + " BPM", 34, 93, 380, 28, 20, accent,
-                TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-            UiKit.Pill(card, "DiffPill", chart.difficulty, 0, 1, 0, 1, 34, -130, 112, 36, accent, 20);
-            UiKit.LabelTL(card, "Artist", chart.artist, 158, 127, 230, 34, 20, Palette.Muted);
-            // v22: show the selected song's jacket in the bottom card again (square, framed outside).
-            var cardJacket = UiKit.TL(card, "CardJacket", 434, 22, 126, 126);
-            var cardJacketImg = UiKit.AddImage(cardJacket, Color.white, false, false,
-                ArtLib.Spr(string.IsNullOrEmpty(chart.jacket) ? "logo" : chart.jacket));
-            cardJacketImg.preserveAspect = true;
-            UiKit.AddOuterOutline(cardJacket, new Color(accent.r, accent.g, accent.b, 0.78f), 6f);
-            UiKit.Separator(card, 34, 172, 522, new Color(0.28f, 0.38f, 0.68f, 0.38f));
-            if (best != null && best.hasRecord)
-            {
-                UiKit.LabelTL(card, "BestLbl", "最佳成绩", 34, 186, 120, 32, 20, Palette.Muted);
-                UiKit.LabelTL(card, "BestScore", best.score.ToString("N0"), 144, 181, 240, 44, 34, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-                UiKit.LabelTL(card, "BestAcc", "准确率 " + (best.accuracy * 100f).ToString("0.0") + "%" + (best.fullCombo ? "  ·  FC" : ""), 34, 228, 380, 30, 20, Palette.Muted);
-                UiKit.LabelTR(card, "BestRank", "评级 " + best.rank, 32, 184, 160, 38, 23, RankColor(best.rank, best.fullCombo), TextAnchor.MiddleRight, FontStyle.Bold, false, ArtLib.FontNum);
-            }
-            else
-            {
-                UiKit.LabelTL(card, "NoBest", "尚未留下成绩", 34, 186, 300, 38, 27, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-                UiKit.LabelTL(card, "NoBestHint", "点击卡片查看所有曲目，去创造第一条光轨。", 34, 226, 500, 30, 20, Palette.Muted);
-            }
-            var btn = card.gameObject.AddComponent<Button>();
-            btn.targetGraphic = cardBg;
-            btn.transition = Selectable.Transition.None;
-            btn.navigation = new Navigation { mode = Navigation.Mode.None };
-            btn.onClick.AddListener(() => _app.OpenSongSelect());
-            var fx = card.gameObject.AddComponent<UiButtonFx>();
-            fx.Bind(btn, cardBg, new Color(0.048f, 0.074f, 0.17f, 0.95f));
+            // v23: the bottom-left "当前曲目 / NOW SELECTED" card is intentionally not shown on the main menu.
+            // Song selection starts from the big "选曲 / 开始演奏" button above; the song-select screen shows details.
 
             // hero caption on the right side, over the 3D scene's lower-right corner
             var heroTag = UiKit.Rect(root, "HeroTag", 1f, 0f, 1f, 0f, -58, 38, 390, 64);
