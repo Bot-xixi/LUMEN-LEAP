@@ -247,6 +247,24 @@
 
 ---
 
+## v22 主菜单：开场曲循环 / 补上当前曲目曲绘 / 去掉玩法说明入口 / 选曲页「编辑该谱面」
+
+- **开场曲《Lumen Overture》**：`Assets/Resources/Audio/menu_lumen_overture.wav`（32.000 秒，120 BPM，16 小节，D 大调 Dmaj9–Bm9–Gmaj7–A6/9，44.1kHz 16-bit 立体声，5.4 MB）。
+  - 全部用 numpy 从零合成：宽 pad、脉冲贝斯、8 分音符玻璃拨弦、钟声主旋律、轻鼓、海浪氛围；源码 `Tools/generate_menu_theme.py`（无外部采样）。
+  - 循环无缝：所有音符尾巴/回声按环回写入，实测首尾采样差 0.0089 < 普通相邻采样差中位数 0.017；RMS 0.230 / peak 0.860。`AudioManager` 独立 `_menuTheme` AudioSource，`loop=true`，主音量走 `settings.music * 0.52`。
+  - 进主菜单 `EnterMenu()` 播放；离开 Menu（选曲/制谱/谱面库/游戏）自动停；在设置/皮肤/教程等从主菜单弹出的 overlay 里继续播；返回选曲则停开场曲并恢复该谱面的预览（`PlayPreview` 会先停 menu theme）。
+- **底部当前曲目卡片不显示曲绘**：`ShowMainMenu` 的 selected chart 卡片右上补回 `CardJacket`（126×126，`ArtLib.Spr(chart.jacket)`，外扩金框）；标题/副标题/作者缩窄并加 BestFit，避免压到曲绘。现在卡片显示 1:1 曲绘。
+- **删掉「玩法说明」入口**：主菜单不再有 `HowToButton`；设置按钮加宽到整行（520×64）。玩法说明仍在新手教程里；旧 `OpenHowTo/ShowHowTo` 代码保留但主菜单已无入口。
+- **选曲界面「制谱工坊 · 谱面库」→「编辑该谱面」**：按钮仍名 `EditSelected`，文字改「编辑该谱面」，点击 `EditSelectedChartFromSongSelect()` 直接 `EnterEditor(SelectedChart.Clone())`，不经过谱面库。
+  - 新增 `_editorOpenedFromSongSelect` 标志；从选曲进入后按返回/Esc/保存退出，`DestroyEditorAndEnterMenu` 会更新 SelectedChart 后 `ReturnToSongSelect()`，回到同一个选曲界面并选中刚编辑的谱；从主菜单/谱面库进入仍走原谱面库返回流程。
+- **QA**（`Logs/player_v22_qa.log`, `--v22shots`）：menu `playing=True time=1.195→3.221 loop=True length=32.000 clip=menu_lumen_overture preview[playing=False] howto=False cardJacket=True`；
+  选曲 `editLabel="编辑该谱面" menu[playing=False] preview[playing=True]`；afterEdit `ChartEditor editor=True fromSelect=True`；
+  afterBack `SongSelect fromSelect=False sameId=True preview[playing=True]`；回主菜单 `themeRestart menu[playing=True]`；
+  设置 overlay `return=Menu menu[playing=True]`，关闭后仍 playing。`SelfTest PASS 83/83`，构建 errors=0 warnings=4。
+  截图 `Screenshots/unity_v22_menu_edit/v22_01_main_menu_opening_theme.png`、`v22_02_songselect_edit_button.png` 等。
+
+---
+
 ## v21 修复：制谱器窄栏文字溢出 + 精简滚动/缩放栏 + 放大网格上限提高
 
 - **当前位置溢出**：`PositionInfo` 由 `当前位置  第 53.0 拍  ·  行 106  ·  试听中`（19号字，超过280px栏宽）缩为

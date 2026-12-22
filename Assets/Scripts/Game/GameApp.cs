@@ -32,6 +32,8 @@ namespace LumenLeap
         private bool _autoPlay;
         private bool _lastRunAutoplay;
         private bool _offsetCalibrating;
+        private bool _editorOpenedFromSongSelect;
+        public bool EditorOpenedFromSongSelect => _editorOpenedFromSongSelect;
         // ---- scripted beginner lesson: timed on-screen subtitles, driven by Runner.Beat ----
         private struct TutorialCaption { public float from, to; public string step, text; }
         private TutorialCaption[] _tutorialCaptions;
@@ -53,6 +55,7 @@ namespace LumenLeap
         private string _devV17ShotsDir;
         private string _devCoverQADir;
         private string _devRangeQADir;
+        private string _devV22ShotsDir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -166,6 +169,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v17shots=")) { _devV17ShotsDir = a.Substring("--v17shots=".Length).Trim('"'); }
                 else if (a.StartsWith("--coverqa=")) { _devCoverQADir = a.Substring("--coverqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--rangeqa=")) { _devRangeQADir = a.Substring("--rangeqa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v22shots=")) { _devV22ShotsDir = a.Substring("--v22shots=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -232,6 +236,12 @@ namespace LumenLeap
                 _devShotsDir = _devRangeQADir;
                 StartCoroutine(RangeQARoutine());
             }
+            else if (!string.IsNullOrEmpty(_devV22ShotsDir))
+            {
+                Directory.CreateDirectory(_devV22ShotsDir);
+                _devShotsDir = _devV22ShotsDir;
+                StartCoroutine(V22ShotsRoutine());
+            }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
                 Directory.CreateDirectory(_devShotsDir);
@@ -276,7 +286,8 @@ namespace LumenLeap
             Cursor.lockState = CursorLockMode.None;
             Time.timeScale = 1f;
             Ui.ShowMainMenu(SelectedChart, SaveSystem.GetBest(SelectedChart != null ? SelectedChart.id : ""));
-            if (SelectedChart != null) Audio.PlayPreview(SelectedChart, true);
+            Audio.StopPreview();
+            Audio.PlayMenuTheme();
         }
 
         public void OpenSongSelect()
@@ -297,7 +308,8 @@ namespace LumenLeap
             SelectedChart = SaveSystem.GetChart(chart.id) ?? chart;
             SaveSystem.SelectedChartId = SelectedChart.id;
             if (DevDiag) Debug.Log("[LumenLeap] selectChart id=" + SelectedChart.id + " diff=" + SelectedChart.difficulty + " value=" + SelectedChart.difficultyValue.ToString("0.0"));
-            Audio.PlayPreview(SelectedChart, true);
+            if (State == AppState.Menu) { Audio.StopPreview(); Audio.PlayMenuTheme(); }
+            else Audio.PlayPreview(SelectedChart, true);
             if (State == AppState.SongSelect)
             {
                 Ui.ShowSongSelect(SaveSystem.LoadAllCharts(), SelectedChart);
@@ -398,6 +410,16 @@ namespace LumenLeap
             EnterEditor(copy);
         }
 
+        /// <summary>v22: song-select "编辑该谱面" enters the selected chart directly and returns to song select on exit.</summary>
+        public void EditSelectedChartFromSongSelect()
+        {
+            if (State != AppState.SongSelect || SelectedChart == null) return;
+            var copy = SelectedChart.Clone();
+            copy.isBuiltIn = SelectedChart.isBuiltIn;
+            EnterEditor(copy);
+            _editorOpenedFromSongSelect = true;
+        }
+
         /// <summary>v9: the chart-lab entry shows the whole chart library first (pick any chart to edit, or create a new one).</summary>
         public void OpenChartLibrary()
         {
@@ -409,6 +431,7 @@ namespace LumenLeap
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             Audio.StopPreview();
+            Audio.StopMenuTheme();
             Ui.ClearScreen();
             Ui.ClearOverlay();
             Ui.HideHud();
@@ -456,6 +479,7 @@ namespace LumenLeap
 
         public void EnterEditor(ChartData source)
         {
+            _editorOpenedFromSongSelect = false;
             DestroyRunner();
             DestroyStage();
             Ui.ClearScreen();
@@ -465,6 +489,7 @@ namespace LumenLeap
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             Audio.StopPreview();
+            Audio.StopMenuTheme();
             if (_editor != null) Destroy(_editor.gameObject);
             if (source == null) source = SaveSystem.CreateBlankChart();
             var go = new GameObject("ChartEditorController");
@@ -474,6 +499,8 @@ namespace LumenLeap
 
         public void DestroyEditorAndEnterMenu(string selectChartId = null)
         {
+            bool returnToSelect = _editorOpenedFromSongSelect;
+            _editorOpenedFromSongSelect = false;
             if (_editor != null) { Destroy(_editor.gameObject); _editor = null; }
             if (!string.IsNullOrEmpty(selectChartId))
             {
@@ -493,7 +520,8 @@ namespace LumenLeap
                     if (updated != null) SelectedChart = updated;
                 }
             }
-            EnterMenu();
+            if (returnToSelect) ReturnToSongSelect();
+            else EnterMenu();
         }
 
         public void StartGame(ChartData chart, bool testMode, float startBeat, bool autoplay)
@@ -518,6 +546,7 @@ namespace LumenLeap
             Cursor.visible = false;
             Cursor.lockState = CursorLockMode.Confined;
             Audio.StopPreview();
+            Audio.StopMenuTheme();
             var go = new GameObject("RunnerGame");
             Runner = go.AddComponent<RunnerGame>();
             _lastRunAutoplay = autoplay || _devAutoPlay;
@@ -1422,6 +1451,54 @@ namespace LumenLeap
             f.text = value;
             f.onEndEdit.Invoke(value);
             return true;
+        }
+
+        /// <summary>--v22shots=&lt;dir&gt;: verify main-menu theme routing, removed HowTo button, card jacket, and direct "编辑该谱面" round-trip.</summary>
+        private IEnumerator V22ShotsRoutine()
+        {
+            yield return new WaitForSecondsRealtime(2.0f);
+            if (State != AppState.Menu) yield break;
+            string beforeId = SelectedChart != null ? SelectedChart.id : "none";
+            Debug.Log("[LumenLeap] v22 menu " + Audio.DevMenuProbe() + " howto=" + (GameObject.Find("HowToButton") != null) +
+                      " cardJacket=" + (GameObject.Find("CardJacket") != null));
+            yield return Capture("v22_01_main_menu_opening_theme");
+            yield return new WaitForSecondsRealtime(2.0f);
+            Debug.Log("[LumenLeap] v22 menuLater " + Audio.DevMenuProbe());
+            OpenSongSelect();
+            yield return new WaitForSecondsRealtime(0.6f);
+            var edit = GameObject.Find("EditSelected");
+            string editLabel = "none";
+            if (edit != null)
+            {
+                var editText = edit.GetComponentInChildren<UnityEngine.UI.Text>();
+                if (editText != null) editLabel = editText.text;
+            }
+            Debug.Log("[LumenLeap] v22 songselect state=" + State + " editLabel=\"" + editLabel + "\" " + Audio.DevMenuProbe());
+            yield return Capture("v22_02_songselect_edit_button");
+            DevClickButton("EditSelected");
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] v22 afterEdit state=" + State + " editor=" + (_editor != null) + " fromSelect=" + EditorOpenedFromSongSelect +
+                      " selectedId=" + (SelectedChart != null ? SelectedChart.id : "none"));
+            yield return Capture("v22_03_editor_from_songselect");
+            DevClickButton("BackButton");
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] v22 afterBack state=" + State + " fromSelect=" + EditorOpenedFromSongSelect +
+                      " selectedId=" + (SelectedChart != null ? SelectedChart.id : "none") + " sameId=" + ((SelectedChart != null ? SelectedChart.id : "") == beforeId) +
+                      " " + Audio.DevMenuProbe());
+            yield return Capture("v22_04_songselect_after_edit_exit");
+            ReturnToMenu();
+            yield return new WaitForSecondsRealtime(0.6f);
+            Debug.Log("[LumenLeap] v22 themeRestart state=" + State + " " + Audio.DevMenuProbe());
+            yield return Capture("v22_05_menu_theme_restart");
+            OpenSettings();
+            yield return new WaitForSecondsRealtime(0.35f);
+            Debug.Log("[LumenLeap] v22 settingsOverlay state=" + State + " return=" + OverlayReturnState + " " + Audio.DevMenuProbe());
+            CloseOverlay();
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v22 settingsClosed state=" + State + " " + Audio.DevMenuProbe());
+            Debug.Log("[LumenLeap] v22 shots complete");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Application.Quit();
         }
 
         /// <summary>--rangeqa=&lt;dir&gt;: verify editor preview-range inputs and the song-select loop/fade envelope.</summary>

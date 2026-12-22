@@ -2388,8 +2388,10 @@ namespace LumenLeap
         {
             StopPreview(false, false);
             if (_isDirty) SaveChart(true);
+            bool backToSongSelect = _app.EditorOpenedFromSongSelect;
             _app.DestroyEditorAndEnterMenu(_chart.id);
-            _app.OpenChartLibrary(); // v9: after editing, return to the all-charts library
+            // v22: editing launched from song select returns there; editing from the library keeps the old flow.
+            if (!backToSongSelect) _app.OpenChartLibrary();
         }
     }
 

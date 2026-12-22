@@ -12,6 +12,9 @@ namespace LumenLeap
     {
         private AudioSource _preview;
         private AudioSource _sfx;
+        private AudioSource _menuTheme;
+        private const string MenuThemeClip = "menu_lumen_overture";
+        private const float MenuThemeGain = 0.52f;
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         private string _currentPreview = "";
         private bool _previewSegmentLoop;
@@ -32,6 +35,12 @@ namespace LumenLeap
             _sfx.playOnAwake = false;
             _sfx.spatialBlend = 0f;
             _sfx.priority = 10;
+            _menuTheme = gameObject.AddComponent<AudioSource>();
+            _menuTheme.playOnAwake = false;
+            _menuTheme.loop = true;
+            _menuTheme.spatialBlend = 0f;
+            _menuTheme.volume = 0f;
+            _menuTheme.priority = 80;
             ApplySettings();
         }
 
@@ -40,6 +49,7 @@ namespace LumenLeap
             var s = SaveSystem.Settings;
             AudioListener.volume = Mathf.Clamp01(s.master);
             if (_preview != null) ApplyPreviewEnvelope();
+            if (_menuTheme != null) _menuTheme.volume = Mathf.Clamp01(s.music) * MenuThemeGain;
         }
 
         private void ApplyPreviewEnvelope()
@@ -62,6 +72,13 @@ namespace LumenLeap
         /// <summary>v19: song-select preview loops only the chart's preview range, with fade-in at the start and fade-out at the end.</summary>
         private void Update()
         {
+            if (_menuTheme != null && _menuTheme.isPlaying && GameApp.Instance != null)
+            {
+                var app = GameApp.Instance;
+                bool menuContext = app.State == AppState.Menu ||
+                    ((app.State == AppState.SettingsOverlay || app.State == AppState.HowToOverlay) && app.OverlayReturnState == AppState.Menu);
+                if (!menuContext) StopMenuTheme();
+            }
             if (_preview == null || !_previewSegmentLoop || _preview.clip == null) return;
             if (!_preview.isPlaying)
             {
@@ -82,6 +99,39 @@ namespace LumenLeap
                 return;
             }
             ApplyPreviewEnvelope();
+        }
+
+        /// <summary>v22: dedicated looping opening theme for the main menu (stops automatically outside AppState.Menu).</summary>
+        public void PlayMenuTheme()
+        {
+            if (_menuTheme == null) return;
+            if (_menuTheme.isPlaying) return;
+            var clip = Clip(MenuThemeClip);
+            if (clip == null)
+            {
+                Debug.LogWarning("AudioManager: menu theme clip missing (" + MenuThemeClip + ")");
+                return;
+            }
+            _menuTheme.clip = clip;
+            _menuTheme.loop = true;
+            _menuTheme.volume = Mathf.Clamp01(SaveSystem.Settings.music) * MenuThemeGain;
+            _menuTheme.Play();
+        }
+
+        public void StopMenuTheme()
+        {
+            if (_menuTheme != null && _menuTheme.isPlaying) _menuTheme.Stop();
+        }
+
+        /// <summary>Dev-QA: report both menu theme and song-select preview so BGM routing can be verified from the log.</summary>
+        public string DevMenuProbe()
+        {
+            string mt = "none", pv = "none";
+            if (_menuTheme != null) mt = "playing=" + _menuTheme.isPlaying + " time=" + _menuTheme.time.ToString("0.000") + " vol=" + _menuTheme.volume.ToString("0.000") +
+                                             " loop=" + _menuTheme.loop + " length=" + (_menuTheme.clip != null ? _menuTheme.clip.length.ToString("0.000") : "0") +
+                                             " clip=" + (_menuTheme.clip != null ? _menuTheme.clip.name : "null");
+            if (_preview != null) pv = "playing=" + _preview.isPlaying + " time=" + _preview.time.ToString("0.000") + " clip=" + (_preview.clip != null ? _preview.clip.name : "null");
+            return "menu[" + mt + "] preview[" + pv + "]";
         }
 
         public AudioClip Clip(string name)
@@ -143,6 +193,7 @@ namespace LumenLeap
         public void PlayPreview(ChartData chart, bool restartIfSame = false)
         {
             if (chart == null) return;
+            StopMenuTheme();
             var clip = Clip(chart.audioName);
             if (clip == null)
             {

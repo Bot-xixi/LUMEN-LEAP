@@ -334,7 +334,11 @@
 - ChartEditorController: RowHeights extended with88/104; left BuildLeftBar removed ScrollUp/ScrollDown & ZoomInfo and compacted all lower sections (see README v21); PositionInfo shortened+font16; SlideHint x224 w114; no-selection title "未选中". DevPreviewProbe now logs zoom/rowH/visibleRows. GameApp RangeQARoutine includes previewAt53 screenshot, ZoomIn×3 max check and no-selection slide screenshot (v19 audio-envelope assertions unchanged).
 - QA screenshots `Screenshots/unity_v21_layout/` 3 key frames; logs `player_v21_rangeqa.log`, `player_v21_selftest.log` 83/83. 
 
-## 完成内容（对应上一版交接的 9 项）
+## 追加改动 22（v22 · 开场曲/主菜单曲绘/编辑该谱面）
+
+- New menu theme `menu_lumen_overture.wav` (32s seamless 120bpm) + Tools/generate_menu_theme.py. AudioManager menu theme source/route/probes (see README v22). 
+- GameUi main menu: removed HowToButton, full-width Settings, CardJacket on selected card. GameUi song select: EditSelected -> "编辑该谱面", calls EditSelectedChartFromSongSelect. GameApp flag `_editorOpenedFromSongSelect` & property EditorOpenedFromSongSelect; EnterEditor resets; DestroyEditorAndEnterMenu routes ReturnToSongSelect when set. ChartEditor.BackToMenu only OpenChartLibrary when not returning to select.
+- QA `--v22shots=<dir>` V22ShotsRoutine logs BGM routing/round-trip; selftest83/83; screenshots 5 unity_v22_menu_edit.
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
    超过 1+1/3 列宽拒绝；错色 `V2Demote` 降一级）；`RegisterJudgement` 统一计分（BAD 入 `_bad`、combo=0、acc=0 权重）；

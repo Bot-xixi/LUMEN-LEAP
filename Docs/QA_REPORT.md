@@ -818,6 +818,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - BuildLeftBar: deleted ScrollUp/ScrollDown Btn lines; deleted ZoomInfo label; compacted: ToStart/End y412, zoom buttons y460, sep520, SecListen534, prev/next566, preview616, PositionInfo672, sep708, SecPreviewCfg717, speed745, offset label778/buttons800, preview range844, KeyCheat892. _zoomInfo=null. 
 - RowHeights={48,54,62,72,88,104}; default zoom index2 row62 unchanged. QA 3x ZoomIn → zoom=5 rowH=104 visibleRows=8, extra click stays5. Screenshots kept 3 in unity_v21_layout; selftest83/83 build errors0.
 
+### 8.28 反馈追加 22：主菜单开场曲/底部曲绘/去玩法说明/选曲页直接编辑（v22）
+
+- Menu theme: new Assets/Resources/Audio/menu_lumen_overture.wav (32s 120bpm D major, 5.4MB, generated Tools/generate_menu_theme.py; seam diff .0089 vs median adjacent .017; RMS .230 peak .860). AudioManager: `_menuTheme` source loop=true volume music*.52; PlayMenuTheme/StopMenuTheme/DevMenuProbe; Update stops when state outside Menu and not menu-return overlay; PlayPreview stops theme; ApplySettings updates volume. GameApp EnterMenu StopPreview+PlayMenuTheme (no longer plays selected chart preview on main menu); SelectChart in Menu preserves theme; OpenChartLibrary/EnterEditor/StartGame explicitly StopMenuTheme.
+- MainMenu: removed HowToButton; SettingsButton x84 y-574 w520 h64; selected chart card now CardJacket 126x126 at x434,y22 with ArtLib.Spr & AddOuterOutline(6), title width380/bestfit, subtitle380, artist230. 
+- Song select: EditSelected label "编辑该谱面" font25, calls new EditSelectedChartFromSongSelect (clone selected, EnterEditor then flag true); EnterEditor resets flag false; BackToMenu captures EditorOpenedFromSongSelect; DestroyEditorAndEnterMenu routes ReturnToSongSelect if true else EnterMenu; ChartEditor only calls OpenChartLibrary if not backToSongSelect.
+- QA v22shots log: menu theme playing time1.195→3.221 looptrue length32 previewfalse howtoFalse cardJacketTrue; songselect editLabel编辑该谱面 menufalse previewtrue; afterEdit ChartEditor fromSelectTrue; afterBack SongSelect sameIdTrue previewtrue; themeRestart playing true; settingsOverlay returnMenu playing true then settingsClosed still playing. Selftest83/83 errors0 warnings4. 5 screenshots in unity_v22_menu_edit.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

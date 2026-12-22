@@ -118,9 +118,8 @@ namespace LumenLeap
                 () => _app.OpenTutorial(), BtnStyle.Secondary, 27);
             UiKit.MakeButton(root, "LabButton", "制谱工坊", 0, 1, 0, 1, 352, -492, 252, 68,
                 () => _app.OpenChartLibrary(), BtnStyle.Secondary, 27);
-            UiKit.MakeButton(root, "HowToButton", "玩法说明", 0, 1, 0, 1, 84, -574, 252, 64,
-                () => _app.OpenHowTo(), BtnStyle.Ghost, 26);
-            UiKit.MakeButton(root, "SettingsButton", "设置", 0, 1, 0, 1, 352, -574, 252, 64,
+            // v22: 玩法说明内置在新手教程里，主菜单不再单独放入口；设置占满这一行。
+            UiKit.MakeButton(root, "SettingsButton", "设置", 0, 1, 0, 1, 84, -574, 520, 64,
                 () => _app.OpenSettings(), BtnStyle.Ghost, 26);
             UiKit.MakeButton(root, "QuitButton", "退出游戏", 0, 1, 0, 1, 84, -652, 520, 54,
                 () => _app.QuitGame(), BtnStyle.Ghost, 22);
@@ -132,13 +131,20 @@ namespace LumenLeap
             UiKit.AddOutline(card, new Color(accent.r, accent.g, accent.b, 0.62f));
             var bar = UiKit.TL(card, "AccentBar", 14, 24, 6, 238);
             UiKit.Round(bar, accent, false);
-            UiKit.LabelTL(card, "NowLabel", "当 前 曲 目   /   NOW SELECTED", 34, 16, 500, 26, 18, Palette.Cyan,
+            UiKit.LabelTL(card, "NowLabel", "当 前 曲 目   /   NOW SELECTED", 34, 16, 380, 26, 18, Palette.Cyan,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-            UiKit.LabelTL(card, "CardTitle", chart.title, 34, 44, 530, 52, 37, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            var sub = UiKit.LabelTL(card, "CardSub", chart.subtitle + "  ·  " + Mathf.RoundToInt(chart.bpm) + " BPM", 34, 93, 530, 28, 20, accent,
+            var cardTitle = UiKit.LabelTL(card, "CardTitle", chart.title, 34, 44, 380, 52, 37, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            cardTitle.resizeTextForBestFit = true; cardTitle.resizeTextMinSize = 22; cardTitle.resizeTextMaxSize = 37;
+            var sub = UiKit.LabelTL(card, "CardSub", chart.subtitle + "  ·  " + Mathf.RoundToInt(chart.bpm) + " BPM", 34, 93, 380, 28, 20, accent,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             UiKit.Pill(card, "DiffPill", chart.difficulty, 0, 1, 0, 1, 34, -130, 112, 36, accent, 20);
-            UiKit.LabelTL(card, "Artist", chart.artist, 158, 127, 400, 34, 20, Palette.Muted);
+            UiKit.LabelTL(card, "Artist", chart.artist, 158, 127, 230, 34, 20, Palette.Muted);
+            // v22: show the selected song's jacket in the bottom card again (square, framed outside).
+            var cardJacket = UiKit.TL(card, "CardJacket", 434, 22, 126, 126);
+            var cardJacketImg = UiKit.AddImage(cardJacket, Color.white, false, false,
+                ArtLib.Spr(string.IsNullOrEmpty(chart.jacket) ? "logo" : chart.jacket));
+            cardJacketImg.preserveAspect = true;
+            UiKit.AddOuterOutline(cardJacket, new Color(accent.r, accent.g, accent.b, 0.78f), 6f);
             UiKit.Separator(card, 34, 172, 522, new Color(0.28f, 0.38f, 0.68f, 0.38f));
             if (best != null && best.hasRecord)
             {
@@ -611,8 +617,8 @@ namespace LumenLeap
                 () => _app.PlaySelected(), BtnStyle.Primary, 31);
             UiKit.MakeButton(root, "AutoplaySelected", "▶  Autoplay", 1, 0, 1, 0, -404, 36, 210, 70,
                 () => _app.AutoplaySelected(), BtnStyle.Cyan, 25);
-            UiKit.MakeButton(root, "EditSelected", "制谱工坊 · 谱面库", 1, 0, 1, 0, -628, 34, 250, 70,
-                () => _app.OpenChartLibrary(), BtnStyle.Secondary, 21);
+            UiKit.MakeButton(root, "EditSelected", "编辑该谱面", 1, 0, 1, 0, -628, 34, 250, 70,
+                () => _app.EditSelectedChartFromSongSelect(), BtnStyle.Secondary, 25);
             UiKit.LabelTL(root, "HotkeyHint", "选择曲目 / 难度后可立即开始 · Enter 开始演奏 · Esc 返回", 300, 998, 620, 26, 16, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             _songNotice = UiKit.LabelTL(root, "SongNotice", "", 300, 1030, 680, 26, 16, Palette.Red, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
         }
