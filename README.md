@@ -247,6 +247,17 @@
 
 ---
 
+## v24 排版：主菜单左侧按键整体下移 170px，填补卡片移除后的下方留白
+
+- v23 删除左下歌曲卡片后，主菜单左侧按钮堆叠在 390–706px，下方剩余约370px 空白、显得头重脚轻。
+- 只在 `ShowMainMenu` 平移按钮的纵向位置（x/尺寸/样式不变）：
+  - PlayButton `-390 → -560`；TutorialButton/LabButton `-492 → -662`；
+  - SettingsButton `-574 → -744`；QuitButton `-652 → -822`（均相对顶部锚点）。
+- 现在按钮组 560–876px，与标题说明（到约365px）之间留白约195px、与底边留白约204px，在标题以下的左侧区域里视觉居中；下方空区不再只堆在底部。
+- QA: `Logs/player_v24_qa.log` 主菜单 BGM/卡片移除/编辑往返仍全部通过；`Screenshots/unity_v24_menu_centered/v22_01_main_menu_opening_theme.png`；`SelfTest PASS 83/83`，构建 errors=0。
+
+---
+
 ## v23 更正：主菜单左下角的「当前曲目 / NOW SELECTED」歌曲卡片整块移除
 
 - 上一版把“底下的曲子不显示”误解成“卡片缺曲绘”，反而补了 `CardJacket`。这次按真实意思更正：**不保留、不显示**主菜单左下角整张 `SelectedChartCard`。

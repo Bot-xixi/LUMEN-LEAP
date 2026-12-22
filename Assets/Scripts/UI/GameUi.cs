@@ -112,16 +112,17 @@ namespace LumenLeap
             UiKit.LabelTL(root, "BuildTag", "ORIGINAL RHYTHM RUNNER   /   v1.0", 86, 337, 560, 28, 18, Palette.Cyan,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
 
-            UiKit.MakeButton(root, "PlayButton", "选曲 / 开始演奏   ▶", 0, 1, 0, 1, 84, -390, 520, 86,
+            // v24: with the old bottom song card gone, center the button stack in the space below the title block.
+            UiKit.MakeButton(root, "PlayButton", "选曲 / 开始演奏   ▶", 0, 1, 0, 1, 84, -560, 520, 86,
                 () => _app.OpenSongSelect(), BtnStyle.Primary, 33);
-            UiKit.MakeButton(root, "TutorialButton", "新手教程", 0, 1, 0, 1, 84, -492, 252, 68,
+            UiKit.MakeButton(root, "TutorialButton", "新手教程", 0, 1, 0, 1, 84, -662, 252, 68,
                 () => _app.OpenTutorial(), BtnStyle.Secondary, 27);
-            UiKit.MakeButton(root, "LabButton", "制谱工坊", 0, 1, 0, 1, 352, -492, 252, 68,
+            UiKit.MakeButton(root, "LabButton", "制谱工坊", 0, 1, 0, 1, 352, -662, 252, 68,
                 () => _app.OpenChartLibrary(), BtnStyle.Secondary, 27);
             // v22: 玩法说明内置在新手教程里，主菜单不再单独放入口；设置占满这一行。
-            UiKit.MakeButton(root, "SettingsButton", "设置", 0, 1, 0, 1, 84, -574, 520, 64,
+            UiKit.MakeButton(root, "SettingsButton", "设置", 0, 1, 0, 1, 84, -744, 520, 64,
                 () => _app.OpenSettings(), BtnStyle.Ghost, 26);
-            UiKit.MakeButton(root, "QuitButton", "退出游戏", 0, 1, 0, 1, 84, -652, 520, 54,
+            UiKit.MakeButton(root, "QuitButton", "退出游戏", 0, 1, 0, 1, 84, -822, 520, 54,
                 () => _app.QuitGame(), BtnStyle.Ghost, 22);
 
             // v23: the bottom-left "当前曲目 / NOW SELECTED" card is intentionally not shown on the main menu.

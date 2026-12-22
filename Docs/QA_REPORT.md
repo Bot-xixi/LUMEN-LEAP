@@ -830,6 +830,10 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - v22 误解“底下的曲子不显示”为缺曲绘；v23 更正为删除整张 SelectedChartCard。GameUi.ShowMainMenu 从“// Selected chart card (clickable)”到 UiButtonFx 一整块移除（含 NowLabel/CardTitle/CardSub/DiffPill/Artist/CardJacket/Best*/NoBest*/Button）。
 - V22ShotsRoutine log now adds songCard; QA player_v23_qa.log: howto=False cardJacket=False songCard=False; BGM still playing/time1.216 loopTrue previewFalse; afterEdit ChartEditor fromSelectTrue; afterBack SongSelect sameIdTrue previewTrue; themeRestart playingTrue. Screenshots unity_v23_no_card 5 (first main menu shows no bottom card). selftest83/83 errors0.
 
+### 8.30 反馈追加 24：主菜单左侧按键整体下移居中（v24）
+
+- GameUi.ShowMainMenu only y anchored positions changed: Play -390→-560, Tutorial/Lab -492→-662, Settings -574→-744, Quit -652→-822 (shift +170). Button widths/styles and all v22/v23 features unchanged. Screenshot unity_v24_menu_centered/v22_01... shows button group centered in left region below title; QA player_v24_qa.log still songCard=False howto=False BGM playing, afterBack SongSelect etc. selftest83/83 errors0.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与
