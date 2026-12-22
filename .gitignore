@@ -19,9 +19,14 @@
 *.opendb
 *.VC.db
 
-# Unity builds (keep the folder ignored unless explicitly committed)
+# Unity builds: keep the unpacked local Build/Windows folder ignored,
+# but publish the portable Windows zip so a fresh clone can be played immediately.
 [Bb]uild/
 [Bb]uilds/
+!Build/
+Build/*
+!Build/鲸跃光轨-v2-Windows-x64.zip
+!Build/使用说明.txt
 
 # Python / local QA
 __pycache__/

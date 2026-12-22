@@ -265,15 +265,18 @@
 
 ## 立即运行（Unity v2）
 
-- 双击根目录的 **`鲸跃光轨.lnk`** 或 **`LumenLeap.lnk`**（两个快捷方式现在都指向 Unity v2 播放器）。
-- 或直接运行 **`Build\Windows\LumenLeap.exe`**。
+- **从 GitHub clone 后直接可玩**：把 [`Build/鲸跃光轨-v2-Windows-x64.zip`](Build/鲸跃光轨-v2-Windows-x64.zip) 解压到任意文件夹
+  （zip 内是 `Windows\LumenLeap.exe` 与 `使用说明.txt`），然后双击 **`Windows\LumenLeap.exe`**。
+  这是完整便携包（Windows x64），不需要 Unity 编辑器即可游玩。
+- 本地开发目录里，可直接双击根目录的 **`鲸跃光轨.lnk`** / **`LumenLeap.lnk`**，或运行 **`Build\Windows\LumenLeap.exe`**。
+  （未压缩的 `Build/Windows/` 仍被 `.gitignore` 忽略，只有可搬运的 zip 与说明随 git 发布。）
 - 只保留 Unity v2 这一套版本：早期用于对照行为的 `Preview/` 浏览器版、`StartPreview.bat` 与 `.window_profile` 已删除。
 
 | 项目 | 状态 |
 |---|---|
 | Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
 | Unity 版本 | ✅ 本机 **Unity 2022.3.56f1c1**，`BuildWindows.bat` 重建成功（`Logs/build.log`: `Build result: Succeeded \| errors=0`） |
-| 可执行文件 | ✅ `Build\Windows\LumenLeap.exe`（随工程 `Build/Windows/` 一并交付） |
+| 可执行文件 | ✅ clone 后解压 `Build\鲸跃光轨-v2-Windows-x64.zip` → `Windows\LumenLeap.exe` 即可游玩（未压缩的 `Build/Windows` 仍只在本地） |
 | 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `79/79`；真实鼠标键盘操作验收（见「验证摘要」） |
 | 制谱工坊 | ✅ 动态 5–11 列网格、左右扩列、普通笔刷、蓝/红长条笔刷、试听、F5 试玩、保存/导出 |
 | 自动化玩法验收 | ✅ Unity 实窗 Autoplay、`--selftest`、真实窗口输入测试（日志见 `Logs/player_v2_*.log`） |
@@ -402,7 +405,9 @@
 │     ├─ Core/  GameModels, SaveSystem, AudioManager, ArtLib
 │     ├─ Game/  GameApp, RunnerGame, PlayerAvatar, MenuStage, FxManager, RunnerViews
 │     └─ UI/    UiKit, GameUi, HudUi, ChartEditorController
-├─ Build/Windows/LumenLeap.exe          # Unity v2 播放器（交付物；Build/ 被 .gitignore 忽略，本地生成）
+├─ Build/鲸跃光轨-v2-Windows-x64.zip      # ✅ 随 git 发布的完整 Windows x64 便携包（解压后运行 Windows\LumenLeap.exe）
+├─ Build/使用说明.txt                   # ✅ 随包玩法/更新说明
+├─ Build/Windows/LumenLeap.exe          # 本地未压缩构建（被 .gitignore 忽略；BuildWindows.bat 生成）
 ├─ BuildWindows.bat                     # 命令行重建
 ├─ LumenLeap.lnk / 鲸跃光轨.lnk         # 都指向 Build\Windows\LumenLeap.exe
 ├─ Tools/                               # 素材/谱面生成脚本 + 快捷方式生成脚本
