@@ -306,6 +306,12 @@
   tool4 info box switches to pad airtime control (−/+ each .5; default .5–12), no selection edits jumpAirBeats default, selected pad edits p.airBeats only; placement selects new pad; right click/eraser removes; badge shows duration; landing tile auto ensure; autoRoute invalid flag set; Active toggled in RefreshToolInfo.
 - GameApp `--padairshots=<dir>` + PadAirShotsRoutine drives real Tool_4 click, actual EditorClick via DevClickPadForQA, PadAirPlus clicks, tool clear, default +; log player_v16_padair.log values as QA report. Selftest PASS83/83 with 4 new checks. Screens unity_v16_padair (3 kept).
 
+## 追加改动 17（v17 · 七项反馈）
+
+- See README v17 section and QA 8.22 for details. Code touched: GameModels (musicOffsetMs, SlideData, slides, SlideAt, EnsureDefaults); RunnerGame (tutorial reveal show predicate, camera runMul removal + direct z-lock + AvatarBackViewOffset=.55, _musicOffsetSec clock/seek, UpdateTiles custom slide animation, DevCameraProbe/DevNoteStateProbe); ChartEditorController (preview speed/offset UI & logic, concise ToolDescs/font changes, slide control/fields/callbacks, hold two-click anchor & covering deletion, StartTestPlay noteCount includes holds, QA hooks/probes); RunnerViews TileView.slide.
+- QA flags --v17shots=<dir> covers preview speed/offset, slide create/edit/delete, hold place/delete, hold-only test play, camera runSpeed1 vs2, tutorial post-hit states. `Logs/player_v17_qa.log`; selftest83/83; build errors0. Screens `Screenshots/unity_v17_all/` keep key frames.
+- Known scope limits: hold is vertical same-lane only (start/end beat & lane of start; no diagonal end lane); slide per config is visual animation only (collision mask still initial lane, as legacy slide design). 
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

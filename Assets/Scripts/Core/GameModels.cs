@@ -47,6 +47,16 @@ namespace LumenLeap
     }
 
     [Serializable]
+    public class SlideData
+    {
+        public int row;            // tile row (z position stays fixed)
+        public int fromLane;       // start lane at startBeat
+        public int toLane;         // end lane at endBeat
+        public float startBeat;    // movement starts (absolute chart beat)
+        public float endBeat;      // movement ends (absolute chart beat)
+    }
+
+    [Serializable]
     public class HoldData
     {
         public float beat;
@@ -73,6 +83,8 @@ namespace LumenLeap
         public float lengthBeats = 64f;
         public float rowStepBeats = 0.5f;
         public float jumpAirBeats = 2f;
+        // v17: editor/gameplay music alignment offset in milliseconds, 0.5ms resolution. Positive = music later.
+        public float musicOffsetMs = 0f;
         public int stars = 3;
         public int seed = 1;
         public int noteCount;
@@ -80,6 +92,8 @@ namespace LumenLeap
         public RowData[] rows = new RowData[0];
         public NoteData[] notes = new NoteData[0];
         public PadData[] pads = new PadData[0];
+        // v17: optional explicit slide-tile motion config (row/from/to/startBeat/endBeat)
+        public SlideData[] slides = new SlideData[0];
         public HoldData[] holds = new HoldData[0];
         public int format = 0;
         public int leftExtra = 0;
@@ -117,12 +131,15 @@ namespace LumenLeap
         {
             if (rowStepBeats <= 0.001f) rowStepBeats = 0.5f;
             if (jumpAirBeats <= 0.01f) jumpAirBeats = 2f;
+            if (float.IsNaN(musicOffsetMs) || float.IsInfinity(musicOffsetMs)) musicOffsetMs = 0f;
+            musicOffsetMs = Mathf.Clamp(musicOffsetMs, -2000f, 2000f);
             if (bpm <= 1f) bpm = 120f;
             if (sourceBpm <= 1f) sourceBpm = bpm;
             if (lengthBeats <= 1f) lengthBeats = 32f;
             if (rows == null) rows = new RowData[0];
             if (notes == null) notes = new NoteData[0];
             if (pads == null) pads = new PadData[0];
+            if (slides == null) slides = new SlideData[0];
             if (holds == null) holds = new HoldData[0];
             if (string.IsNullOrEmpty(colorHex)) colorHex = "#3EDCFF";
             if (string.IsNullOrEmpty(difficulty)) difficulty = "自定义";
@@ -245,6 +262,17 @@ namespace LumenLeap
                 if (pads[i] != null && pads[i].lane == lane && Mathf.Abs(pads[i].beat - b) < 0.001f) return true;
             }
             return false;
+        }
+
+        public SlideData SlideAt(int row, int fromLane)
+        {
+            if (slides == null) return null;
+            for (int i = 0; i < slides.Length; i++)
+            {
+                var s = slides[i];
+                if (s != null && s.row == row && s.fromLane == fromLane) return s;
+            }
+            return null;
         }
 
         public List<NoteData> NotesInRow(int row, int lane)

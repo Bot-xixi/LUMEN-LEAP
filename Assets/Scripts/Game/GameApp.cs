@@ -50,6 +50,7 @@ namespace LumenLeap
         private string _devScrollShotsDir;
         private string _devPackageTestDir;
         private string _devPadAirShotsDir;
+        private string _devV17ShotsDir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -160,6 +161,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--scrollshots=")) { _devScrollShotsDir = a.Substring("--scrollshots=".Length).Trim('"'); }
                 else if (a.StartsWith("--packagetest=")) { _devPackageTestDir = a.Substring("--packagetest=".Length).Trim('"'); }
                 else if (a.StartsWith("--padairshots=")) { _devPadAirShotsDir = a.Substring("--padairshots=".Length).Trim('"'); }
+                else if (a.StartsWith("--v17shots=")) { _devV17ShotsDir = a.Substring("--v17shots=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -207,6 +209,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devPadAirShotsDir);
                 _devShotsDir = _devPadAirShotsDir;
                 StartCoroutine(PadAirShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devV17ShotsDir))
+            {
+                Directory.CreateDirectory(_devV17ShotsDir);
+                _devShotsDir = _devV17ShotsDir;
+                StartCoroutine(V17ShotsRoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -1376,6 +1384,137 @@ namespace LumenLeap
             SaveSystem.InvalidateChartCache();
             Debug.Log("[LumenLeap] packageTest complete");
             yield return new WaitForSecondsRealtime(0.5f);
+            Application.Quit();
+        }
+
+        private static bool DevClickButton(string name)
+        {
+            var go = GameObject.Find(name);
+            if (go == null) return false;
+            var b = go.GetComponent<UnityEngine.UI.Button>();
+            if (b == null) return false;
+            b.onClick.Invoke();
+            return true;
+        }
+
+        private static bool DevSetInput(string name, string value)
+        {
+            var go = GameObject.Find(name);
+            if (go == null) return false;
+            var f = go.GetComponent<UnityEngine.UI.InputField>();
+            if (f == null) return false;
+            f.text = value;
+            f.onEndEdit.Invoke(value);
+            return true;
+        }
+
+        /// <summary>--v17shots=&lt;dir&gt;: exercise preview speed/offset, slide + hold authoring, hold-only test play, camera speed invariance and tutorial hit visibility.</summary>
+        private IEnumerator V17ShotsRoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            PlayerPrefs.SetFloat("ll_editor_preview_speed", 1f); // QA deterministic start and restore before finishing
+            PlayerPrefs.Save();
+            var chart = SaveSystem.GetChart("lumen-leap-low").Clone();
+            EnterEditor(chart);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] v17 editorInitial " + _editor.DevPreviewProbe());
+            yield return Capture("v17_01_editor_new_ui");
+
+            DevClickButton("SpeedMinus"); DevClickButton("SpeedMinus");
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] v17 speedAfter2Minus " + _editor.DevPreviewProbe());
+            DevSetInput("OffsetInput", "12.5");
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] v17 offsetAfterEdit " + _editor.DevPreviewProbe());
+            DevClickButton("Preview");
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v17 previewSpeedA " + _editor.DevPreviewProbe());
+            yield return Capture("v17_02_preview_speed09_offset125");
+            yield return new WaitForSecondsRealtime(1.0f);
+            Debug.Log("[LumenLeap] v17 previewSpeedB " + _editor.DevPreviewProbe());
+            DevClickButton("Preview");
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v17 previewStopped " + _editor.DevPreviewProbe());
+
+            DevClickButton("Tool_11");
+            yield return new WaitForSecondsRealtime(0.2f);
+            bool slideClick = _editor.DevClickCellForQA(8, 5);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v17 slidePlaced click=" + slideClick + " " + _editor.DevSlideProbe());
+            yield return Capture("v17_03_slide_new");
+            DevSetInput("SlideFromInput", "4");
+            yield return new WaitForSecondsRealtime(0.15f);
+            DevSetInput("SlideToInput", "8");
+            yield return new WaitForSecondsRealtime(0.15f);
+            DevSetInput("SlideStartInput", "3.25");
+            yield return new WaitForSecondsRealtime(0.15f);
+            DevSetInput("SlideEndInput", "4.75");
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v17 slideEdited " + _editor.DevSlideProbe());
+            yield return Capture("v17_04_slide_configured");
+            bool slideDelete = _editor.DevClickCellForQA(8, 3, true);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v17 slideDeleted click=" + slideDelete + " " + _editor.DevSlideProbe());
+
+            DevClickButton("Tool_9");
+            yield return new WaitForSecondsRealtime(0.2f);
+            _editor.DevClickCellForQA(10, 4);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v17 holdAnchor " + _editor.DevHoldProbe());
+            _editor.DevClickCellForQA(15, 4);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v17 holdPlaced " + _editor.DevHoldProbe());
+            yield return Capture("v17_05_hold_placed");
+            DevClickButton("ToStartRow");
+            yield return new WaitForSecondsRealtime(0.25f);
+            yield return Capture("v17_05b_hold_full_view");
+            bool holdClick = _editor.DevClickCellForQA(12, 4, true);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v17 holdDeletedMid click=" + holdClick + " " + _editor.DevHoldProbe());
+
+            var blank = SaveSystem.CreateBlankChart();
+            blank.audioName = "song_normal";
+            EnterEditor(blank);
+            yield return new WaitForSecondsRealtime(0.7f);
+            DevClickButton("Tool_10");
+            yield return new WaitForSecondsRealtime(0.2f);
+            _editor.DevClickCellForQA(2, 5);
+            yield return new WaitForSecondsRealtime(0.15f);
+            _editor.DevClickCellForQA(8, 5);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v17 holdOnly " + _editor.DevHoldProbe());
+            yield return Capture("v17_06_hold_only_editor");
+            _editor.DevClickCellForQA(0, 0); // move the view to beat 0 (also opens a harmless pending anchor; StartTestPlay clears it)
+            yield return new WaitForSecondsRealtime(0.15f);
+            _editor.DevStartHoldOnlyTestForQA();
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v17 holdOnlyAfterTest state=" + State + " runner=" + (Runner != null) + " metro=" + (Runner != null && Runner.UsingMetronome) +
+                      " holds=" + (Runner != null && Runner.Chart != null && Runner.Chart.holds != null ? Runner.Chart.holds.Length : -1) +
+                      " " + (Runner != null ? Runner.DevNoteStateProbe() : "no-runner"));
+            yield return Capture("v17_07_hold_only_play");
+
+            float oldSpeed = Settings.runSpeed;
+            Settings.runSpeed = 1f;
+            StartGame(SaveSystem.GetChart("lumen-leap-low").Clone(), true, 0f, false);
+            yield return new WaitForSecondsRealtime(0.7f);
+            Debug.Log("[LumenLeap] v17 cameraSpeed1 " + Runner.DevCameraProbe());
+            yield return Capture("v17_08_camera_speed1");
+            Settings.runSpeed = 2f;
+            StartGame(SaveSystem.GetChart("lumen-leap-low").Clone(), true, 0f, false);
+            yield return new WaitForSecondsRealtime(0.7f);
+            Debug.Log("[LumenLeap] v17 cameraSpeed2 " + Runner.DevCameraProbe());
+            yield return Capture("v17_09_camera_speed2");
+            Settings.runSpeed = oldSpeed;
+
+            StartGame(BuildTutorialChart(), true, 69f, true);
+            yield return new WaitForSecondsRealtime(0.55f);
+            Debug.Log("[LumenLeap] v17 tutorialAfterHit " + Runner.DevNoteStateProbe());
+            yield return Capture("v17_10_tutorial_after_hit");
+            PlayerPrefs.SetFloat("ll_editor_preview_speed", 1f);
+            PlayerPrefs.Save();
+            Debug.Log("[LumenLeap] v17 shots complete");
+            yield return new WaitForSecondsRealtime(0.3f);
             Application.Quit();
         }
 

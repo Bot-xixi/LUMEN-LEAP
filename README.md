@@ -247,6 +247,33 @@
 
 ---
 
+## v17：试听倍速 / 文字排版 / 音乐偏移 / 教程残留 / 流速视角 / 平移砖可配置 / 长条起止可调
+
+1. **试听倍速 0.10–1.20×**：左侧「试听参数」新增 `− / 数值 / ＋ / 复位`（0.05×步进）。改速会实时设置试听 AudioSource.pitch；无原曲的节拍器试听用同一倍速推进节拍时钟。默认1.00×，记在 PlayerPrefs `ll_editor_preview_speed`，重启后保留。只影响制谱工坊试听，不影响正式游玩。
+2. **文字放不下**：把全部笔刷说明压到 1–2 行（字体17→16、图标文字17→16），解决旧截图里「平移砖」说明溢出笔刷框压到「试玩与测试」的问题；v16新增的长跳板说明也改成短提示。新增的平移砖输入框都给了充足的 88px 宽。
+3. **音乐偏移（0.5ms）**：`ChartData.musicOffsetMs`，左侧「音乐偏移 ms（+晚 −早）」可输入精确数字或点 −0.5 / +0.5，范围±2000ms、0.5ms取整。预览与正式游玩都用 `beat=(music.time−offset)/spb`，预览起播定位到 `startBeat*spb+offset`；正数=音乐更晚，负数=音乐更早。随谱面保存/导出/导入。
+4. **教程打掉的音符残留**：根因是 `UpdateNotesVisuals` 在 `revealBeat>0` 的教程分支每帧按“已揭示”把 `go` 重新 SetActive(true)，覆盖了 HitNote 的隐藏。现在只有 state 0（待击）/2（MISS渐隐）的教程水晶会显示；state1（已命中）保持隐藏，长条头/已消失的也不再复现。
+5. **更改流速时视角/人物比例不动**：`RunnerGame` 相机不再乘 `_runMul`（8.7、8.0、倒计时8.25/15.45全部改固定距离），FOV不再含 `_speed` 项，只保留腾空/连击/结束等状态项；相机 z 直接锁定目标（去掉了速度越快滞后越大的 Lerp 滞后）。另把人物 `RefreshPlayerTransform` 的视觉 z 向后移 `AvatarBackViewOffset=0.55`（在视角中稍靠后）。实测 runSpeed1 vs2：`fov=57.000`，`avatarTop=0.3664 avatarBottom=0.1733 avatarHeightVP=0.1930 avatarWidthVP=0.1271 avatarCenterX=0.5000` 完全一致。
+6. **平移砖可配置 + 右键可删**：
+   - 新 `SlideData{row,fromLane,toLane,startBeat,endBeat}`（`ChartData.slides`，旧谱没有则为空、旧X砖行为不变）。
+   - 选「⇄ 平移砖」笔刷后，右侧说明框变成四输入框：**起点轨 / 终点轨 / 开始拍 / 结束拍**（轨道1–11）。点空格放砖并自动选中；点已有平移砖选中并回填；改起点轨会把X标记移到新轨并补实；开始/结束是绝对拍，线性的从起点轨移动到终点轨，结束后停在终点。**右键/橡皮擦**把平移砖恢复成普通实心砖并删掉配置。
+   - `RunnerGame.UpdateTiles` 对带 `slide` 的X砖按 `_beat` 插值 x 从 fromLane→toLane（0→1，超过结束拍保持终点）；旧无配置X砖仍用原自动滑动逻辑。沿用原先“平移砖是地形视觉动画”的定位，地砖碰撞判定未改。
+7. **长条起止可自己设置 + 仅有长条也能试玩**：
+   - 根因：`StartTestPlay` 只检查 `_chart.notes.Length`，只放长条(holds)时被挡。现在 notes+holds>0 即可试玩。
+   - 新增两段点击：选蓝/红长条笔刷 → 点第一格定**起点（打击位置）**（格子青框高亮）→ 再点**同一列下方任意格**定结束位置（含该格 = 结束拍在格末）。支持任意长度（向下多行）；未完成时右键取消。已放长条右键/橡皮擦点其覆盖的任意一格都能整条删除。
+   - `HoldData.lengthBeats` 自动按 (endRow−startRow+1)*rowStep 写入，所有覆盖格补实心砖；`BuildAutoRoute`/`StartHold` 等原本就用 lengthBeats，所以长条试玩、自动路线、结算都支持自定义长度。目前长条仍为同列竖向（不支持斜向）。
+
+### v17 QA
+- `Logs/player_v17_qa.log`（隔离副本 `--v17shots`，不保存用户的谱）：
+  - 初始 speed1.00×，SpeedMinus×2 → 0.90×；OffsetInput 输入12.5 → off=12.5。按试听：`previewSpeedA beat=.49 audioTime=.243`（(.243−.0125)/.46875=.49），约1秒后 `beat2.50 audioTime1.184`（0.9×实测音频时钟变慢），`metro=False` 原曲。
+  - 平移砖：新建 `from6/to7`→改 `from4/to8/start3.25/end4.75`；右键后 slides=0,X=0。
+  - 长条：起点10行→终点15行得 `holds=3`、新条 `5.00..8.00/len3.00/lane5/color0`；右键中点后整条消失（holds2）。新建空白谱只放一条红长条→ `holdOnlyAfterTest state=Playing runner=True holds=1 beat=.51 waiting=1`（能试玩，长条在场上）。
+  - 流速视角：runMul1 vs2 的相机/人物视口数据完全一致（见上）；教程 autoplay第69拍命中后 `hit=1 hitStillVisible=0`。
+- `Logs/player_v17_selftest.log`: **SelfTest PASS 83/83**；构建 errors=0 warnings=4。
+- 截图 `Screenshots/unity_v17_all/`（保留关键帧，见文件）。
+
+---
+
 ## v16 更新：跳板腾空时长可以自定义（默认 + 单个跳板覆盖）
 
 - 数据：`PadData` 新增 `airBeats`（>0 表示该跳板自己的腾空拍数；0 表示跟随 `ChartData.jumpAirBeats` 默认值，兼容旧谱）。

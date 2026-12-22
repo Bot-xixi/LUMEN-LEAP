@@ -62,6 +62,7 @@ namespace LumenLeap
         private GameApp _app;
         private SettingsData _settings;
         private float _spb, _lengthBeats, _rowStep, _speed, _startBeat, _startSec;
+        private float _musicOffsetSec;
         private float _runTime;     // seconds relative to _startBeat
         private float _chartTime;   // _startSec + _runTime
         private float _beat;
@@ -99,6 +100,7 @@ namespace LumenLeap
         private int _score, _combo, _maxCombo;
         private int _perfect, _great, _good, _bad, _miss;
         private float _runMul = 1f;
+        private const float AvatarBackViewOffset = 0.55f; // v17: place the avatar a little farther back in the frame
 
         // v2: ±60/100/160/180ms on the target lane; adjacent-lane inner 1/3 narrows only P/GREAT/GOOD
         // linearly to 40/80/120ms, while BAD stays 180ms everywhere inside the legal zone.
@@ -285,6 +287,7 @@ namespace LumenLeap
             _holdCoreMat = ArtLib.MakeStandard(new Color(0.72f, 0.9f, 1f, 1f), new Color(0.75f, 0.95f, 1f, 1f), 0.1f, 0.5f, 2.4f);
 
             BuildWorld(startRow);
+            UpdateTiles(0f); // position configured slide tiles at the starting beat immediately
             BuildPlayer();
             SetupAudio();
             BuildAutoRoutePoints();
@@ -329,11 +332,12 @@ namespace LumenLeap
 
             // v2: the very first camera pose IS the running pose (no sway, no cut at GO).
             _stageTime = 0f;
-            _camPos = new Vector3(_playerX * 0.42f, 7.40f, _z - 8.7f * _runMul);
+            // v17: framing is independent of the run-speed multiplier; speed only changes timing/track length.
+            _camPos = new Vector3(_playerX * 0.42f, 7.40f, _z - 8.7f);
             // Pan-only camera: the look target shifts by the same x as the camera, so moving left/right
             // translates the view and never rotates it.
-            _camLook = new Vector3(_playerX * 0.42f, 1.32f, _z + 8f * _runMul);
-            _camFov = 57f + Mathf.Clamp((_speed - 7f) * 1.18f, -1f, 3.8f);
+            _camLook = new Vector3(_playerX * 0.42f, 1.32f, _z + 8f);
+            _camFov = 57f;
             ApplyCamera();
             _avatar.SetMode(_running ? AvatarMode.Run : AvatarMode.Idle);
             _avatar.AnimSpeed = _running ? 1f : 0f;
@@ -415,6 +419,7 @@ namespace LumenLeap
                 clip = _metronomeClip;
             }
             _music.clip = clip;
+            _musicOffsetSec = _usingMetronome ? 0f : Mathf.Clamp(Chart.musicOffsetMs, -2000f, 2000f) * 0.001f;
         }
 
         private void StartMusicNow()
@@ -423,9 +428,17 @@ namespace LumenLeap
             _audioClockReady = false;
             _clockStartDelay = 0f;
             if (_music == null || _music.clip == null) return;
-            if (_startSec > 0.001f)
+            float seek = _startSec + _musicOffsetSec;
+            if (seek < 0f)
             {
-                _music.timeSamples = Mathf.RoundToInt(Mathf.Min(_startSec, _music.clip.length - 0.1f) * _music.clip.frequency);
+                // the music begins a little after chart time zero for a negative offset
+                _runTime = -seek;
+                _chartTime = _startSec + _runTime;
+                seek = 0f;
+            }
+            if (seek > 0.001f)
+            {
+                _music.timeSamples = Mathf.RoundToInt(Mathf.Min(seek, _music.clip.length - 0.1f) * _music.clip.frequency);
             }
             _music.Play();
         }
@@ -498,8 +511,9 @@ namespace LumenLeap
                         new Vector2(1.94f, 1.94f * _runMul));
                     if (kind == 'D') ArtLib.TopQuad(root.transform, "DropMark", ArtLib.TileFace("D"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
                     if (kind == 'X') ArtLib.TopQuad(root.transform, "ShiftMark", ArtLib.TileFace("X"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
+                    SlideData slideCfg = kind == 'X' ? Chart.SlideAt(r, lane) : null;
                     float slideDir = 0f;
-                    if (kind == 'X')
+                    if (kind == 'X' && slideCfg == null)
                     {
                         // v9: only slide toward an empty neighbouring lane; if both neighbours are solid the tile
                         // just wobbles in place (no overlap with any existing tile).
@@ -512,11 +526,11 @@ namespace LumenLeap
                     var tv = new TileView
                     {
                         go = root, tr = root.transform, row = r, lane = lane, kind = kind, basePos = basePos,
-                        seed = r * 0.731f + lane * 1.913f, slideDir = slideDir
+                        seed = r * 0.731f + lane * 1.913f, slideDir = slideDir, slide = slideCfg
                     };
                     _tiles.Add(tv);
                     _tileMap[r * 11 + lane] = tv;
-                    if (kind == 'D' || kind == 'U' || kind == 'X')
+                    if (kind == 'D' || kind == 'U' || (kind == 'X' && slideCfg == null))
                     {
                         float triggerBeat = Chart.BeatOfRow(r) + (kind == 'D' ? 0.76f : (kind == 'U' ? 0.55f : 0.70f)) * _rowStep;
                         _fxEvents.Add(new KeyValuePair<float, TileView>(triggerBeat, tv));
@@ -1155,7 +1169,7 @@ namespace LumenLeap
             {
                 if (_audioClockReady)
                 {
-                    float t = _music.time - _startSec;
+                    float t = _music.time - _musicOffsetSec - _startSec;
                     if (t > _runTime - 0.35f && t < _runTime + 0.75f) _runTime = t;
                     else _runTime += dt;
                 }
@@ -1521,6 +1535,46 @@ namespace LumenLeap
         public string FailReason => _failReason;
         public bool UsingMetronome => _usingMetronome;
 
+        /// <summary>Dev-QA: camera/FOV + avatar viewport bounds should stay identical when only runSpeed changes.</summary>
+        public string DevCameraProbe()
+        {
+            if (_cam == null || _playerRoot == null || _avatar == null) return "no-camera";
+            var sr = _avatar.GetComponent<SpriteRenderer>();
+            string view = "no-sprite";
+            if (sr != null && sr.sprite != null)
+            {
+                Bounds b = sr.bounds;
+                Vector3 top = _cam.WorldToViewportPoint(b.center + Vector3.up * b.extents.y);
+                Vector3 bot = _cam.WorldToViewportPoint(b.center - Vector3.up * b.extents.y);
+                Vector3 lft = _cam.WorldToViewportPoint(b.center - Vector3.right * b.extents.x);
+                Vector3 rgt = _cam.WorldToViewportPoint(b.center + Vector3.right * b.extents.x);
+                view = "avatarTop=" + top.y.ToString("0.0000") + " avatarBottom=" + bot.y.ToString("0.0000") +
+                       " avatarHeightVP=" + (top.y - bot.y).ToString("0.0000") + " avatarWidthVP=" + (rgt.x - lft.x).ToString("0.0000") +
+                       " avatarCenterX=" + ((lft.x + rgt.x) * 0.5f).ToString("0.0000");
+            }
+            return "runMul=" + _runMul.ToString("0.00") + " fov=" + _camFov.ToString("0.000") +
+                   " camPos=" + _cam.transform.position.x.ToString("0.000") + "," + _cam.transform.position.y.ToString("0.000") + "," + _cam.transform.position.z.ToString("0.000") +
+                   " camLook=" + _camLook.x.ToString("0.000") + "," + _camLook.y.ToString("0.000") + "," + _camLook.z.ToString("0.000") +
+                   " playerZ=" + _playerRoot.position.z.ToString("0.000") + " " + view;
+        }
+
+        /// <summary>Dev-QA: tutorial hit notes must be hidden (state 1 and go.activeSelf==false).</summary>
+        public string DevNoteStateProbe()
+        {
+            int waiting = 0, hit = 0, hitStillVisible = 0, missed = 0, holding = 0, total = _noteViews != null ? _noteViews.Count : 0;
+            if (_noteViews != null)
+                for (int i = 0; i < _noteViews.Count; i++)
+                {
+                    var nv = _noteViews[i];
+                    if (nv.state == 0) waiting++;
+                    else if (nv.state == 1) { hit++; if (nv.go != null && nv.go.activeSelf) hitStillVisible++; }
+                    else if (nv.state == 2) missed++;
+                    else if (nv.state == 3) holding++;
+                }
+            return "beat=" + _beat.ToString("0.00") + " total=" + total + " waiting=" + waiting + " hit=" + hit +
+                   " hitStillVisible=" + hitStillVisible + " missed=" + missed + " holding=" + holding;
+        }
+
         // ==================================================================
         // Visual updates
         // ==================================================================
@@ -1533,7 +1587,7 @@ namespace LumenLeap
         private void RefreshPlayerTransform()
         {
             if (_playerRoot == null) return;
-            _playerRoot.position = new Vector3(_playerX, _playerY, _z);
+            _playerRoot.position = new Vector3(_playerX, _playerY, _z + AvatarBackViewOffset);
             if (_inAir)
             {
                 _avatar.SetMode(AvatarMode.Jump);
@@ -1557,7 +1611,18 @@ namespace LumenLeap
             for (int i = 0; i < _tiles.Count; i++)
             {
                 var t = _tiles[i];
-                if (t.active && t.triggered) t.Tick(dt);
+                if (!t.active) continue;
+                if (t.kind == 'X' && t.slide != null)
+                {
+                    var s = t.slide;
+                    float u = s.endBeat <= s.startBeat + 0.0001f
+                        ? (_beat >= s.endBeat ? 1f : 0f)
+                        : Mathf.Clamp01((_beat - s.startBeat) / (s.endBeat - s.startBeat));
+                    float x = Mathf.Lerp(LaneCenterX(s.fromLane), LaneCenterX(s.toLane), u);
+                    t.tr.localPosition = new Vector3(x, t.basePos.y, t.basePos.z);
+                    continue;
+                }
+                if (t.triggered) t.Tick(dt);
             }
         }
 
@@ -1590,7 +1655,10 @@ namespace LumenLeap
                 if (nv.revealBeat > 0f)
                 {
                     bool revealed = _beat >= nv.revealBeat;
-                    if (nv.go.activeSelf != revealed) nv.go.SetActive(revealed);
+                    // v17: only un-hit/miss-fading crystals are revealed. The old code re-activated a hit's root
+                    // every frame (state==1, go already hidden by HitNote), so tutorial notes never disappeared.
+                    bool show = revealed && (nv.state == 0 || nv.state == 2);
+                    if (nv.go.activeSelf != show) nv.go.SetActive(show);
                     if (!revealed) continue;
                 }
                 if (nv.state == 0 || nv.state == 3)
@@ -1749,16 +1817,15 @@ namespace LumenLeap
         private void UpdateCamera(float dt)
         {
             if (_cam == null) return;
-            float km = _runMul;
             float tx, ty, tz, lx, ly, lz, fov;
             if (!_running)
             {
                 tx = _playerX * 0.36f + Mathf.Sin(_stageTime * 0.45f) * 0.8f;
                 ty = 6.45f + Mathf.Sin(_stageTime * 0.6f) * 0.18f;
-                tz = _z - 8.25f * km;
+                tz = _z - 8.25f;
                 lx = tx;
                 ly = 1.52f;
-                lz = tz + 15.45f * km;
+                lz = tz + 15.45f;
                 fov = 55.5f;
             }
             else
@@ -1766,21 +1833,23 @@ namespace LumenLeap
                 float pxc = _playerX * 0.42f;
                 tx = pxc;
                 ty = 7.40f + _playerY * 0.22f;
-                tz = _z - 8.7f * km;
+                tz = _z - 8.7f;
                 lx = pxc;
                 ly = 1.32f + _playerY * 0.28f;
-                lz = _z + 8.0f * km;
-                fov = 57f + Mathf.Clamp((_speed - 7f) * 1.18f, -1f, 3.8f) + (_inAir ? 1.1f : 0f) + Mathf.Min(_combo, 40) * 0.025f;
+                lz = _z + 8.0f;
+                fov = 57f + (_inAir ? 1.1f : 0f) + Mathf.Min(_combo, 40) * 0.025f;
                 if (_finished) fov += 2.2f;
                 if (_falling) fov -= 3.0f;
             }
             float k = 1f - Mathf.Exp(-dt * 7.5f);
             _camPos.x = Mathf.Lerp(_camPos.x, tx, k);
             _camPos.y = Mathf.Lerp(_camPos.y, ty, k * 0.8f);
-            _camPos.z = Mathf.Lerp(_camPos.z, tz, 1f - Mathf.Exp(-dt * 16f));
+            // v17: exact z lock to the player. A fixed-rate Lerp leaves a speed-dependent lag (higher speed -> camera
+            // farther behind -> avatar smaller/higher in the frame), so z must follow the target directly.
+            _camPos.z = tz;
             _camLook.x = Mathf.Lerp(_camLook.x, lx, k);
             _camLook.y = Mathf.Lerp(_camLook.y, ly, k * 0.85f);
-            _camLook.z = Mathf.Lerp(_camLook.z, lz, k);
+            _camLook.z = lz;
             _camFov = Mathf.Lerp(_camFov, fov, 1f - Mathf.Exp(-dt * 4.5f));
             ApplyCamera();
             if (GameApp.DevDiag && _running && !_finished && !_falling &&
