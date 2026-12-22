@@ -237,11 +237,13 @@ namespace LumenLeap
             var extendRight = Btn(bar, "ExtendRight", "右扩 0/3", 1284, 33, 88, 38, () => ExtendSide(false), BtnStyle.Ghost, 16);
             _extendRightText = extendRight.transform.Find("Label") != null ? extendRight.transform.Find("Label").GetComponent<Text>() : null;
 
-            Btn(bar, "BackButton", "返回", 1920 - 24 - 84, 26, 84, 46, BackToMenu, BtnStyle.Ghost, 22);
-            Btn(bar, "TestButton", "▶ 试玩  F5", 1920 - 116 - 138, 24, 138, 48, StartTestPlay, BtnStyle.Primary, 23);
-            Btn(bar, "NewButton", "新建", 1920 - 264 - 80, 26, 80, 46, NewChart, BtnStyle.Secondary, 22);
-            Btn(bar, "SaveButton", "保存", 1920 - 352 - 84, 26, 84, 46, () => SaveChart(false), BtnStyle.Secondary, 22);
-            Btn(bar, "UndoButton", "撤销", 1920 - 444 - 86, 26, 86, 46, Undo, BtnStyle.Secondary, 22);
+            // v13: slightly tighter right-side buttons to make room for the chart-package export button
+            Btn(bar, "BackButton", "返回", 1830, 26, 66, 46, BackToMenu, BtnStyle.Ghost, 21);
+            Btn(bar, "TestButton", "▶ 试玩 F5", 1694, 24, 130, 48, StartTestPlay, BtnStyle.Primary, 21);
+            Btn(bar, "NewButton", "新建", 1624, 26, 66, 46, NewChart, BtnStyle.Secondary, 21);
+            Btn(bar, "ExportButton", "导出谱面", 1520, 26, 100, 46, ExportChartPackage, BtnStyle.Cyan, 19);
+            Btn(bar, "SaveButton", "保存", 1450, 26, 66, 46, () => SaveChart(false), BtnStyle.Secondary, 21);
+            Btn(bar, "UndoButton", "撤销", 1380, 26, 66, 46, Undo, BtnStyle.Secondary, 21);
         }
 
         private void BuildLeftBar()
@@ -1347,6 +1349,25 @@ namespace LumenLeap
             }
         }
 
+        /// <summary>v13: export chart info + bundled custom audio/cover as one portable .llchart file.</summary>
+        private void ExportChartPackage()
+        {
+            StopPreview(false, false);
+            if (!SaveChart(true))
+            {
+                SetStatus("导出失败：保存谱面时发生错误。", Palette.Red);
+                return;
+            }
+            string safeTitle = SafeAssetPart(_chart.title);
+            string target = FilePicker.SaveFile("导出鲸跃谱面包（.llchart）", "鲸跃谱面包 (*.llchart)|*.llchart|所有文件|*.*|", safeTitle + ChartPackage.Extension, "llchart");
+            if (string.IsNullOrEmpty(target)) return;
+            if (string.IsNullOrEmpty(Path.GetExtension(target))) target += ChartPackage.Extension;
+            string msg;
+            bool ok = ChartPackage.Export(_chart, target, out msg);
+            if (ok) SetStatus(msg + "\n把这个 .llchart 文件发给别人，对方在制谱工坊 → 谱面库 →「导入谱面包」就能直接加载。", Palette.Cyan);
+            else SetStatus("导出失败：" + msg, Palette.Red);
+        }
+
         // ---------------------------------------------------------------
         // v9: import a custom song file / jacket image into this chart
         // ---------------------------------------------------------------
@@ -1360,12 +1381,7 @@ namespace LumenLeap
 
         private string CustomAssetDir
         {
-            get
-            {
-                string dir = Path.Combine(Application.persistentDataPath, "CustomAssets");
-                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-                return dir;
-            }
+            get { return SaveSystem.CustomAssetsDir; }
         }
 
         private void ImportSong()

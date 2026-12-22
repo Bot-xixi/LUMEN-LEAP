@@ -270,6 +270,17 @@
   Logs `player_v12_scrollshots.log`: initial lineY806→next1 744→next5 496→next13 0 (viewStart0 topRow13) →next14 viewStart1 topRow14→next15 viewStart2; wheelUp viewStart3 topRow16; wheelDown0 topRow13.
   Screens `Screenshots/unity_v12_scroll/`. Selftest79; build errors0.
 
+## 追加改动 13（v13 · 本地素材目录 + 谱面包 .llchart）
+
+- SaveSystem.CustomAssetsDir (persistentDataPath/CustomAssets, Directory.CreateDirectory)，GameApp.Start 调用 → 本地导入音频/曲绘的实体文件夹；ChartEditor.CustomAssetDir delegates.
+- ChartPackage.cs: portable .llchart ZIP = manifest.json + chart.json (ChartData) + audio.<ext> + cover.<ext>; Export uses chart.Clone() and `package:` markers for custom file assets; builtin names unchanged. Import: validates, new `imported-<time>-<rand>` id/songId, extracts to CustomAssets (unique dest names), rewrites audioName/jacket absolute paths, RebuildAutoRoute, SaveCustom, no overwrite.
+- UI: editor top right re-laid out: Undo(1380) Save(1450) Export(1520,w100) New(1624) Test(1694,w130) Back(1830,w66); Export button calls SaveChart(true), FilePicker.SaveFile, ChartPackage.Export, status message.
+  Library: LibNew at -70; LibImport at -336 w234 (到 `_app.ImportChartPackageFromDialog`); LibBack at -582 w230; LibSub width1000. GameUi.SetChartLibraryInfo().
+  GameApp.ImportChartPackageFromDialog: OpenFile `.llchart`, ChartPackage.Import, preload audio, reload library, show message.
+- FilePicker refactored RunPowerShellDialog; SaveFile (SaveFileDialog). `--savepicktest` dev hook verified visible #32770 `LumenLeapSaveFilePickTest` at 5.7s, closed → empty, exit0.
+- QA: `--packagetest=<dir>` dev hook. Log Logs/player_v13_packagetest.log: custom WAV+PNG roundtrip info=True audioRebased=True coverRebased=True decoded=True clipLength1.00 autoRoute=True count11→12; builtin exports audioRef=song_normal jacketRef=jacket-lumen-leap same=True. Cleaned imported QA chart & assets; CustomAssets folder exists empty; user's overclock-nebula.json untouched.
+- `--shots` v13 → 12 screenshots unity_v13_package; only shot_03_library & shot_04_editor kept (new buttons visible). Selftest79; build errors0 warnings4 size119.2MB.
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

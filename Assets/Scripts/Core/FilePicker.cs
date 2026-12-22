@@ -17,18 +17,41 @@ namespace LumenLeap
 
         public static string OpenFile(string title, string filterPairs, string defaultExtension)
         {
+            string filter = string.IsNullOrEmpty(filterPairs) ? "所有文件|*.*" : filterPairs;
+            if (filter.EndsWith("|")) filter = filter.Substring(0, filter.Length - 1);
+            string script =
+                "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
+                "Add-Type -AssemblyName System.Windows.Forms;" +
+                "$d=New-Object System.Windows.Forms.OpenFileDialog;" +
+                "$d.Title=" + PsQuote(title ?? "选择文件") + ";" +
+                "$d.Filter=" + PsQuote(filter) + ";" +
+                "$d.CheckFileExists=$true;" +
+                "if($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK){[Console]::Out.Write($d.FileName)}";
+            return RunPowerShellDialog(script);
+        }
+
+        /// <summary>Save-file dialog for exporting a portable .llchart package.</summary>
+        public static string SaveFile(string title, string filterPairs, string defaultName, string defaultExtension)
+        {
+            string filter = string.IsNullOrEmpty(filterPairs) ? "所有文件|*.*" : filterPairs;
+            if (filter.EndsWith("|")) filter = filter.Substring(0, filter.Length - 1);
+            string script =
+                "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
+                "Add-Type -AssemblyName System.Windows.Forms;" +
+                "$d=New-Object System.Windows.Forms.SaveFileDialog;" +
+                "$d.Title=" + PsQuote(title ?? "保存文件") + ";" +
+                "$d.Filter=" + PsQuote(filter) + ";" +
+                "$d.FileName=" + PsQuote(defaultName ?? "chart.llchart") + ";" +
+                "$d.DefaultExt=" + PsQuote(defaultExtension ?? "llchart") + ";" +
+                "$d.AddExtension=$true;$d.OverwritePrompt=$true;" +
+                "if($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK){[Console]::Out.Write($d.FileName)}";
+            return RunPowerShellDialog(script);
+        }
+
+        private static string RunPowerShellDialog(string script)
+        {
             try
             {
-                string filter = string.IsNullOrEmpty(filterPairs) ? "所有文件|*.*" : filterPairs;
-                if (filter.EndsWith("|")) filter = filter.Substring(0, filter.Length - 1);
-                string script =
-                    "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
-                    "Add-Type -AssemblyName System.Windows.Forms;" +
-                    "$d=New-Object System.Windows.Forms.OpenFileDialog;" +
-                    "$d.Title=" + PsQuote(title ?? "选择文件") + ";" +
-                    "$d.Filter=" + PsQuote(filter) + ";" +
-                    "$d.CheckFileExists=$true;" +
-                    "if($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK){[Console]::Out.Write($d.FileName)}";
                 string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
                 var psi = new ProcessStartInfo
                 {

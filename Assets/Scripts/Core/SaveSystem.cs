@@ -28,6 +28,17 @@ namespace LumenLeap
             }
         }
 
+        /// <summary>Local folder that stores audio/cover files imported for custom charts. Created on demand (and at startup).</summary>
+        public static string CustomAssetsDir
+        {
+            get
+            {
+                var dir = Path.Combine(Application.persistentDataPath, "CustomAssets");
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                return dir;
+            }
+        }
+
         public static void InvalidateChartCache()
         {
             _cachedCharts = null;

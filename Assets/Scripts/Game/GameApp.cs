@@ -48,8 +48,10 @@ namespace LumenLeap
         private string _devSettingsShotsDir;
         private string _devSwingShotsDir;
         private string _devScrollShotsDir;
+        private string _devPackageTestDir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
+        private bool _devSavePickTest;
         private int _devShotIndex;
         private float _devClock;
         private bool _devDemoSongShotDone;
@@ -118,7 +120,10 @@ namespace LumenLeap
                 return;
             }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
+            if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
+            Directory.CreateDirectory(SaveSystem.CustomAssetsDir); // visible local store for imported audio / cover files
             PreloadCustomAudio();
+            if (!string.IsNullOrEmpty(_devPackageTestDir)) { StartCoroutine(PackageTestRoutine()); return; }
             if (!string.IsNullOrEmpty(_devLabChart))
             {
                 var c = _devLabChart == "blank" ? SaveSystem.CreateBlankChart() : SaveSystem.GetChart(_devLabChart);
@@ -152,8 +157,10 @@ namespace LumenLeap
                 else if (a.StartsWith("--settingsshots=")) { _devSettingsShotsDir = a.Substring("--settingsshots=".Length).Trim('"'); }
                 else if (a.StartsWith("--swingshots=")) { _devSwingShotsDir = a.Substring("--swingshots=".Length).Trim('"'); }
                 else if (a.StartsWith("--scrollshots=")) { _devScrollShotsDir = a.Substring("--scrollshots=".Length).Trim('"'); }
+                else if (a.StartsWith("--packagetest=")) { _devPackageTestDir = a.Substring("--packagetest=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
+                else if (a == "--savepicktest") _devSavePickTest = true;
                 else if (a == "--diag") DevDiag = true;
             }
             _autoPlay = _devAutoPlay;
@@ -341,6 +348,16 @@ namespace LumenLeap
             Application.Quit();
         }
 
+        private IEnumerator SavePickTestRoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.5f);
+            Debug.Log("[LumenLeap] savepicktest open title=LumenLeapSaveFilePickTest");
+            string path = FilePicker.SaveFile("LumenLeapSaveFilePickTest", "鲸跃谱面包 (*.llchart)|*.llchart|所有文件|*.*|", "LumenLeapSavePickTest.llchart", "llchart");
+            Debug.Log("[LumenLeap] savepicktest returned path=" + path);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Application.Quit();
+        }
+
         public void OpenEditorForSelected()
         {
             if (SelectedChart == null) { EnterEditor(SaveSystem.CreateBlankChart()); return; }
@@ -382,6 +399,27 @@ namespace LumenLeap
         {
             if (State != AppState.ChartLibrary) return;
             EnterMenu();
+        }
+
+        /// <summary>v13: import a portable .llchart package (chart + bundled audio/cover) from the chart library.</summary>
+        public void ImportChartPackageFromDialog()
+        {
+            if (State != AppState.ChartLibrary) return;
+            string path = FilePicker.OpenFile("导入谱面包（.llchart）", "鲸跃谱面包 (*.llchart)|*.llchart|所有文件|*.*|", "llchart");
+            if (string.IsNullOrEmpty(path)) return;
+            ChartData imported;
+            string message;
+            if (!ChartPackage.Import(path, out imported, out message))
+            {
+                Ui.SetChartLibraryInfo("导入失败：" + message, new Color(1f, 0.45f, 0.55f));
+                Debug.Log("[LumenLeap] chartPackage import failed path=" + path + " msg=" + message);
+                return;
+            }
+            if (AudioManager.IsFileAudio(imported.audioName) && !Audio.HasClip(imported.audioName))
+                StartCoroutine(Audio.LoadAudioFileRoutine(imported.audioName));
+            Ui.ShowChartLibrary(SaveSystem.LoadAllCharts(true));
+            Ui.SetChartLibraryInfo("✓ " + message, Palette.Cyan);
+            Debug.Log("[LumenLeap] chartPackage imported id=" + imported.id + " title=" + imported.title + " audio=" + imported.audioName + " jacket=" + imported.jacket + " msg=" + message);
         }
 
         public void EnterEditor(ChartData source)
@@ -1243,6 +1281,67 @@ namespace LumenLeap
             yield return Capture("v7_11_gameplay");
             Debug.Log("[LumenLeap] v7 auto shots complete state=" + State);
             yield return new WaitForSecondsRealtime(0.6f);
+            Application.Quit();
+        }
+
+        /// <summary>--packagetest=&lt;dir&gt;: round-trip a .llchart with real WAV+PNG bytes (custom) and a built-in-resource chart.</summary>
+        private IEnumerator PackageTestRoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.2f);
+            string dir = _devPackageTestDir;
+            string wav = Path.Combine(dir, "qa_song.wav");
+            string png = Path.Combine(dir, "qa_cover.png");
+            string tag = DateTime.Now.ToString("HHmmss");
+            Debug.Log("[LumenLeap] packageTest inputs wav=" + File.Exists(wav) + " png=" + File.Exists(png) + " assetsDir=" + SaveSystem.CustomAssetsDir);
+            if (!File.Exists(wav) || !File.Exists(png)) { Application.Quit(); yield break; }
+            string audioCopy = Path.Combine(SaveSystem.CustomAssetsDir, "qa_pkg_" + tag + "_song.wav");
+            string coverCopy = Path.Combine(SaveSystem.CustomAssetsDir, "qa_pkg_" + tag + "_cover.png");
+            try { File.Copy(wav, audioCopy, true); File.Copy(png, coverCopy, true); } catch (Exception e) { Debug.Log("[LumenLeap] packageTest copy error " + e); Application.Quit(); yield break; }
+            var baseChart = SaveSystem.GetChart("lumen-leap-high") ?? SaveSystem.LoadAllCharts(true)[0];
+            ChartData src = baseChart.Clone();
+            src.id = "qa-package-src-" + tag; src.songId = src.id; src.title = "QA 谱面包往返"; src.artist = "QA"; src.difficulty = "QA测试"; src.songOrder = 9999;
+            src.audioName = audioCopy; src.sourceBpm = src.bpm; src.jacket = coverCopy;
+            string pkg = Path.Combine(dir, "qa_roundtrip.llchart");
+            string em; bool eOk = ChartPackage.Export(src, pkg, out em);
+            Debug.Log("[LumenLeap] packageTest export ok=" + eOk + " msg=" + em + " bytes=" + (eOk && File.Exists(pkg) ? new FileInfo(pkg).Length : 0));
+            var countBefore = SaveSystem.LoadAllCharts(true).Count;
+            ChartData imp; string im; bool iOk = ChartPackage.Import(pkg, out imp, out im);
+            Debug.Log("[LumenLeap] packageTest import ok=" + iOk + " msg=" + im);
+            if (iOk && imp != null)
+            {
+                bool info = imp.title == src.title && imp.artist == src.artist && imp.difficulty == src.difficulty &&
+                            imp.notes.Length == src.notes.Length && imp.pads.Length == src.pads.Length && imp.holds.Length == src.holds.Length &&
+                            Mathf.Abs(imp.bpm - src.bpm) < 0.001f && imp.leftExtra == src.leftExtra && imp.rightExtra == src.rightExtra;
+                bool sameAudio = imp.audioName != audioCopy && File.Exists(imp.audioName) && new FileInfo(imp.audioName).Length == new FileInfo(audioCopy).Length;
+                bool sameCover = imp.jacket != coverCopy && File.Exists(imp.jacket) && new FileInfo(imp.jacket).Length == new FileInfo(coverCopy).Length;
+                AudioClip clip = null; string aerr = null;
+                yield return Audio.LoadAudioFileRoutine(imp.audioName, (c, e) => { clip = c; aerr = e; });
+                var countAfter = SaveSystem.LoadAllCharts(true).Count;
+                Debug.Log("[LumenLeap] packageTest verify info=" + info + " audioRebased=" + sameAudio + " coverRebased=" + sameCover +
+                          " audioDecoded=" + (clip != null) + " clipLength=" + (clip != null ? clip.length.ToString("0.00") : "0") +
+                          " audioErr=" + aerr + " newId=" + imp.id + " standaloneSongId=" + (imp.songId == imp.id) +
+                          " chartCount=" + countBefore + "->" + countAfter + " autoRoute=" + imp.autoRouteValid);
+                try { if (File.Exists(imp.filePath)) File.Delete(imp.filePath); } catch { }
+                try { if (File.Exists(imp.audioName)) File.Delete(imp.audioName); } catch { }
+                try { if (File.Exists(imp.jacket)) File.Delete(imp.jacket); } catch { }
+            }
+            try { File.Delete(audioCopy); File.Delete(coverCopy); } catch { }
+            SaveSystem.InvalidateChartCache();
+
+            // built-in references should stay built-in names (nothing absolute to break on another PC)
+            ChartData bi = SaveSystem.GetChart("lumen-leap-off").Clone();
+            bi.id = "qa-package-builtin-" + tag; bi.songId = bi.id; bi.songOrder = 9999;
+            string biAudio = bi.audioName, biCover = bi.jacket;
+            string pkg2 = Path.Combine(dir, "qa_builtin.llchart");
+            string em2; bool eb = ChartPackage.Export(bi, pkg2, out em2);
+            ChartData imp2; string im2; bool ib = ChartPackage.Import(pkg2, out imp2, out im2);
+            Debug.Log("[LumenLeap] packageTest builtin export=" + eb + " import=" + ib + " audioRef=" + (imp2 != null ? imp2.audioName : "") +
+                      " jacketRef=" + (imp2 != null ? imp2.jacket : "") + " expectedAudio=" + biAudio + " expectedJacket=" + biCover +
+                      " same=" + (imp2 != null && imp2.audioName == biAudio && imp2.jacket == biCover) + " msg=" + em2 + "/" + im2);
+            if (imp2 != null) { try { if (File.Exists(imp2.filePath)) File.Delete(imp2.filePath); } catch { } }
+            SaveSystem.InvalidateChartCache();
+            Debug.Log("[LumenLeap] packageTest complete");
+            yield return new WaitForSecondsRealtime(0.5f);
             Application.Quit();
         }
 

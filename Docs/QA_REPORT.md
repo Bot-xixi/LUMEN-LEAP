@@ -719,6 +719,23 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
   → next1 playRow1 lineY744 → next5 lineY496 → next13 lineY0 viewStart0 topRow13 → next14 viewStart1 topRow14 lineY0 → next15 viewStart2 topRow15。
   即 ↑ 时蓝线先逐行上升，顶行到边后网格跟随向上滚一行。截图 `Screenshots/unity_v12_scroll/`；`SelfTest 79/79`；构建 errors=0。
 
+### 8.18 反馈追加 13：本地素材目录 + `.llchart` 谱面包导出/导入（v13）
+
+- 本地目录：新增 `SaveSystem.CustomAssetsDir` = `Application.persistentDataPath/CustomAssets`（Windows: `%USERPROFILE%\AppData\LocalLow\LumenLeap Studio\鲸跃光轨\CustomAssets`），
+  按需创建且 GameApp.Start 启动时创建；ChartEditorController.CustomAssetDir 改为同一个属性，保证导入音频/曲绘真正有统一归处。
+  当前本机该文件夹已创建（测试后为空），`Charts` 仍只有用户自己的 `overclock-nebula.json`。
+- 新 `Assets/Scripts/Core/ChartPackage.cs`：`.llchart` = ZIP。Export 克隆谱面（不改当前对象），把真实存在且带路径分隔符的 custom audio/jacket 写为 `audio.<ext>/cover.<ext>`，
+  对应字段写 `package:audio.<ext>`/`package:cover.<ext>`；内置资源名原样保留；manifest `format=LumenLeapChartPackage` `version=1`。缺文件则置空并告警。
+  Import 验 manifest/version/chart.json，新 id+songId=`imported-yyyyMMdd-HHmmss-xxxx`、songOrder9000、isBuiltIn=false；把 package 音频/曲绘写入 CustomAssets 为 `<id>_song.ext/<id>_cover.ext` 并改写绝对路径；RebuildAutoRoute；SaveCustom；返回ChartData。不会覆盖已有谱。
+- UI：ChartEditor BuildTopBar 右侧重排至 1380..1896：Undo/Save/Export(导出谱面)/New/Test/Back；Handler `ExportChartPackage` → SaveChart(true) → FilePicker.SaveFile(另存为对话框) → ChartPackage.Export + SetStatus。
+  FilePicker 抽出 RunPowerShellDialog，新增 SaveFile（SaveFileDialog AddExtension/OverwritePrompt）；`--savepicktest` 实测 #32770 可见，关闭回空串正常退出。
+  ChartLibrary 右上：LibNew、LibImport（导入谱面包 .llchart）、LibBack 重新排位，LibSub 宽度1200→1000；`GameApp.ImportChartPackageFromDialog()` 验证/导入/预加载音频/ShowChartLibrary+SetChartLibraryInfo提示。
+- QA：`--packagetest=D:\github\鲸跃光轨\Logs\qa_pkg`（测试 WAV 44144B/PNG830B/克隆lumen-leap-high 85音符6板）：
+  export bytes=6982；import msg shows new imported json; verify info=True audioRebased=True coverRebased=True audioDecoded=True clipLength1.00 autoRoute=True chartCount11→12；清理后Charts恢复只有overclock-nebula.json、CustomAssets空。
+  内置谱导出导入 audioRef=song_normal jacketRef=jacket-lumen-leap same=True。ZIP namelist含 manifest/chart/audio.wav/cover.png。
+- `--shots` v13 重新跑整套：previewProbe lineY682恒定，autoRoute valid points287，autoplay完成，12张截图无异常。保留 shot_03_library/shot_04_editor 验证新按钮布局。
+- `SelfTest 79/79`；构建 errors0 warnings4 size119.2MB。文档已更新。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

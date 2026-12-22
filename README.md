@@ -247,6 +247,45 @@
 
 ---
 
+## v13 新功能：本地素材文件夹 + 可分享的谱面包 `.llchart`（含音频/曲绘/谱面信息）
+
+### 本地素材文件夹（直接可用）
+导入歌曲/曲绘后，它们会和自定义谱面一起保存在：
+
+`%USERPROFILE%\AppData\LocalLow\LumenLeap Studio\鲸跃光轨\CustomAssets\`
+
+- 游戏启动时就通过 `SaveSystem.CustomAssetsDir` 创建该文件夹（不再等到首次导入才出现）。
+- `CustomAssets` 里存的是导入的音频、曲绘的原始文件副本；`…\鲸跃光轨\Charts\*.json` 存本地自定义谱面。
+- 这些目录都在本机用户数据里，不随 git/克隆走；分享给别人用下面的 `.llchart`。
+
+### 导出谱面包
+- 制谱工坊顶部栏新增 **「导出谱面」** 按钮（在「保存」和「新建」之间）。
+- 点击后先自动保存，再用系统另存为窗口导出 **`<曲名>.llchart`**。
+- `.llchart` 其实是一个标准 ZIP，内含：
+  - `manifest.json`：`format: LumenLeapChartPackage`，`version: 1`
+  - `chart.json`：完整 `ChartData`（曲名、作者、难度、BPM、行参数、轨道、音符、长条、跳板、自动路线、说明等）
+  - `audio.<ext>`：自定义音频文件的完整字节（来自 CustomAssets 的副本）
+  - `cover.<ext>`：自定义曲绘文件的完整字节
+- 如果谱面用的是游戏内置音频/曲绘（如 `song_normal` / `jacket-lumen-leap`），包里只留资源名，不重复打包（对方游戏里本来就有）。
+
+### 别人导入即可玩
+- 制谱工坊 → 谱面库右上角新增 **「导入谱面包 .llchart」** 按钮。
+- 选一个 `.llchart` 后：`ChartPackage.Import` 读取谱面并**把包里的音频/曲绘解到导入者本机的 `CustomAssets`**，自动改写成新本机的绝对路径，
+  重新校验 `autoRoute`，保存到 `Charts`，刷新谱面库并在顶部提示成功。新谱面用独立的 `imported-时间-随机` id 与 songId，
+  **不会覆盖已有谱面**；在谱面库/选曲界面就能找到并直接试听、游玩。
+- 导入的曲绘会一起被读取；导入的音频会立刻开始异步预加载。
+
+### 实测（`--packagetest` + `--savepicktest`）
+- `qa_song.wav`（1.00s 真实 WAV）+ `qa_cover.png` 与一套 85 音符/6 跳板谱面 → 导出 `qa_roundtrip.llchart`（6.8KB）
+  → 导入后 `info=True audioRebased=True coverRebased=True audioDecoded=True clipLength=1.00 autoRoute=True`，`chartCount 11→12`；
+  log: `Logs/player_v13_packagetest.log`。ZIP 条目实测 `manifest.json, chart.json, audio.wav, cover.png`。
+- 内置资源谱面导出/导入后 `audioRef=song_normal jacketRef=jacket-lumen-leap same=True`（仍用内置资源，不写死本机路径）。
+- 系统另存为窗口实测出现：`savepicktest` 找到可见 `#32770` 窗口 `LumenLeapSaveFilePickTest`（约5.7s），关闭后返回空路径正常退出。
+- 自动化截图 `Screenshots/unity_v13_package/shot_03_library.png`（库页有「导入谱面包 .llchart」）与 `shot_04_editor.png`（顶部有「导出谱面」）确认布局无遮挡。
+- `SelfTest 79/79`，构建 `errors=0`。测试创建的临时导入谱面/素材已清理，本地 `CustomAssets` 文件夹保留。
+
+---
+
 ## v12 修复：制谱工坊上下滚动方向与下落式一致
 
 - 翻转后时间轴是「上=更晚拍、下=更早拍」，但滚轮/按钮仍沿用翻转前的映射：

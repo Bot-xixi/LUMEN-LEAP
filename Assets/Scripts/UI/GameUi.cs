@@ -395,11 +395,12 @@ namespace LumenLeap
             UiKit.AddImage(UiKit.Stretch(root, "Dim"), new Color(0.014f, 0.022f, 0.06f, 0.975f), false, true);
             UiKit.AddImage(UiKit.TL(root, "TopAccent", 0, 0, 1920, 7), Palette.Cyan, false, false);
             UiKit.LabelTL(root, "LibTitle", "制谱工坊 · 谱面库", 64, 14, 700, 58, 48, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(root, "LibSub", "C H A R T   L I B R A R Y   /   选择一张谱面开始编辑，或新建谱面（可导入歌曲与曲绘）", 68, 78, 1200, 30, 19, Palette.Cyan,
+            UiKit.LabelTL(root, "LibSub", "C H A R T   L I B R A R Y   /   选择一张谱面开始编辑，或新建谱面（可导入歌曲与曲绘）", 68, 78, 1000, 30, 19, Palette.Cyan,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             UiKit.LabelTL(root, "LibCount", "共 " + charts.Count + " 张谱面 · 内置谱面编辑并保存后会存为你的自定义版本", 68, 112, 1200, 26, 17, Palette.Muted);
             UiKit.MakeButton(root, "LibNew", "＋ 新建谱面", 1, 1, 1, 1, -70, -28, 250, 62, () => _app.NewChartFromLibrary(), BtnStyle.Primary, 25);
-            UiKit.MakeButton(root, "LibBack", "‹ 返回主菜单", 1, 1, 1, 1, -340, -34, 240, 50, () => _app.CloseChartLibrary(), BtnStyle.Ghost, 21);
+            UiKit.MakeButton(root, "LibImport", "导入谱面包 .llchart", 1, 1, 1, 1, -336, -28, 234, 62, () => _app.ImportChartPackageFromDialog(), BtnStyle.Cyan, 20);
+            UiKit.MakeButton(root, "LibBack", "‹ 返回主菜单", 1, 1, 1, 1, -582, -34, 230, 50, () => _app.CloseChartLibrary(), BtnStyle.Ghost, 21);
 
             const float viewX = 56f, viewY = 150f, viewW = 1808f, viewH = 772f, rowH = 70f;
             var view = UiKit.TL(root, "LibViewport", viewX, viewY, viewW, viewH);
@@ -446,6 +447,13 @@ namespace LumenLeap
             if (Mathf.Abs(next - _chartLibScroll) < 0.01f) return;
             _chartLibScroll = next;
             _chartLibContent.anchoredPosition = new Vector2(0f, _chartLibScroll);
+        }
+
+        public void SetChartLibraryInfo(string message, Color color)
+        {
+            if (_chartLibInfo == null) return;
+            _chartLibInfo.text = message ?? "";
+            _chartLibInfo.color = color;
         }
 
         public void ShowSongSelect(List<ChartData> charts, ChartData selected)
