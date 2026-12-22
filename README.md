@@ -247,6 +247,21 @@
 
 ---
 
+## v25 排版：主菜单按钮与标题水平对齐（等宽同边）+ 去掉标题黑色底块
+
+- **标题底块**：`Tools/generate_art.py` 的 `make_logo_and_icon()` 不再绘制 `(130,100)-(1350,472)` 的深色圆角矩形 plaque；
+  重新生成 `Assets/Resources/Art/logo.png`（1480×620）。标题、青色/红色辉光、交叉双刃、英文副标题、分隔线与「双刃音游 · 踏光而行」全部保留；`icon.png` 未变。
+  主菜单仍是深色 LeftShade 背景，去掉的是标题自身那块底板。
+- **水平对齐**：按 wordmark 可见字形范围（原图 x301..1178，显示在 48+301*720/1480≈194 到≈622）把左侧内容统一对齐到 **x194..622（宽428）**：
+  - `BuildTag` x86→194；
+  - `PlayButton` x84/w520 → x194/w428；
+  - `TutorialButton` x194/w206，`LabButton` x416/w206（两枚合起来正好194..622）；
+  - `SettingsButton` x194/w428，`QuitButton` x194/w428。
+  - 纵向位置保持 v24 的下移结果（560/662/744/822）；字号、颜色、样式不变。现在按钮的左右边缘与上方「鲸跃光轨」标题的左右边缘对齐，整体也由原来的中心344px 对上标题中心408px。
+- QA: `Logs/player_v25_qa.log`（BGM/卡片隐藏/编辑往返仍通过）；`Screenshots/unity_v25_menu_align/v22_01_main_menu_opening_theme.png`；`SelfTest PASS 83/83`，构建 errors=0。
+
+---
+
 ## v24 排版：主菜单左侧按键整体下移 170px，填补卡片移除后的下方留白
 
 - v23 删除左下歌曲卡片后，主菜单左侧按钮堆叠在 390–706px，下方剩余约370px 空白、显得头重脚轻。

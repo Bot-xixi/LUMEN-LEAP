@@ -834,6 +834,11 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 
 - GameUi.ShowMainMenu only y anchored positions changed: Play -390→-560, Tutorial/Lab -492→-662, Settings -574→-744, Quit -652→-822 (shift +170). Button widths/styles and all v22/v23 features unchanged. Screenshot unity_v24_menu_centered/v22_01... shows button group centered in left region below title; QA player_v24_qa.log still songCard=False howto=False BGM playing, afterBack SongSelect etc. selftest83/83 errors0.
 
+### 8.31 反馈追加 25：主菜单按钮与标题对齐 + 去掉标题底块（v25）
+
+- Tools/generate_art.py: remove dark rounded plaque drawing in make_logo_and_icon; regenerate logo.png only (icon unchanged). New logo has transparent-free area with glow/text/blades but no dark rounded rectangle. 
+- GameUi ShowMainMenu: BuildTag x194; Play x194 y560 w428; Tutorial x194 y662 w206; Lab x416 y662 w206; Settings x194 y744 w428; Quit x194 y822 w428. Wordmark glyph bbox original301..1178 /1480 scaled to720 => display194..622; buttons now same left/right extents. v24 y positions unchanged. QA v25 log menu BGM still playing, no card/HowTo; selftest83/83 errors0. Screenshot unity_v25_menu_align.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

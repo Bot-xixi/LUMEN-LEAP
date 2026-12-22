@@ -109,20 +109,21 @@ namespace LumenLeap
             var logo = UiKit.TL(root, "Logo", 48, 18, 720, 302);
             UiKit.AddImage(logo, Color.white, false, false, ArtLib.Spr("logo"));
 
-            UiKit.LabelTL(root, "BuildTag", "ORIGINAL RHYTHM RUNNER   /   v1.0", 86, 337, 560, 28, 18, Palette.Cyan,
+            // v25: align the tag + button stack with the visible 420px-wide wordmark (x194..622).
+            UiKit.LabelTL(root, "BuildTag", "ORIGINAL RHYTHM RUNNER   /   v1.0", 194, 337, 560, 28, 18, Palette.Cyan,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
 
-            // v24: with the old bottom song card gone, center the button stack in the space below the title block.
-            UiKit.MakeButton(root, "PlayButton", "选曲 / 开始演奏   ▶", 0, 1, 0, 1, 84, -560, 520, 86,
+            // v24/v25: centered below the title block horizontally, with both button edges on the wordmark edges.
+            UiKit.MakeButton(root, "PlayButton", "选曲 / 开始演奏   ▶", 0, 1, 0, 1, 194, -560, 428, 86,
                 () => _app.OpenSongSelect(), BtnStyle.Primary, 33);
-            UiKit.MakeButton(root, "TutorialButton", "新手教程", 0, 1, 0, 1, 84, -662, 252, 68,
+            UiKit.MakeButton(root, "TutorialButton", "新手教程", 0, 1, 0, 1, 194, -662, 206, 68,
                 () => _app.OpenTutorial(), BtnStyle.Secondary, 27);
-            UiKit.MakeButton(root, "LabButton", "制谱工坊", 0, 1, 0, 1, 352, -662, 252, 68,
+            UiKit.MakeButton(root, "LabButton", "制谱工坊", 0, 1, 0, 1, 416, -662, 206, 68,
                 () => _app.OpenChartLibrary(), BtnStyle.Secondary, 27);
             // v22: 玩法说明内置在新手教程里，主菜单不再单独放入口；设置占满这一行。
-            UiKit.MakeButton(root, "SettingsButton", "设置", 0, 1, 0, 1, 84, -744, 520, 64,
+            UiKit.MakeButton(root, "SettingsButton", "设置", 0, 1, 0, 1, 194, -744, 428, 64,
                 () => _app.OpenSettings(), BtnStyle.Ghost, 26);
-            UiKit.MakeButton(root, "QuitButton", "退出游戏", 0, 1, 0, 1, 84, -822, 520, 54,
+            UiKit.MakeButton(root, "QuitButton", "退出游戏", 0, 1, 0, 1, 194, -822, 428, 54,
                 () => _app.QuitGame(), BtnStyle.Ghost, 22);
 
             // v23: the bottom-left "当前曲目 / NOW SELECTED" card is intentionally not shown on the main menu.

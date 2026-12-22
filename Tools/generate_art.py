@@ -1317,9 +1317,9 @@ def make_logo_and_icon():
     img.alpha_composite(bloom)
     img.alpha_composite(bloom)
     img.alpha_composite(strokes)
-    # dark plaque behind the text for contrast
+    # v25: no dark plaque behind the wordmark. The main menu already has a dark left shade;
+    # the title keeps its cyan glow, drop shadow, crossed blades and subtitle lines on transparency.
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((130 * S, 100 * S, 1350 * S, 472 * S), radius=62 * S, fill=(6, 11, 36, 226), outline=(99, 128, 230, 115), width=4 * S)
 
     f_cn = ImageFont.truetype(FONT_CN, 206 * S)
     f_en = ImageFont.truetype(FONT_EN, 68 * S)
