@@ -197,8 +197,7 @@ namespace LumenLeap
         private AudioClip _metronomeClip;
 
         // ---------- Autoplay bot (validation / demo capture) ----------
-        private struct AutoTarget { public float beat; public float lane; public string kind; }
-        private readonly List<AutoTarget> _autoTargets = new List<AutoTarget>();
+                private readonly List<AutoRoutePoint> _autoTargets = new List<AutoRoutePoint>();
         private int _autoTargetIndex;
 
         // ==================================================================
@@ -287,7 +286,7 @@ namespace LumenLeap
             BuildWorld(startRow);
             BuildPlayer();
             SetupAudio();
-            BuildAutoTargets();
+            BuildAutoRoutePoints();
 
             _lastCountdownPhase = -1;
             _audioStarted = false;
@@ -323,7 +322,8 @@ namespace LumenLeap
                 _running = false;
                 _beat = _startBeat;
                 _chartTime = _startSec;
-                _countdownLeft = 4f * _spb;
+            // v9: a relaxed 3-2-1-GO countdown — one full second per number, independent of chart BPM
+            _countdownLeft = 4f;
             }
 
             // v2: the very first camera pose IS the running pose (no sway, no cut at GO).
@@ -495,10 +495,21 @@ namespace LumenLeap
                         new Vector2(1.94f, 1.94f * _runMul));
                     if (kind == 'D') ArtLib.TopQuad(root.transform, "DropMark", ArtLib.TileFace("D"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
                     if (kind == 'X') ArtLib.TopQuad(root.transform, "ShiftMark", ArtLib.TileFace("X"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
+                    float slideDir = 0f;
+                    if (kind == 'X')
+                    {
+                        // v9: only slide toward an empty neighbouring lane; if both neighbours are solid the tile
+                        // just wobbles in place (no overlap with any existing tile).
+                        bool leftFree = lane > 0 && (mask & (1 << (lane - 1))) == 0;
+                        bool rightFree = lane < ChartData.MaxLanes - 1 && (mask & (1 << (lane + 1))) == 0;
+                        if (leftFree && rightFree) slideDir = lane >= ChartData.CenterLane ? 1f : -1f;
+                        else if (leftFree) slideDir = -1f;
+                        else if (rightFree) slideDir = 1f;
+                    }
                     var tv = new TileView
                     {
                         go = root, tr = root.transform, row = r, lane = lane, kind = kind, basePos = basePos,
-                        seed = r * 0.731f + lane * 1.913f
+                        seed = r * 0.731f + lane * 1.913f, slideDir = slideDir
                     };
                     _tiles.Add(tv);
                     _tileMap[r * 11 + lane] = tv;
@@ -522,7 +533,7 @@ namespace LumenLeap
                         var halo = ArtLib.AddSpriteChild(root.transform, "PadHalo", "glow_soft",
                             new Color(1f, 0.82f, 0.36f, 0.42f), new Vector3(0f, 0.08f, 0f), 2.9f, 8, ArtLib.GlowMat("glow_soft"));
                         halo.transform.localScale = new Vector3(2.9f, 1.8f, 1f);
-                        float padReveal = Chart.id == "tutorial-basic" ? 45f : 0f;
+                        float padReveal = Chart.id == "tutorial-basic" ? 38f : 0f;
                         _padVisuals.Add(new PadVisual
                         {
                             index = _padVisuals.Count, data = padList.Find(p => p.lane == lane), row = r, lane = lane,
@@ -717,52 +728,151 @@ namespace LumenLeap
         // Autoplay targets
         // ==================================================================
 
-        private void BuildAutoTargets()
+        private void BuildAutoRoutePoints()
         {
             _autoTargets.Clear();
             _autoTargetIndex = 0;
             if (!IsAutoplay) return;
-            var temp = new List<AutoTarget>();
-            for (int i = 0; i < _noteViews.Count; i++)
+            if (Chart.autoRoute != null && Chart.autoRoute.Length > 0)
             {
-                var n = _noteViews[i].data;
-                if (n.height < 1.9f && n.beat >= _startBeat - 0.001f)
-                    temp.Add(new AutoTarget { beat = n.beat, lane = n.lane, kind = "note" });
-            }
-            if (Chart.holds != null)
-                for (int i = 0; i < Chart.holds.Length; i++)
+                for (int i = 0; i < Chart.autoRoute.Length; i++)
                 {
-                    var h = Chart.holds[i];
-                    if (h == null || h.beat < _startBeat - 0.001f) continue;
-                    temp.Add(new AutoTarget { beat = h.beat, lane = h.lane, kind = "hold" });
-                    temp.Add(new AutoTarget { beat = h.beat + h.lengthBeats, lane = h.lane, kind = "hold-end" });
+                    var p = Chart.autoRoute[i];
+                    if (p != null && p.beat >= _startBeat - 0.001f)
+                        _autoTargets.Add(new AutoRoutePoint { beat = p.beat, lane = p.lane, kind = p.kind });
                 }
-            for (int i = 0; i < _padVisuals.Count; i++)
-            {
-                var p = _padVisuals[i].data;
-                float center = p.beat + _rowStep * 0.5f;
-                if (center < _startBeat - 0.001f) continue;
-                temp.Add(new AutoTarget { beat = center, lane = p.lane, kind = "pad" });
-                temp.Add(new AutoTarget { beat = center + _jumpAir, lane = p.lane, kind = "land" });
             }
-            // Tutorial autoplay guide (dev QA only): steer around the two missing-side sections, then return to centre.
-            if (Chart.id == "tutorial-basic")
-            {
-                temp.Add(new AutoTarget { beat = 1f, lane = 7, kind = "tut-guide" });
-                temp.Add(new AutoTarget { beat = 21.9f, lane = 7, kind = "tut-guide" });
-                temp.Add(new AutoTarget { beat = 24f, lane = 4, kind = "tut-guide" });
-                temp.Add(new AutoTarget { beat = 31.8f, lane = 4, kind = "tut-guide" });
-                temp.Add(new AutoTarget { beat = 34f, lane = 5, kind = "tut-guide" });
-            }
-            temp.Sort((a, b) => a.beat.CompareTo(b.beat));
-            for (int i = 0; i < temp.Count; i++)
-            {
-                if (_autoTargets.Count == 0 || Mathf.Abs(_autoTargets[_autoTargets.Count - 1].beat - temp[i].beat) > 0.0005f ||
-                    _autoTargets[_autoTargets.Count - 1].lane != temp[i].lane)
-                    _autoTargets.Add(temp[i]);
-            }
+            // Authored route first; a dynamic fallback keeps old/dev charts playable until they are validated & saved.
+            if (_autoTargets.Count == 0) _autoTargets.AddRange(BuildAutoRoute(Chart, _startBeat));
         }
 
+        /// <summary>Deterministic waypoint route used by the automatic player (from notes, holds and jump pads).</summary>
+        public static List<AutoRoutePoint> BuildAutoRoute(ChartData chart, float startBeat = 0f)
+        {
+            var temp = new List<AutoRoutePoint>();
+            if (chart == null) return temp;
+            if (chart.notes != null)
+                for (int i = 0; i < chart.notes.Length; i++)
+                {
+                    var n = chart.notes[i];
+                    if (n != null && n.height < 1.9f && n.beat >= startBeat - 0.001f)
+                        temp.Add(new AutoRoutePoint { beat = n.beat, lane = n.lane, kind = "note" });
+                }
+            if (chart.holds != null)
+                for (int i = 0; i < chart.holds.Length; i++)
+                {
+                    var h = chart.holds[i];
+                    if (h == null || h.beat < startBeat - 0.001f) continue;
+                    temp.Add(new AutoRoutePoint { beat = h.beat, lane = h.lane, kind = "hold" });
+                    temp.Add(new AutoRoutePoint { beat = h.beat + h.lengthBeats, lane = h.lane, kind = "hold-end" });
+                }
+            if (chart.pads != null)
+                for (int i = 0; i < chart.pads.Length; i++)
+                {
+                    var p = chart.pads[i];
+                    if (p == null) continue;
+                    float center = p.beat + chart.rowStepBeats * 0.5f;
+                    if (center < startBeat - 0.001f) continue;
+                    temp.Add(new AutoRoutePoint { beat = center, lane = p.lane, kind = "pad" });
+                    temp.Add(new AutoRoutePoint { beat = center + chart.jumpAirBeats, lane = p.lane, kind = "land" });
+                }
+            // Tutorial guides: reach the right-most safe lane before the left-side hole, then return to the centre.
+            if (chart.id == "tutorial-basic")
+            {
+                temp.Add(new AutoRoutePoint { beat = 1f, lane = 7, kind = "tut-guide" });
+                temp.Add(new AutoRoutePoint { beat = 24.7f, lane = 7, kind = "tut-guide" }); // hold right lane until after the left hole
+                temp.Add(new AutoRoutePoint { beat = 25.4f, lane = 5, kind = "tut-guide" }); // after the strip ends, return to centre before the right hole
+            }
+            temp.Sort((a, b) => a.beat.CompareTo(b.beat));
+            var result = new List<AutoRoutePoint>();
+            for (int i = 0; i < temp.Count; i++)
+            {
+                if (result.Count == 0 || Mathf.Abs(result[result.Count - 1].beat - temp[i].beat) > 0.0005f ||
+                    result[result.Count - 1].lane != temp[i].lane)
+                    result.Add(temp[i]);
+            }
+            return result;
+        }
+
+        /// <summary>Re-generate the route from the current chart and store it in ChartData.</summary>
+        public static bool RebuildAutoRoute(ChartData chart, out string error)
+        {
+            if (chart == null) { error = "没有谱面"; return false; }
+            chart.autoRoute = BuildAutoRoute(chart, 0f).ToArray();
+            return ValidateAutoRoute(chart, out error);
+        }
+
+        /// <summary>Fixed-step simulation of the autoplay movement: fails if the route would hit a void tile, leave the track, or land in a void after a pad jump.</summary>
+        public static bool ValidateAutoRoute(ChartData chart, out string error)
+        {
+            error = "";
+            if (chart == null) { error = "没有谱面"; return false; }
+            var route = chart.autoRoute;
+            if (route == null || route.Length == 0) { error = "没有自动路线"; return false; }
+            float spb = Mathf.Max(0.05f, chart.SecondsPerBeat);
+            float rowStep = Mathf.Max(0.01f, chart.rowStepBeats);
+            float jumpAir = Mathf.Max(0.01f, chart.jumpAirBeats);
+            float speed = GameConstants.BaseMoveSpeed * 1.2f; // same fixed speed the autoplay uses
+            float dt = 1f / 240f;
+            float beatStep = dt / spb;
+            float x = 0f;
+            int[] lanePref = { 5, 4, 6, 3, 7, 2, 8, 1, 9, 0, 10 };
+            int row0 = chart.RowOfBeat(0f);
+            int mask0 = chart.MaskAtRow(row0);
+            bool foundLane = false;
+            for (int k = 0; k < lanePref.Length; k++)
+                if (lanePref[k] >= chart.LaneMin && lanePref[k] <= chart.LaneMax && (mask0 & (1 << lanePref[k])) != 0) { x = LaneCenterX(lanePref[k]); foundLane = true; break; }
+            if (!foundLane) { error = "起点没有可站立的地砖"; return false; }
+            bool inAir = false;
+            float jumpEnd = 0f;
+            float prevBeat = 0f;
+            int ti = 0;
+            bool[] padsHit = new bool[chart.pads != null ? chart.pads.Length : 0];
+            float length = Mathf.Max(rowStep, chart.lengthBeats);
+            for (float beat = 0f; beat <= length + 0.0001f; beat += beatStep)
+            {
+                while (ti < route.Length && route[ti].beat < beat - 0.02f) ti++;
+                float desired = ti < route.Length ? LaneCenterX(route[ti].lane) : LaneCenterX(ChartData.CenterLane);
+                x = Mathf.MoveTowards(x, desired, speed * dt);
+                if (!inAir && chart.pads != null)
+                {
+                    for (int i = 0; i < chart.pads.Length; i++)
+                    {
+                        var p = chart.pads[i];
+                        if (p == null || padsHit[i]) continue;
+                        float center = p.beat + rowStep * 0.5f;
+                        if (prevBeat < center - 0.0001f && beat >= center - 0.0001f && Mathf.Abs(x - LaneCenterX(p.lane)) <= 1.94f * 1.2f * 0.5f)
+                        {
+                            padsHit[i] = true;
+                            inAir = true;
+                            jumpEnd = center + jumpAir;
+                        }
+                    }
+                }
+                prevBeat = beat;
+                int row = chart.RowOfBeat(beat);
+                int nearest = Mathf.Clamp(Mathf.RoundToInt(x / ChartData.LaneWidth + ChartData.CenterLane), chart.LaneMin, chart.LaneMax);
+                float off = ChartData.LaneWidth;
+                bool outOfTrack = x < LaneCenterX(chart.LaneMin) - off - 0.0001f || x > LaneCenterX(chart.LaneMax) + off + 0.0001f;
+                if (inAir)
+                {
+                    if (beat >= jumpEnd - 0.0001f)
+                    {
+                        inAir = false;
+                        if (outOfTrack) { error = "第 " + beat.ToString("0.00") + " 拍：跳板落点滑出光轨"; return false; }
+                        if (!chart.HasTile(row, nearest)) { error = "第 " + beat.ToString("0.00") + " 拍：跳板落到虚空（轨道 " + (nearest + 1) + "）"; return false; }
+                    }
+                }
+                else
+                {
+                    if (outOfTrack) { error = "第 " + beat.ToString("0.00") + " 拍：滑出光轨边缘"; return false; }
+                    if (!chart.HasTile(row, nearest)) { error = "第 " + beat.ToString("0.00") + " 拍：路线会踩入虚空（轨道 " + (nearest + 1) + "）"; return false; }
+                }
+            }
+            chart.autoRouteValid = true;
+            chart.autoRouteError = "";
+            return true;
+        }
         // ==================================================================
         // Frame update
         // ==================================================================
@@ -838,7 +948,7 @@ namespace LumenLeap
             UpdateTutorialCollapse();
 
             // ---- lateral input ----
-            float moveSpeed = GameConstants.BaseMoveSpeed * _settings.sensitivity;
+            float moveSpeed = GameConstants.BaseMoveSpeed * (IsAutoplay ? 1.2f : _settings.sensitivity);
             if (IsAutoplay)
             {
                 while (_autoTargetIndex < _autoTargets.Count && _autoTargets[_autoTargetIndex].beat < _beat - 0.02f) _autoTargetIndex++;
@@ -1063,7 +1173,7 @@ namespace LumenLeap
         private void UpdateCountdown(float dt)
         {
             _countdownLeft = Mathf.Max(0f, _countdownLeft - dt);
-            float remaining = _countdownLeft / _spb;
+            float remaining = _countdownLeft;
             if (remaining > 0f)
             {
                 int phase = Mathf.Clamp(Mathf.FloorToInt(remaining - 0.0001f), 0, 3);
@@ -1366,7 +1476,7 @@ namespace LumenLeap
             _fx.SpawnFinishConfetti(center);
             _app.Audio.PlaySfx("sfx_start", 0.8f);
             var res = BuildResult(true, false, "");
-            res.newBest = SaveSystem.RecordBest(res);
+            res.newBest = (IsTestMode || IsAutoplay) ? false : SaveSystem.RecordBest(res); // auto-play / test runs never enter the best-score records
             _pendingResult = res;
             _resultSent = false;
         }
@@ -1377,7 +1487,7 @@ namespace LumenLeap
             int score = V2Score();
             var res = new ResultData
             {
-                chart = Chart, finished = finished, failed = failed, failReason = reason, isTest = IsTestMode,
+                chart = Chart, finished = finished, failed = failed, failReason = reason, isTest = IsTestMode, isAutoplay = IsAutoplay,
                 score = score, accuracy = acc, maxCombo = _maxCombo, perfect = _perfect, great = _great,
                 good = _good, bad = _bad, miss = _miss, totalNotes = _totalNotes,
                 fullCombo = finished && _maxCombo == _totalNotes && _miss == 0 && _bad == 0,
@@ -1547,11 +1657,11 @@ namespace LumenLeap
         private float TutorialRevealBeat(float beat)
         {
             if (Chart.id != "tutorial-basic") return 0f;
-            if (beat < 80f) return 68f;    // blue-note practice (intro caption 62..68)
-            if (beat < 90f) return 82f;    // red-note practice (intro 76..82)
-            if (beat < 105f) return 97f;   // chord practice (intro 90..96)
-            if (beat < 122f) return beat;  // holds 111 / 115: appear when their own hold walk-through starts
-            return 127f;                   // mixed finale (intro 122..127)
+            if (beat < 80f) return 66f;    // blue-note practice (intro caption 61..66)
+            if (beat < 90f) return 80f;    // red-note practice (intro 75..80)
+            if (beat < 105f) return 95f;   // chord practice (intro 90..95)
+            if (beat < 124f) return 110f;  // holds 114 / 118 (intro 105..110)
+            return 128f;                   // mixed finale (intro 124..128)
         }
 
         /// <summary>v7 tutorial: the terrain is full until the subtitle has been readable; then the two hole strips
@@ -1559,17 +1669,17 @@ namespace LumenLeap
         private void UpdateTutorialCollapse()
         {
             if (Chart.id != "tutorial-basic") return;
-            if (!_tutTilesCollapse1 && _beat >= 16f)
+            if (!_tutTilesCollapse1 && _beat >= 13f)
             {
                 _tutTilesCollapse1 = true;
-                CollapseTutorialTiles(32, 44, 3, 5);   // left three columns
-                if (GameApp.DevDiag) Debug.Log("[LumenLeap] tutorialCollapse beat=16 rows32..43 lanes3..5");
+                CollapseTutorialTiles(38, 50, 3, 5);   // left three columns; the runner reaches this strip at beat 19
+                if (GameApp.DevDiag) Debug.Log("[LumenLeap] tutorialCollapse beat=13 rows38..49 lanes3..5");
             }
-            if (!_tutTilesCollapse2 && _beat >= 26f)
+            if (!_tutTilesCollapse2 && _beat >= 23f)
             {
                 _tutTilesCollapse2 = true;
-                CollapseTutorialTiles(52, 64, 6, 7);   // right two columns
-                if (GameApp.DevDiag) Debug.Log("[LumenLeap] tutorialCollapse beat=26 rows52..63 lanes6..7");
+                CollapseTutorialTiles(58, 70, 6, 7);   // right two columns; the runner reaches this strip at beat 29
+                if (GameApp.DevDiag) Debug.Log("[LumenLeap] tutorialCollapse beat=23 rows58..69 lanes6..7");
             }
         }
 

@@ -21,6 +21,7 @@ namespace LumenLeap
         public Vector3 vel;
         public Vector3 angular;
         public float seed;
+        public float slideDir;    // v9: only slide into an empty neighbouring lane (never overlap an existing tile)
 
         public void Trigger()
         {
@@ -53,8 +54,8 @@ namespace LumenLeap
                 }
                 else if (kind == 'X')
                 {
-                    // horizontal slider: a short warning shake, then it glides left/right in place
-                    tr.localPosition = basePos + new Vector3(Mathf.Sin(timer * 84f + seed * 9f) * 0.10f, 0f, 0f);
+                    // horizontal slider: a short warning shake (inside the 0.06 gap, so it never overlaps neighbours)
+                    tr.localPosition = basePos + new Vector3(Mathf.Sin(timer * 84f + seed * 9f) * 0.024f, 0f, 0f);
                     tr.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(timer * 70f + seed) * 3.0f);
                     if (timer >= 0.12f)
                     {
@@ -94,9 +95,9 @@ namespace LumenLeap
             }
             else if (kind == 'X')
             {
-                // v5: slide left and right around the original spot for ~1.8s, then slip away.
+                // v9: slide ONLY toward an empty neighbouring lane (slideDir = -1/+1), never across/over an existing tile.
                 float t = moveTimer;
-                float dx = Mathf.Sin(t * 4.8f + seed) * 2.0f;   // one lane width either side
+                float dx = slideDir == 0f ? 0f : slideDir * (1f - Mathf.Cos(t * 4.8f));   // 0..2 units, one empty lane
                 tr.localPosition = basePos + new Vector3(dx, 0f, 0f);
                 tr.localRotation = Quaternion.identity;
                 tr.localScale = baseScale * Mathf.Lerp(1f, 0.62f, Mathf.Clamp01(t / 1.8f));

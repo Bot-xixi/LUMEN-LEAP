@@ -14,6 +14,7 @@ namespace LumenLeap
         Paused,
         Result,
         ChartEditor,
+        ChartLibrary,
         SettingsOverlay,
         HowToOverlay
     }
@@ -86,6 +87,10 @@ namespace LumenLeap
         public float difficultyValue = 0f;
         public string jacket = "";
         public int songOrder = 0;
+        // v9: saved autoplay route (chart-authored waypoints) + the result of the last path validation
+        public AutoRoutePoint[] autoRoute = new AutoRoutePoint[0];
+        public bool autoRouteValid = false;
+        public string autoRouteError = "";
 
         [NonSerialized] public bool isBuiltIn;
         [NonSerialized] public string filePath;
@@ -330,12 +335,22 @@ namespace LumenLeap
         public string SlashRedKey => controlMode == 2 ? slashRedC : slashRed;
     }
 
+    /// <summary>A waypoint of the pre-designed autoplay path: at this beat the runner should head for this lane.</summary>
+    [Serializable]
+    public class AutoRoutePoint
+    {
+        public float beat;
+        public int lane;
+        public string kind = "path";
+    }
+
     public class ResultData
     {
         public ChartData chart;
         public bool failed;
         public bool finished;
         public bool isTest;
+        public bool isAutoplay;
         public string failReason = "";
         public int score;
         public float accuracy; // 0..1

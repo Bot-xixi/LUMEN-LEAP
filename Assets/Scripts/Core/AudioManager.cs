@@ -1,5 +1,9 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace LumenLeap
 {
@@ -38,9 +42,55 @@ namespace LumenLeap
             if (string.IsNullOrEmpty(name)) return null;
             AudioClip c;
             if (_clips.TryGetValue(name, out c)) return c;
+            if (IsFileAudio(name)) return null; // custom files are preloaded asynchronously
             c = Resources.Load<AudioClip>("Audio/" + name);
             _clips[name] = c;
             return c;
+        }
+
+        public static bool IsFileAudio(string name)
+        {
+            return !string.IsNullOrEmpty(name) && File.Exists(name) && (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0 || name.IndexOf(':') >= 0);
+        }
+
+        public bool HasClip(string name) { AudioClip c; return !string.IsNullOrEmpty(name) && _clips.TryGetValue(name, out c) && c != null; }
+
+        /// <summary>v9: import a user song file (mp3 / ogg / wav) as an AudioClip and cache it under its absolute path.</summary>
+        public IEnumerator LoadAudioFileRoutine(string path, Action<AudioClip, string> done = null)
+        {
+            if (HasClip(path)) { if (done != null) done(_clips[path], null); yield break; }
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            {
+                if (done != null) done(null, "找不到音频文件");
+                yield break;
+            }
+            string ext = (Path.GetExtension(path) ?? "").ToLowerInvariant();
+            AudioType type = ext == ".mp3" ? AudioType.MPEG : (ext == ".ogg" ? AudioType.OGGVORBIS : (ext == ".wav" ? AudioType.WAV : AudioType.UNKNOWN));
+            if (type == AudioType.UNKNOWN)
+            {
+                if (done != null) done(null, "仅支持 MP3 / OGG / WAV 歌曲");
+                yield break;
+            }
+            string uri;
+            try { uri = new Uri(Path.GetFullPath(path)).AbsoluteUri; }
+            catch { uri = "file:///" + path.Replace("\\", "/"); }
+            using (var req = UnityWebRequestMultimedia.GetAudioClip(uri, type))
+            {
+                yield return req.SendWebRequest();
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    if (done != null) done(null, req.error);
+                    yield break;
+                }
+                var clip = DownloadHandlerAudioClip.GetContent(req);
+                if (clip == null)
+                {
+                    if (done != null) done(null, "无法解码这个音频文件");
+                    yield break;
+                }
+                _clips[path] = clip;
+                if (done != null) done(clip, null);
+            }
         }
 
         public void PlayPreview(ChartData chart, bool restartIfSame = false)

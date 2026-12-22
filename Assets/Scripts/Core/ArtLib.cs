@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -73,6 +74,27 @@ namespace LumenLeap
         {
             Sprite s;
             if (_sprites.TryGetValue(name, out s)) return s;
+            if (!string.IsNullOrEmpty(name) && (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0))
+            {
+                // v9: custom jacket imported from a user image file (absolute path stored in ChartData.jacket)
+                if (!File.Exists(name)) return null;
+                try
+                {
+                    var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                    if (!tex.LoadImage(File.ReadAllBytes(name))) return null;
+                    tex.filterMode = FilterMode.Bilinear;
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                    s.name = name;
+                    _sprites[name] = s;
+                    return s;
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("ArtLib: custom jacket failed: " + e.Message);
+                    return null;
+                }
+            }
             var t = Tex(name);
             if (t == null) return null;
             s = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);

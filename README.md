@@ -154,6 +154,58 @@
 
 ---
 
+## v9 追加（本轮：倒计时 / 设置 / 结算 / 教程节奏 / 防重叠平移 / 谱面库与导入 / 试听平滑滚动 / Autoplay）
+
+- **进入曲子后的倒计时放慢**：`RunnerGame` 的 3-2-1-GO 不再用 `4×单拍时间`（150 BPM 时只有 1.6 秒）；
+  现在固定为 **每秒一跳**（`_countdownLeft=4f`，3 / 2 / 1 / GO 各 1 秒），与谱面 BPM 无关。`--shots` 的 `shot_08_countdown.png` 可见“3”。
+- **设置页键位说明图清楚**：删掉 A/B/C/D 混在一行的长列表。模式按钮下改为**当前模式**动态说明
+  （如「当前 C：键盘 A/D 移动 · J/L 挥刃（独立键位） · 下方只显示当前模式使用的键位」）；
+  key 区标成「移动键位 · A / C 键盘移动共用」「挥砍键位 · C 模式（独立键位）」；B 显示自己的 Q/E 套，
+  D 显示“无需配置键盘键位”；切换模式会立刻重绘对应键位。截图 `Screenshots/unity_v9/shot_07_settings.png`。
+- **结算界面全屏重做**：`ShowResult` 改为 1920×1080 满屏深色布局（无居中卡片、无舞台透视干扰）：
+  - 左侧 420×420 曲绘 + 曲名/作者 + 难度数值/难度名 pill；全屏上显示 headline、分数、最大连击与大字评级圈。
+  - **不再显示准确率百分比、连击分、音符总数、命中多少块等**；统计区只有「最大连击」和
+    同一排的五张判定卡：**PERFECT / GREAT / GOOD / BAD / MISS**（只写名字与数量，不带百分比）。
+  - 仍按规则着色：V+ 蓝；全连非 AP 紫；其它白。右下角操作按钮 [再来一次 / 选择曲目 / 主菜单]，试玩则为 [返回制谱器…]。
+  - 新增 `ResultData.isAutoplay`；结算给 Autoplay 标注「AUTOPLAY · 自动演示 · 成绩不保存」，试玩标注仍显示。
+- **教程节奏（先读→提前塌陷→再躲）**：
+  - 8..13 拍讲解地形；**13 拍**左侧开始塌陷（早于角色 19 拍到达 6 拍 ≈2.8 秒）；18..23 读右半边预告；**23 拍**右侧塌陷（29 拍到）；
+    塌陷仍是真实下坠翻转特效。日志：`tutorialCollapse beat=13 rows38..49 lanes3..5` / `beat=23 rows58..69 lanes6..7`。
+  - 重排全部练习段，让配置在说明读完后提前出现：跳板 38 揭示（45 才到）；蓝 66→69；红 80→83；双押 95→98；长条 110→114/118；综合 128→131。
+    蓝块 69/71/73/75、红块 83/85/87/89、双押 98/100/102、长条 114(2拍)/118(2.5拍)、综合 131双押/133蓝/134.5红/136长条1.5拍；字幕 24 段重新对齐 0..140。
+  - 教程自动路线 guide 更新为：1拍车道7 → 24.7拍仍7 → 25.4拍回中（左洞24.5拍结束、右洞29拍开始），tutorial 仍 21/21 全 Perfect V+。
+- **平移砖不再与现有地砖重叠**：`TileView` 增加 `slideDir`；`RunnerGame.BuildWorld` 根据该行左右邻居 mask 决定：
+  只有一侧为空（虚空）时才向那一侧滑（0..2 格，`1-cos` 往返），两侧都有地砖时原地只抖动（0.024，小于 0.06 间隙）不滑动；抖动幅度也不再越过砖缝。
+  教程里的 X 砖放在边界外空白侧（lane3 向左 lane2、lane7 向右 lane8）。编辑器工具说明同步更新。
+- **制谱工坊先进谱面库**：主菜单「制谱工坊」和选曲页「制谱工坊 · 谱面库」都调用 `OpenChartLibrary()`（新增 `AppState.ChartLibrary`）：
+  - 全屏谱面库列出 `SaveSystem.LoadAllCharts(true)` 的全部谱面（11 张内置 + 自定义；每行显示曲名/副标题/难度/BPM/光块/跳板/来源）。
+  - 点击任意整行 → `EditChartFromLibrary` 进入编辑器；右上「＋ 新建谱面」→ `NewChartFromLibrary` 用空白谱面进编辑器；滚轮/返回；编辑器「返回」现在回到谱面库。
+  - 截图 `Screenshots/unity_v9/shot_03_library.png`；编辑器 `shot_04_editor.png` 可见新的导入按钮与路线检查。
+- **导入歌曲 / 曲绘**：编辑器左栏 StatsBox 底部新增「导入歌曲…」「导入曲绘…」按钮（导入后变「更换…」）。
+  - `FilePicker.OpenFile`（Win32 `GetOpenFileName`）选择 MP3/OGG/WAV 或 PNG/JPG；复制到 `persistentDataPath/CustomAssets`。
+  - 歌曲：`AudioManager.LoadAudioFileRoutine` 用 `UnityWebRequestMultimedia` 异步解码并缓存到 `_clips[绝对路径]`；`ChartData.audioName=路径`、`sourceBpm=bpm`、
+    `lengthBeats` 自动扩展到整首歌（不缩短已有内容）。启动时 `PreloadCustomAudio` 预载自定义音频；加载界面也会等音频读完。
+    （因此加了 `Assets/csc.rsp` 明确引用 UnityWebRequest/Audio 模块——本机 Unity 路径 `D:/Unity/2022.3.56f1/...`，换机重建时需同步改此处。）
+  - 曲绘：复制图片后 `ArtLib.Spr(path)` 新增按绝对路径从文件读图并缓存；`ChartData.jacket=路径`，选曲/结算/曲绘显示都会用新图。
+- **试听：蓝线固定、网格匀速平滑下落**：编辑器 `RedrawGrid` 多画一行并在预览时用 `_previewFrac` 对 `_gridVisuals` 做分数像素偏移；
+  `SetPreviewScroll(beat)` 让当前拍稳定落在从下数第 2 行的固定蓝色横线上（y=682 设计像素），不再按整行跳、也不再金线。`_gridContent` 加 RectMask2D 裁切。
+  实测两次探针（`Logs/player_v9_shots.log`）：beat=0.77 时 lineY=682.0、viewStart=-1、frac=.547、gridY=-33.9；
+  beat=2.05 时 lineY=682.0、viewStart=2、frac=.096、gridY=-5.9 → 蓝线不动、网格持续向下滚动。截图 `shot_05/06_editor_preview_*.png`。
+- **选曲页 Autoplay 按钮**：在「制谱工坊 · 谱面库」与「开始演奏」之间新增「▶ Autoplay」（蓝色），点后走同一 3 秒加载→游玩。
+  自动路线存进 `ChartData.autoRoute`（`AutoRoutePoint{beat,lane,kind}`，另存 `autoRouteValid/autoRouteError`）；
+  `RunnerGame.BuildAutoRoute` 根据音符/长条/跳板生成路线点，`RebuildAutoRoute` 保存，`ValidateAutoRoute` 以 1/240s 步长、固定速度 12u/s 模拟移动并逐帧检查
+  地砖支撑/边缘/跳板落点，能报出“第 X 拍路线会踩入虚空（轨道 N）”；编辑器「试玩与测试」右侧新增「路线检查」按钮，保存时也自动生成并校验路线。
+  自动演示时 `IsAutoplay` 分支独占移动与击打（鼠标/键盘的移动与挥刃分支全部跳过），`RetryRun` 延续上次的自动标志；
+  结算 `isAutoplay=true`，`SaveSystem.RecordBest` 直接拒绝写入 → **不保存任何成绩**。
+  实测：`AutoplaySelected()` on `lumen-leap-off` → `autoRoute valid chart=lumen-leap-off points=50` → loading → `isAutoplay=True` → 44/44 Perfect、1,000,000、V+；
+  `shots bestBefore=1000000 ... bestAfter=1000000`（记录未改），selftest 另有“自动成绩不写入”断言。
+- **验证**：`Logs/player_v9_selftest.log` → **SelfTest PASS 79/79**（76 + 全部谱面路线校验、虚空拒绝、Autoplay 不写入 3 条；另把第一颗教程音符改为 69 拍的断言）。
+  `Logs/player_v9_shots.log` 全程无桌面输入：预览探针、路线校验、Autoplay 加载与 44 连全 Perfect、新结算截图、`auto shots complete`。
+  新截图：`Screenshots/unity_v9/`（12 张：menu/songselect/library/editor/preview×2/settings/countdown/hold/gameplay×2/result）
+  与 `Screenshots/unity_v9_tutorial/`（25 张，新节奏、塌陷提前、居中字幕）。
+
+---
+
 ## 立即运行（Unity v2）
 
 - 双击根目录的 **`鲸跃光轨.lnk`** 或 **`LumenLeap.lnk`**（两个快捷方式现在都指向 Unity v2 播放器）。
@@ -165,7 +217,7 @@
 | Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
 | Unity 版本 | ✅ 本机 **Unity 2022.3.56f1c1**，`BuildWindows.bat` 重建成功（`Logs/build.log`: `Build result: Succeeded \| errors=0`） |
 | 可执行文件 | ✅ `Build\Windows\LumenLeap.exe`（随工程 `Build/Windows/` 一并交付） |
-| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `76/76`；真实鼠标键盘操作验收（见「验证摘要」） |
+| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `79/79`；真实鼠标键盘操作验收（见「验证摘要」） |
 | 制谱工坊 | ✅ 动态 5–11 列网格、左右扩列、普通笔刷、蓝/红长条笔刷、试听、F5 试玩、保存/导出 |
 | 自动化玩法验收 | ✅ Unity 实窗 Autoplay、`--selftest`、真实窗口输入测试（日志见 `Logs/player_v2_*.log`） |
 
@@ -250,7 +302,7 @@
 
 ## 验证摘要
 
-- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v8_selftest.log` → `SelfTest PASS 76/76`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色 + 切歌难度保持）。
+- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v9_selftest.log` → `SelfTest PASS 79/79`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色 + 切歌难度保持 + 自动路线校验 + Autoplay 不写入）。
 - **最终 Build 的 11 张难度谱面实窗 Autoplay**（1536×864 窗口；全部 1,000,000 / 全 Perfect / Full Combo / V+；`Logs/v4_autoplay_summary.txt`）：
 
 | 谱面 id | 难度 | 难度值 | 光块+长条 | Perfect | 评级 |

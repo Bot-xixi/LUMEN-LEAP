@@ -21,7 +21,11 @@ namespace LumenLeap
         private float _songMaxScroll = 0f;
         private RectTransform _songListContent;
         private Text _songScrollLabel;
+        private Text _songNotice;
         private List<SongGroupView> _songGroupsView;
+        private RectTransform _chartLibContent;
+        private float _chartLibScroll, _chartLibMaxScroll;
+        private Text _chartLibInfo;
         // ---- ~3s loading animation between song select and gameplay ----
         private RectTransform _loadingFill, _loadingSpin;
         private CanvasGroup _loadingGroup;
@@ -113,7 +117,7 @@ namespace LumenLeap
             UiKit.MakeButton(root, "TutorialButton", "新手教程", 0, 1, 0, 1, 84, -492, 252, 68,
                 () => _app.OpenTutorial(), BtnStyle.Secondary, 27);
             UiKit.MakeButton(root, "LabButton", "制谱工坊", 0, 1, 0, 1, 352, -492, 252, 68,
-                () => _app.OpenEditorForSelected(), BtnStyle.Secondary, 27);
+                () => _app.OpenChartLibrary(), BtnStyle.Secondary, 27);
             UiKit.MakeButton(root, "HowToButton", "玩法说明", 0, 1, 0, 1, 84, -574, 252, 64,
                 () => _app.OpenHowTo(), BtnStyle.Ghost, 26);
             UiKit.MakeButton(root, "SettingsButton", "设置", 0, 1, 0, 1, 352, -574, 252, 64,
@@ -377,6 +381,73 @@ namespace LumenLeap
             if (_loadingSpin != null) _loadingSpin.localRotation = Quaternion.Euler(0f, 0f, -p * 540f);
         }
 
+        // ==================================================================
+        // v9: chart library — all charts first, pick one to edit, or create new
+        // ==================================================================
+
+        public void ShowChartLibrary(List<ChartData> charts)
+        {
+            ClearScreen();
+            ClearOverlay();
+            _hud.Hide();
+            if (charts == null) charts = new List<ChartData>();
+            var root = UiKit.Stretch(_screenRoot, "ChartLibrary");
+            UiKit.AddImage(UiKit.Stretch(root, "Dim"), new Color(0.014f, 0.022f, 0.06f, 0.975f), false, true);
+            UiKit.AddImage(UiKit.TL(root, "TopAccent", 0, 0, 1920, 7), Palette.Cyan, false, false);
+            UiKit.LabelTL(root, "LibTitle", "制谱工坊 · 谱面库", 64, 14, 700, 58, 48, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.LabelTL(root, "LibSub", "C H A R T   L I B R A R Y   /   选择一张谱面开始编辑，或新建谱面（可导入歌曲与曲绘）", 68, 78, 1200, 30, 19, Palette.Cyan,
+                TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            UiKit.LabelTL(root, "LibCount", "共 " + charts.Count + " 张谱面 · 内置谱面编辑并保存后会存为你的自定义版本", 68, 112, 1200, 26, 17, Palette.Muted);
+            UiKit.MakeButton(root, "LibNew", "＋ 新建谱面", 1, 1, 1, 1, -70, -28, 250, 62, () => _app.NewChartFromLibrary(), BtnStyle.Primary, 25);
+            UiKit.MakeButton(root, "LibBack", "‹ 返回主菜单", 1, 1, 1, 1, -340, -34, 240, 50, () => _app.CloseChartLibrary(), BtnStyle.Ghost, 21);
+
+            const float viewX = 56f, viewY = 150f, viewW = 1808f, viewH = 772f, rowH = 70f;
+            var view = UiKit.TL(root, "LibViewport", viewX, viewY, viewW, viewH);
+            view.gameObject.AddComponent<RectMask2D>();
+            var content = UiKit.TL(view, "LibContent", 0f, 0f, viewW, Mathf.Max(viewH, charts.Count * rowH));
+            _chartLibContent = content;
+            _chartLibScroll = 0f;
+            _chartLibMaxScroll = Mathf.Max(0f, charts.Count * rowH - viewH);
+            for (int i = 0; i < charts.Count; i++)
+            {
+                var c = charts[i];
+                if (c == null) continue;
+                Color accent = GameConstants.Hex(string.IsNullOrEmpty(c.colorHex) ? "#3EDCFF" : c.colorHex);
+                var row = UiKit.TL(content, "LibRow_" + i, 4f, i * rowH + 4f, viewW - 20f, 62f);
+                var rowBg = UiKit.Round(row, new Color(0.043f, 0.067f, 0.155f, 0.98f), true);
+                UiKit.AddOutline(row, new Color(accent.r * 0.55f, accent.g * 0.55f, accent.b * 0.55f, 0.72f));
+                UiKit.LabelTL(row, "Idx", (i + 1).ToString("00"), 18, 14, 44, 32, 20, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+                var tt = UiKit.LabelTL(row, "Title", c.title, 72, 4, 520, 30, 24, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+                tt.resizeTextForBestFit = true; tt.resizeTextMinSize = 16; tt.resizeTextMaxSize = 24;
+                UiKit.LabelTL(row, "Sub", string.IsNullOrEmpty(c.subtitle) ? "ORIGINAL TRACK" : c.subtitle, 72, 34, 520, 18, 12, accent, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+                UiKit.LabelTL(row, "Diff", c.difficulty + "  " + c.difficultyValue.ToString("0.0"), 620, 13, 150, 36, 23, accent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+                UiKit.LabelTL(row, "Bpm", Mathf.RoundToInt(c.bpm) + " BPM", 790, 14, 140, 34, 22, Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+                int nn = (c.notes != null ? c.notes.Length : 0) + (c.holds != null ? c.holds.Length : 0);
+                UiKit.LabelTL(row, "Stats", "光块 " + nn + "  ·  跳板 " + (c.pads != null ? c.pads.Length : 0) + "  ·  " + c.LaneCount + " 列", 950, 14, 340, 34, 20, Palette.Muted);
+                UiKit.LabelTL(row, "Origin", c.isBuiltIn ? "内置谱面" : "自定义谱面", 1310, 14, 170, 34, 20, c.isBuiltIn ? Palette.Dim : Palette.Gold);
+                UiKit.LabelTR(row, "EditTag", "编辑  ▸", 24, 14, 170, 34, 23, accent, TextAnchor.MiddleRight, FontStyle.Bold);
+                var btn = row.gameObject.AddComponent<Button>();
+                btn.targetGraphic = rowBg;
+                btn.transition = Selectable.Transition.None;
+                btn.navigation = new Navigation { mode = Navigation.Mode.None };
+                ChartData picked = c;
+                btn.onClick.AddListener(() => _app.EditChartFromLibrary(picked));
+                var fx = row.gameObject.AddComponent<UiButtonFx>();
+                fx.Bind(btn, rowBg, new Color(0.043f, 0.067f, 0.155f, 0.98f));
+            }
+            _chartLibInfo = UiKit.LabelTL(root, "LibHint", "滚轮浏览全部谱面 · 点击整行选择并编辑 · 「新建谱面」会打开一个空白谱面", 64, 936, 1000, 28, 18, Palette.Dim);
+            UiKit.LabelTL(root, "LibScrollNote", "滚动位置 0 / " + Mathf.RoundToInt(_chartLibMaxScroll) + " px", 1200, 936, 700, 28, 17, Palette.Dim, TextAnchor.MiddleRight, FontStyle.Normal, false, ArtLib.FontNum);
+        }
+
+        public void ScrollChartLibrary(float delta)
+        {
+            if (_chartLibContent == null) return;
+            float next = Mathf.Clamp(_chartLibScroll + delta, 0f, _chartLibMaxScroll);
+            if (Mathf.Abs(next - _chartLibScroll) < 0.01f) return;
+            _chartLibScroll = next;
+            _chartLibContent.anchoredPosition = new Vector2(0f, _chartLibScroll);
+        }
+
         public void ShowSongSelect(List<ChartData> charts, ChartData selected)
         {
             ClearScreen();
@@ -528,11 +599,21 @@ namespace LumenLeap
             // ---- bottom corners ----
             UiKit.MakeButton(root, "BackMenu", "‹  返回主菜单", 0, 0, 0, 0, 60, 32, 240, 64,
                 () => _app.ReturnToMenu(), BtnStyle.Ghost, 24);
-            UiKit.MakeButton(root, "StartSelected", "开始演奏   ▶", 1, 0, 1, 0, -60, 32, 380, 78,
-                () => _app.PlaySelected(), BtnStyle.Primary, 33);
-            UiKit.MakeButton(root, "EditSelected", "在制谱工坊中编辑", 1, 0, 1, 0, -460, 34, 270, 70,
-                () => _app.OpenEditorForSelected(), BtnStyle.Secondary, 23);
-            UiKit.LabelTL(root, "HotkeyHint", "选择曲目 / 难度后可立即开始 · Enter 开始演奏 · Esc 返回", 390, 1008, 700, 34, 17, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            UiKit.MakeButton(root, "StartSelected", "开始演奏   ▶", 1, 0, 1, 0, -60, 32, 330, 78,
+                () => _app.PlaySelected(), BtnStyle.Primary, 31);
+            UiKit.MakeButton(root, "AutoplaySelected", "▶  Autoplay", 1, 0, 1, 0, -404, 36, 210, 70,
+                () => _app.AutoplaySelected(), BtnStyle.Cyan, 25);
+            UiKit.MakeButton(root, "EditSelected", "制谱工坊 · 谱面库", 1, 0, 1, 0, -628, 34, 250, 70,
+                () => _app.OpenChartLibrary(), BtnStyle.Secondary, 21);
+            UiKit.LabelTL(root, "HotkeyHint", "选择曲目 / 难度后可立即开始 · Enter 开始演奏 · Esc 返回", 300, 998, 620, 26, 16, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            _songNotice = UiKit.LabelTL(root, "SongNotice", "", 300, 1030, 680, 26, 16, Palette.Red, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+        }
+
+        public void SetSongSelectNotice(string message, Color color)
+        {
+            if (_songNotice == null) return;
+            _songNotice.text = message ?? "";
+            _songNotice.color = color;
         }
         public void ShowSettings()
         {
@@ -588,7 +669,12 @@ namespace LumenLeap
                 UiKit.MakeButton(panel, "Mode" + mi, modeLabels[mi], 0, 1, 0, 1, 252 + mi * 194, -642, 188, 44,
                     () => SetControlMode(captured), s.controlMode == mi ? BtnStyle.Cyan : BtnStyle.Secondary, 18);
             }
-            UiKit.LabelTL(panel, "ModeHint", "A 键移+鼠刃 ｜ B 鼠移+键刃（Q/E） ｜ C 双键盘默认 A/D + J/L ｜ D 鼠移+鼠刃 · 灵敏度四模式通用", 58, 688, 964, 24, 17, Palette.Muted);
+            string modeNow;
+            if (s.controlMode == 0) modeNow = "当前 A：键盘移动 · 鼠标左右键挥刃";
+            else if (s.controlMode == 1) modeNow = "当前 B：鼠标左右移动 · " + MoveKeys.Label(MoveKeys.Parse(s.slashBlue, KeyCode.None)) + " / " + MoveKeys.Label(MoveKeys.Parse(s.slashRed, KeyCode.None)) + " 挥刃（独立键位）";
+            else if (s.controlMode == 2) modeNow = "当前 C：键盘 " + MoveKeys.Label(MoveKeys.Parse(s.leftKey1, KeyCode.None)) + "/" + MoveKeys.Label(MoveKeys.Parse(s.rightKey1, KeyCode.None)) + " 移动 · " + MoveKeys.Label(MoveKeys.Parse(s.slashBlueC, KeyCode.None)) + " / " + MoveKeys.Label(MoveKeys.Parse(s.slashRedC, KeyCode.None)) + " 挥刃（独立键位）";
+            else modeNow = "当前 D：鼠标左右移动 · 鼠标左右键挥刃";
+            UiKit.LabelTL(panel, "ModeHint", modeNow + "  ·  下方只显示当前模式使用的键位", 58, 688, 964, 24, 17, Palette.Cyan);
 
             // ---- key slots shown only for the selected mode's keyboard-controlled parts ----
             UiKit.LabelTL(panel, "KeyBindHint", "点击键位后按新键 · Esc 取消 · Backspace 清除 · 重复键互换", 500, 712, 520, 24, 16, Palette.Muted, TextAnchor.MiddleRight);
@@ -598,7 +684,7 @@ namespace LumenLeap
             float keyY = 712f;
             if (needMoveKeys)
             {
-                UiKit.LabelTL(panel, "KeyBindLabel", "移动键位（键盘移动）", 58, keyY, 360, 26, 22, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiKit.LabelTL(panel, "KeyBindLabel", "移动键位 · A / C 键盘移动共用", 58, keyY, 420, 26, 22, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
                 for (int i = 0; i < 4; i++)
                 {
                     int captured = i;
@@ -610,7 +696,8 @@ namespace LumenLeap
             }
             if (needSlashKeys)
             {
-                UiKit.LabelTL(panel, "SlashBindLabel", "挥砍键位（键盘挥刃）", 58, keyY, 400, 26, 22, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+                string slashOwner = s.controlMode == 2 ? "C 模式（独立键位）" : "B 模式（独立键位）";
+                UiKit.LabelTL(panel, "SlashBindLabel", "挥砍键位 · " + slashOwner, 58, keyY, 460, 26, 22, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
                 for (int i = 4; i < 6; i++)
                 {
                     int captured = i;
@@ -1074,101 +1161,96 @@ namespace LumenLeap
             _hud.Hide();
             var root = UiKit.Stretch(_screenRoot, "Result");
             var dim = UiKit.Stretch(root, "Dim");
-            UiKit.AddImage(dim, new Color(0.008f, 0.012f, 0.04f, 0.84f), false, true);
+            UiKit.AddImage(dim, new Color(0.008f, 0.014f, 0.045f, 1f), false, true);
             Color accent = r.failed ? Palette.Red : GameConstants.Hex(r.chart.colorHex);
             Color rankCol = RankColor(r.RankLetter, r.fullCombo);
-            var panel = UiKit.Center(root, "ResultPanel", 0, 0, 1200, 858);
-            UiKit.Round(panel, new Color(0.05f, 0.075f, 0.17f, 0.995f), true);
-            UiKit.AddOutline(panel, new Color(accent.r, accent.g, accent.b, 0.8f));
+            UiKit.AddImage(UiKit.TL(root, "TopAccent", 0, 0, 1920, 7), accent, false, false);
+            var bgGlow = UiKit.TL(root, "ResultGlow", 20, 110, 760, 760);
+            var bgGlowImg = UiKit.AddImage(bgGlow, new Color(accent.r, accent.g, accent.b, 0.10f), false, false, ArtLib.Spr("glow_soft"));
+            bgGlowImg.preserveAspect = true;
 
-            // left: rank showcase
-            var glow = UiKit.Center(panel, "RankGlow", -372, 76, 520, 520);
+            // ---- full-width header ----
+            UiKit.LabelTL(root, "ResultKicker", r.failed ? "RUN FAILED  /  本次演奏" : (r.isTest ? "PLAYTEST COMPLETE  /  试玩完成" : "STAGE CLEAR  /  演奏完成"),
+                82, 38, 760, 28, 19, accent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            string headline = r.failed ? "坠入虚空" : (r.fullCombo ? "全连通关！" : "演奏完成");
+            UiKit.LabelTL(root, "Headline", headline, 78, 62, 900, 68, 54, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            string subline = r.failed ? (r.failReason + "。别灰心，再来一次，脚步会更稳。") :
+                (r.fullCombo ? "没有一枚光块从刀尖溜走，这就是双刃的默契。" : "双刃已经记住了节拍，下一遍把每个判定都打得更漂亮。");
+            UiKit.LabelTL(root, "Subline", subline, 82, 132, 1000, 30, 21, r.failed ? new Color(1f, 0.72f, 0.8f) : Palette.Muted);
+
+            // ---- left: jacket / song / difficulty ----
+            var cover = UiKit.TL(root, "ResultCover", 88, 192, 420, 420);
+            var cimg = UiKit.AddImage(cover, Color.white, false, false, ArtLib.Spr(string.IsNullOrEmpty(r.chart.jacket) ? "logo" : r.chart.jacket));
+            cimg.preserveAspect = true;
+            UiKit.AddOutline(cover, new Color(accent.r, accent.g, accent.b, 0.85f), 3f);
+            var songTitle = UiKit.LabelTL(root, "SongTitle", r.chart.title, 90, 628, 520, 58, 42, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            songTitle.resizeTextForBestFit = true; songTitle.resizeTextMinSize = 26; songTitle.resizeTextMaxSize = 42;
+            UiKit.LabelTL(root, "SongArtist", r.chart.subtitle + "  ·  " + r.chart.artist, 92, 690, 520, 28, 19, Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            var diffPill = UiKit.TL(root, "SongDiff", 92, 734, 290, 40);
+            UiKit.Round(diffPill, new Color(accent.r * 0.32f, accent.g * 0.32f, accent.b * 0.32f, 0.98f), true);
+            UiKit.AddOutline(diffPill, new Color(accent.r, accent.g, accent.b, 0.75f));
+            UiKit.LabelCenter(diffPill, "Text", r.chart.difficulty + "  ·  " + Mathf.RoundToInt(r.chart.bpm) + " BPM", 0, 0, 280, 34, 21, accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            string badge = null; Color badgeCol = Palette.Gold;
+            if (r.isTest) { badge = "制谱工坊试玩 · 不计入最佳成绩"; badgeCol = Palette.HotPink; }
+            else if (r.isAutoplay) { badge = "AUTOPLAY · 自动演示 · 成绩不保存"; badgeCol = Palette.Cyan; }
+            else if (r.newBest) { badge = "NEW BEST  ·  新纪录"; badgeCol = Palette.Gold; }
+            else if (r.fullCombo) { badge = "FULL COMBO  ·  全连"; badgeCol = Palette.Cyan; }
+            if (!string.IsNullOrEmpty(badge))
+            {
+                var bp = UiKit.TL(root, "ResultBadge", 92, 786, 380, 36);
+                UiKit.Round(bp, new Color(badgeCol.r * 0.22f, badgeCol.g * 0.22f, badgeCol.b * 0.22f, 0.95f), true);
+                UiKit.AddOutline(bp, new Color(badgeCol.r, badgeCol.g, badgeCol.b, 0.65f));
+                UiKit.LabelCenter(bp, "Text", badge, 0, 0, 366, 30, 18, badgeCol, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            }
+
+            // ---- right: rank / score / max combo ----
+            var sep = UiKit.TL(root, "MidSep", 560, 190, 2, 640);
+            UiKit.AddImage(sep, new Color(0.29f, 0.4f, 0.68f, 0.35f), false, false);
+            UiKit.LabelTL(root, "ScoreKicker", "总 得 分   /   S C O R E", 620, 180, 600, 26, 18, Palette.Muted,
+                TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            var scoreText = UiKit.LabelTL(root, "ScoreBig", r.score.ToString("N0"), 614, 198, 820, 112, 88, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            UiKit.AddShadow(scoreText, new Color(0, 0, 0, 0.45f), 0, -5);
+            UiKit.LabelTL(root, "ComboKicker", "最大连击  /  MAX COMBO", 620, 324, 500, 28, 20, Palette.Muted);
+            UiKit.LabelTL(root, "MaxComboBig", r.maxCombo.ToString(), 618, 344, 500, 82, 68, accent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+
+            var circle = UiKit.TL(root, "RankCircle", 1510, 182, 300, 300);
+            var glow = UiKit.Center(circle, "RankGlow", 0, 0, 470, 470);
             var gImg = UiKit.AddImage(glow, new Color(rankCol.r, rankCol.g, rankCol.b, 0.16f), false, false, ArtLib.Spr("glow_soft"));
-            var circle = UiKit.Center(panel, "RankCircle", -372, 78, 292, 292);
-            UiKit.AddImage(circle, new Color(0.03f, 0.05f, 0.13f, 0.96f), false, false, ArtLib.Circle);
             var ring = UiKit.Center(circle, "RankRing", 0, 0, 300, 300);
             UiKit.AddImage(ring, rankCol, false, false, ArtLib.CircleOutline);
             var ring2 = UiKit.Center(circle, "RankRing2", 0, 0, 262, 262);
             UiKit.AddImage(ring2, new Color(rankCol.r, rankCol.g, rankCol.b, 0.32f), false, false, ArtLib.CircleOutline);
-            var rankText = UiKit.LabelCenter(circle, "Rank", r.RankLetter, 0, 0, 280, 270, 206, rankCol, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            var rankText = UiKit.LabelCenter(circle, "Rank", r.RankLetter, 0, 0, 280, 270, 200, rankCol, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
             UiKit.AddShadow(rankText, new Color(0, 0, 0, 0.5f), 0, -7);
-            UiKit.LabelCenter(panel, "RankCaption", r.failed ? "本次评级  /  RANK" : "评级  /  RANK", -372, -98, 340, 28, 20, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
-            var songTitle = UiKit.LabelAt(panel, "SongTitle", r.chart.title, 0.5f, 0.5f, 0.5f, 0.5f, -372, -160, 380, 48, 34, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UiKit.LabelCenter(panel, "SongArtist", r.chart.subtitle + "  ·  " + r.chart.artist, -372, -200, 390, 30, 18, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
-            UiKit.Pill(panel, "SongDiff", r.chart.difficulty + "  ·  " + Mathf.RoundToInt(r.chart.bpm) + " BPM", 0.5f, 0.5f, 0.5f, 0.5f, -372, -248, 228, 38, accent, 20);
+            UiKit.LabelTL(root, "RankCaption", r.failed ? "本次评级  /  RANK" : "评级  /  RANK", 1520, 148, 280, 26, 19, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
+
+            // ---- counts: PERFECT / GREAT / GOOD / BAD / MISS in one single row (no percentages) ----
+            string[] jl = { "PERFECT", "GREAT", "GOOD", "BAD", "MISS" };
+            int[] jv = { r.perfect, r.great, r.good, r.bad, r.miss };
+            Color[] jc = { Palette.Gold, Palette.Cyan, new Color(0.88f, 0.92f, 1f), new Color(1f, 0.72f, 0.42f), new Color(1f, 0.43f, 0.53f) };
+            for (int i = 0; i < 5; i++)
+            {
+                var card = UiKit.TL(root, "JudgeCard_" + jl[i], 620f + i * 243f, 486f, 224f, 142f);
+                UiKit.Round(card, new Color(0.028f, 0.046f, 0.115f, 0.9f), false);
+                UiKit.AddOutline(card, new Color(jc[i].r * 0.46f, jc[i].g * 0.46f, jc[i].b * 0.46f, 0.62f));
+                UiKit.LabelTL(card, "Lbl", jl[i], 12, 16, 200, 30, 24, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+                UiKit.LabelTL(card, "Val", jv[i].ToString(), 12, 50, 200, 76, 60, jc[i], TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            }
+
+            // ---- bottom actions ----
             if (r.isTest)
             {
-                UiKit.Pill(panel, "TestTag", "制谱工坊试玩 · 不计入最佳成绩", 0.5f, 0.5f, 0.5f, 0.5f, -372, -304, 340, 36, Palette.HotPink, 18);
-            }
-            else if (r.newBest)
-            {
-                UiKit.Pill(panel, "NewBest", "NEW BEST  ·  新纪录", 0.5f, 0.5f, 0.5f, 0.5f, -372, -304, 248, 38, Palette.Gold, 20);
-            }
-            else if (r.fullCombo)
-            {
-                UiKit.Pill(panel, "Fc", "FULL COMBO  ·  全连", 0.5f, 0.5f, 0.5f, 0.5f, -372, -304, 248, 38, Palette.Cyan, 20);
-            }
-
-            // separator
-            var sep = UiKit.TL(panel, "MidSep", 420, 48, 2, 760);
-            UiKit.AddImage(sep, new Color(0.29f, 0.4f, 0.68f, 0.35f), false, false);
-
-            // right: header
-            UiKit.LabelTL(panel, "ResultKicker", r.failed ? "RUN FAILED  /  本次演奏" : (r.isTest ? "PLAYTEST COMPLETE  /  试玩完成" : "STAGE CLEAR  /  演奏完成"), 470, 34, 660, 28, 19, accent,
-                TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            string headline = r.failed ? "坠入虚空" : (r.fullCombo ? "全连通关！" : "演奏完成");
-            UiKit.LabelTL(panel, "Headline", headline, 468, 60, 500, 68, 50, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            string subline = r.failed ? (r.failReason + "。别灰心，再来一次，脚步会更稳。") :
-                (r.fullCombo ? "没有一枚光块从刀尖溜走，这就是双刃的默契。" : "双刃已经记住了节拍，下一遍瞄准更高的准确率。");
-            UiKit.LabelTL(panel, "Subline", subline, 470, 128, 680, 30, 21, r.failed ? new Color(1f, 0.72f, 0.8f) : Palette.Muted);
-
-            // score
-            UiKit.LabelTL(panel, "ScoreKicker", "总 得 分   /   S C O R E", 470, 174, 480, 26, 18, Palette.Muted,
-                TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-            var scoreText = UiKit.LabelTL(panel, "ScoreBig", r.score.ToString("N0"), 466, 196, 680, 98, 80, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            UiKit.AddShadow(scoreText, new Color(0, 0, 0, 0.45f), 0, -5);
-            UiKit.LabelTR(panel, "AccBig", "准确率  " + (r.accuracy * 100f).ToString("0.00") + "%", 40, 222, 300, 42, 28, accent, TextAnchor.MiddleRight, FontStyle.Bold);
-            UiKit.LabelTR(panel, "MaxComboTop", "最大连击  " + r.maxCombo, 40, 264, 300, 30, 21, Palette.Muted, TextAnchor.MiddleRight);
-
-            // stat tiles (v2: 3 columns — P/GREAT/GOOD, BAD/MISS/NOTES — then max combo / combo score)
-            float sx = 466f, sy = 318f;
-            AddResultStat(panel, "PERFECT · 100%", r.perfect.ToString(), sx, sy, 214, 90, Palette.Gold);
-            AddResultStat(panel, "GREAT · 80%", r.great.ToString(), sx + 226, sy, 214, 90, Palette.Cyan);
-            AddResultStat(panel, "GOOD · 65%", r.good.ToString(), sx + 452, sy, 214, 90, new Color(0.86f, 0.9f, 1f));
-            AddResultStat(panel, "BAD · 0%", r.bad.ToString(), sx, sy + 100, 214, 90, new Color(1f, 0.72f, 0.42f));
-            AddResultStat(panel, "MISS · 0%", r.miss.ToString(), sx + 226, sy + 100, 214, 90, new Color(1f, 0.43f, 0.53f));
-            AddResultStat(panel, "音符总数 / NOTES", r.totalNotes.ToString(), sx + 452, sy + 100, 214, 90, Palette.Muted);
-            int comboScore = Mathf.RoundToInt(50000f * r.maxCombo / Mathf.Max(1, r.totalNotes));
-            AddResultStat(panel, "最大连击 / MAX COMBO", r.maxCombo.ToString(), sx, sy + 200, 330, 90, Palette.Muted);
-            AddResultStat(panel, "连击分 / COMBO SCORE", comboScore.ToString("N0") + " / 50,000", sx + 340, sy + 200, 330, 90, accent);
-
-            // commentary box
-            var msg = UiKit.TL(panel, "MessageBox", 466, 656, 686, 66);
-            UiKit.Round(msg, new Color(0.028f, 0.046f, 0.115f, 0.8f), false);
-            UiKit.AddOutline(msg, new Color(accent.r * 0.5f, accent.g * 0.5f, accent.b * 0.5f, 0.6f));
-            string msgText;
-            if (r.failed) msgText = "已命中 " + (r.perfect + r.great + r.good) + " 枚光块 · 掉入虚空前连击 " + r.maxCombo + " · 再试一次即可把落点记牢。";
-            else if (r.fullCombo) msgText = r.perfect == r.totalNotes
-                ? "全连达成！" + r.totalNotes + " 枚光块全部 Perfect，双刃合一，无懈可击。"
-                : "全连达成！" + r.totalNotes + " 枚光块全部命中。试着把 Perfect 比例再推高一点。";
-            else msgText = "命中 " + (r.perfect + r.great + r.good) + " / " + r.totalNotes + " 枚光块，其中 BAD " + r.bad + "、MISS " + r.miss + "。BAD 与 MISS 准确率记 0。";
-            UiKit.LabelTL(msg, "Text", msgText, 18, 15, 650, 36, 21, new Color(0.8f, 0.86f, 0.97f));
-
-            // buttons
-            if (r.isTest)
-            {
-                UiKit.MakeButton(panel, "BackToEditor", "返回制谱器", 1, 1, 1, 1, -704, -756, 224, 68, () => _app.ReturnToEditor(), BtnStyle.Primary, 26);
-                UiKit.MakeButton(panel, "RetryTest", "再试一次", 1, 1, 1, 1, -466, -756, 222, 68, () => _app.RetryRun(), BtnStyle.Secondary, 25);
-                UiKit.MakeButton(panel, "TestToMenu", "主菜单", 1, 1, 1, 1, -242, -760, 200, 62, () => _app.ReturnToMenu(), BtnStyle.Ghost, 23);
+                UiKit.MakeButton(root, "BackToEditor", "返回制谱器", 1, 0, 1, 0, -60f, 32f, 250f, 68f, () => _app.ReturnToEditor(), BtnStyle.Primary, 27);
+                UiKit.MakeButton(root, "RetryTest", "再试一次", 1, 0, 1, 0, -326f, 32f, 240f, 68f, () => _app.RetryRun(), BtnStyle.Secondary, 25);
+                UiKit.MakeButton(root, "TestToMenu", "主菜单", 1, 0, 1, 0, -582f, 32f, 200f, 68f, () => _app.ReturnToMenu(), BtnStyle.Ghost, 23);
             }
             else
             {
-                UiKit.MakeButton(panel, "Retry", "再来一次", 1, 1, 1, 1, -704, -756, 224, 68, () => _app.RetryRun(), BtnStyle.Primary, 27);
-                UiKit.MakeButton(panel, "BackSelect", "选择曲目", 1, 1, 1, 1, -466, -756, 222, 68, () => _app.ReturnToSongSelect(), BtnStyle.Secondary, 26);
-                UiKit.MakeButton(panel, "BackMenu", "主菜单", 1, 1, 1, 1, -242, -760, 200, 62, () => _app.ReturnToMenu(), BtnStyle.Ghost, 23);
+                UiKit.MakeButton(root, "Retry", "再来一次", 1, 0, 1, 0, -60f, 32f, 250f, 68f, () => _app.RetryRun(), BtnStyle.Primary, 27);
+                UiKit.MakeButton(root, "BackSelect", "选择曲目", 1, 0, 1, 0, -326f, 32f, 240f, 68f, () => _app.ReturnToSongSelect(), BtnStyle.Secondary, 26);
+                UiKit.MakeButton(root, "BackMenu", "主菜单", 1, 0, 1, 0, -582f, 32f, 200f, 68f, () => _app.ReturnToMenu(), BtnStyle.Ghost, 23);
             }
         }
-
         private void AddResultStat(RectTransform panel, string label, string value, float x, float y, float w, float h, Color accent)
         {
             var rt = UiKit.TL(panel, "Stat_" + label, x, y, w, h);

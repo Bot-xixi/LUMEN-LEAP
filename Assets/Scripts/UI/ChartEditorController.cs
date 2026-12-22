@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Collections;
+using System.IO;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -35,7 +37,7 @@ namespace LumenLeap
             "变成飞天砖：跑过之后会旋转升入星海。",
             "放置 1 拍长的蓝色长条：按住左键并留在该列直到尾端；松手或移开会 MISS。只记 1 个音符。",
             "放置 1 拍长的红色长条：按住右键并留在该列直到尾端；松手或移开会 MISS。只记 1 个音符。",
-            "平移砖：跑过之后会在原地左右来回平移约 1.8 秒，然后滑出消失（纯地形动效，不改变地砖判定）。"
+            "平移砖：跑过之后会滑向相邻的空格再回来，约 1.8 秒后消失；两侧都有地砖时原地抖动不滑动（绝不重叠，纯地形视觉）。"
         };
         private static readonly Color[] ToolColors =
         {
@@ -59,6 +61,7 @@ namespace LumenLeap
         private const float LaneColWidth = 256f;
         private const float GridTop = 56f;
         private const int EditorLaneCount = 11; // always show all 11 editable lanes (default chart only activates the middle five)
+        private const int PreviewLineRowsFromBottom = 2; // fixed blue character line 2 rows above the bottom during preview
         private const float GridViewMaxHeight = 868f;
 
         // ---- UI refs ----
@@ -68,6 +71,7 @@ namespace LumenLeap
         private InputField _titleField, _artistField;
         private Text _navTitle, _bpmText, _diffText, _countsTop, _infoStats, _zoomInfo, _positionInfo, _statusText;
         private Text _extendLeftText, _extendRightText;
+        private Text _routeBtnText, _importAudioText, _importCoverText;
         private Text _toolInfoTitle, _toolInfoDesc;
         private Image _diffBg, _diffOutline, _playheadImg;
         private UiButtonFx _diffFx;
@@ -81,6 +85,7 @@ namespace LumenLeap
         // ---- preview audio ----
         private AudioSource _previewAudio;
         private bool _previewing;
+        private float _previewFrac = 0f;   // v9: fractional row offset while the grid scrolls smoothly during preview
         private bool _previewUseMetro;
         private float _previewStartBeat;
         private float _previewStartRealtime;
@@ -254,7 +259,11 @@ namespace LumenLeap
             var statsBox = UiKit.TL(_leftPanel, "StatsBox", 16, 216, 288, 132);
             UiKit.Round(statsBox, new Color(0.026f, 0.044f, 0.115f, 0.85f), false);
             UiKit.AddOutline(statsBox, new Color(0.22f, 0.31f, 0.56f, 0.6f));
-            _infoStats = Lbl(statsBox, "Stats", "", 12, 12, 264, 110, 19, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            _infoStats = Lbl(statsBox, "Stats", "", 12, 8, 264, 76, 16, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            var importAudioBtn = Btn(statsBox, "ImportAudioButton", "导入歌曲…", 10, 86, 134, 34, ImportSong, BtnStyle.Secondary, 16);
+            _importAudioText = importAudioBtn.transform.Find("Label") != null ? importAudioBtn.transform.Find("Label").GetComponent<Text>() : null;
+            var importCoverBtn = Btn(statsBox, "ImportCoverButton", "导入曲绘…", 146, 86, 132, 34, ImportCover, BtnStyle.Secondary, 16);
+            _importCoverText = importCoverBtn.transform.Find("Label") != null ? importCoverBtn.transform.Find("Label").GetComponent<Text>() : null;
             UiKit.Separator(_leftPanel, 18, 366, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
 
             Lbl(_leftPanel, "SecScroll", "滚 动 视 图", 20, 380, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
@@ -291,6 +300,7 @@ namespace LumenLeap
             _laneHeaderRoot = UiKit.TL(_gridPanel, "LaneHeaders", 0, 0, 1120, 56);
 
             _gridContent = UiKit.TL(_gridPanel, "GridContent", 12, GridTop, GridWidth, GridHeight);
+            _gridContent.gameObject.AddComponent<RectMask2D>(); // clips the extra fractional-scroll row above the viewport
             var hit = _gridContent.gameObject.AddComponent<Image>();
             hit.color = new Color(0f, 0f, 0f, 0f);
             hit.raycastTarget = true;
@@ -353,6 +363,8 @@ namespace LumenLeap
             UiKit.Separator(_rightPanel, 18, 394, 364, new Color(0.26f, 0.36f, 0.62f, 0.4f));
 
             Lbl(_rightPanel, "SecTest", "试 玩 与 测 试", 20, 408, 240, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            var routeBtn = Btn(_rightPanel, "AutoRouteBtn", "路线检查", 260, 406, 120, 30, CheckAutoRoute, BtnStyle.Secondary, 16);
+            _routeBtnText = routeBtn.transform.Find("Label") != null ? routeBtn.transform.Find("Label").GetComponent<Text>() : null;
             Btn(_rightPanel, "TestFromHere", "▶ 从当前位置试玩  F5", 18, 442, 364, 60, StartTestPlay, BtnStyle.Primary, 26);
             Btn(_rightPanel, "TestFromStart", "从头试玩", 18, 514, 174, 46, () => { _playheadBeat = 0f; SetViewToPlayhead(); StartTestPlay(); }, BtnStyle.Secondary, 21);
             Btn(_rightPanel, "ResetCursor", "回到首拍", 204, 514, 178, 46, () => { _playheadBeat = 0f; StopPreview(false, false); SetViewToPlayhead(); UpdatePlayheadVisual(); }, BtnStyle.Ghost, 21);
@@ -395,7 +407,24 @@ namespace LumenLeap
                 _diffFx.SetBaseColor(fill);
             }
             if (_diffOutline != null) _diffOutline.color = new Color(accent.r, accent.g, accent.b, 0.85f);
+            if (_routeBtnText != null)
+                _routeBtnText.text = _chart.autoRouteValid ? "路线 ✓ 合理" : (string.IsNullOrEmpty(_chart.autoRouteError) ? "路线检查" : "路线 ✗ 有坑");
+            if (_importAudioText != null) _importAudioText.text = AudioManager.IsFileAudio(_chart.audioName) ? "更换歌曲…" : "导入歌曲…";
+            if (_importCoverText != null) _importCoverText.text = (!string.IsNullOrEmpty(_chart.jacket) && File.Exists(_chart.jacket)) ? "更换曲绘…" : "导入曲绘…";
             UpdateCounts();
+        }
+
+        private void CheckAutoRoute()
+        {
+            StopPreview(false, false);
+            string err;
+            bool ok = RunnerGame.RebuildAutoRoute(_chart, out err);
+            _chart.autoRouteValid = ok;
+            _chart.autoRouteError = ok ? "" : err;
+            _isDirty = true;
+            RefreshHeaderFields();
+            if (ok) SetStatus("自动路线校验通过：共 " + _chart.autoRoute.Length + " 个路点。自动演示会按这条既定路线移动并击打音符。", Palette.Cyan);
+            else SetStatus("自动路线不合理：" + err, Palette.Red);
         }
 
         private void UpdateCounts()
@@ -425,10 +454,9 @@ namespace LumenLeap
             if (_infoStats != null)
             {
                 float sec = _chart.lengthBeats * 60f / Mathf.Max(1f, _chart.bpm);
-                _infoStats.text = Mathf.RoundToInt(_chart.bpm) + " BPM  ·  " + _chart.difficulty + "  ·  " + sec.ToString("0.0") + " 秒\n" +
-                    "光块 " + notes + " + 长条 " + holds + " · 跳板 " + pads + "\n" +
-                    _chart.LaneCount + " 列（左扩 " + _chart.ClampedLeft + " / 右扩 " + _chart.ClampedRight + "，上限 11）\n" +
-                    "掉落 " + drop + " · 飞天 " + fly + " · 平移 " + slide + " · 空心格 " + gapCells;
+                _infoStats.text = Mathf.RoundToInt(_chart.bpm) + " BPM · " + _chart.difficulty + " · " + sec.ToString("0.0") + " 秒\n" +
+                    "光块 " + notes + " + 长条 " + holds + " · 跳板 " + pads + " · " + _chart.LaneCount + " 列（扩 " + _chart.ClampedLeft + "/" + _chart.ClampedRight + "）\n" +
+                    "掉落 " + drop + " · 飞天 " + fly + " · 平移 " + slide + " · 空心 " + gapCells;
             }
             if (_zoomInfo != null) _zoomInfo.text = "网格行高 " + Mathf.RoundToInt(_rowHeight) + " px  ·  显示 " + _visibleRows + " 行";
             if (_extendLeftText != null) _extendLeftText.text = "左扩 " + _chart.ClampedLeft + "/3";
@@ -490,7 +518,7 @@ namespace LumenLeap
             if (_gridContent == null) return;
             if (_gridVisuals != null) UiKit.DestroyChildren(_gridVisuals);
             _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
-            _viewRowStart = Mathf.Clamp(_viewRowStart, 0, MaxViewStart);
+            _viewRowStart = Mathf.Clamp(_viewRowStart, _previewing ? -PreviewLineRowsFromBottom : 0, MaxViewStart);
             _gridContent.sizeDelta = new Vector2(GridWidth, GridHeight);
             _gridInput.rect = _gridContent;
             float rowH = _rowHeight;
@@ -514,7 +542,9 @@ namespace LumenLeap
             var rulerBg = UiKit.TL(_gridVisuals, "RulerBg", 0, 0, RulerWidth, gridH);
             UiKit.AddImage(rulerBg, new Color(0.028f, 0.046f, 0.115f, 0.9f), false, false);
 
-            for (int vr = 0; vr < _visibleRows; vr++)
+            // One extra row is drawn above the viewport (negative vr). During preview the whole row grid is shifted by
+            // a fractional amount, so the blue character line stays fixed while the grid moves down at a constant speed.
+            for (int vr = -1; vr < _visibleRows; vr++)
             {
                 // v6: falling-note editor — later beats are on top, earlier beats are below.
                 // (_viewRowStart is the bottom-most / earliest visible row.)
@@ -675,6 +705,7 @@ namespace LumenLeap
 
             if (_hoverRect != null) { _hoverRect.SetAsLastSibling(); _hoverRect.gameObject.SetActive(false); }
             if (_playheadLine != null) _playheadLine.SetAsLastSibling();
+            if (_gridVisuals != null) _gridVisuals.anchoredPosition = new Vector2(0f, _previewing ? -_previewFrac * _rowHeight : 0f);
             UpdatePlayheadVisual();
             UpdateCounts();
         }
@@ -911,7 +942,7 @@ namespace LumenLeap
             {
                 EnsureTileSolid(row, lane);
                 SetFx(row, lane, 'X');
-                msg = "已设为平移砖：跑过之后会在原地左右来回平移，然后消失。";
+                msg = "已设为平移砖：只有旁边是空格时才会滑过去（不会与其他地砖重叠），约 1.8 秒后消失。";
                 msgCol = Palette.H("#5AD8C8");
             }
             else if (_tool == 9 || _tool == 10) // v2 HOLD brushes (1 beat long)
@@ -1248,15 +1279,35 @@ namespace LumenLeap
         {
             if (_playheadLine == null) return;
             // falling layout: higher beats are on top; _viewRowStart is the bottom-most visible row
-            float y = (_viewRowStart + _visibleRows - 1 - _playheadBeat / _chart.rowStepBeats) * _rowHeight;
+            float y = (_viewRowStart + _previewFrac + _visibleRows - 1 - _playheadBeat / _chart.rowStepBeats) * _rowHeight;
             bool visible = y >= -2f && y <= GridHeight + 2f;
             _playheadLine.gameObject.SetActive(visible);
             if (visible)
             {
                 _playheadLine.anchoredPosition = new Vector2(0f, -y);
-                Color c = _previewing ? Palette.Gold : Palette.Cyan;
+                Color c = Palette.Cyan; // the blue line is the character's horizontal line; it stays put while previewing
                 if (_playheadImg != null) _playheadImg.color = new Color(c.r, c.g, c.b, 0.95f);
                 _playheadLine.SetAsLastSibling();
+            }
+        }
+
+        /// <summary>v9: put the current beat on the fixed blue character line (PreviewLineRowsFromBottom from the bottom)
+        /// and split the scroll position into an integer start row + a fractional pixel offset.</summary>
+        private void SetPreviewScroll(float beat)
+        {
+            if (!_previewing) return;
+            float fRow = beat / Mathf.Max(0.0001f, _chart.rowStepBeats);
+            float desired = Mathf.Clamp(fRow - PreviewLineRowsFromBottom, -PreviewLineRowsFromBottom, MaxViewStart + 0.999f);
+            int baseStart = Mathf.FloorToInt(desired + 0.0001f);
+            float frac = Mathf.Clamp01(desired - baseStart);
+            bool changed = baseStart != _viewRowStart;
+            _viewRowStart = baseStart;
+            _previewFrac = frac;
+            if (changed) RedrawGrid();
+            else
+            {
+                if (_gridVisuals != null) _gridVisuals.anchoredPosition = new Vector2(0f, -_previewFrac * _rowHeight);
+                UpdatePlayheadVisual();
             }
         }
 
@@ -1273,11 +1324,18 @@ namespace LumenLeap
                 RecalculateNoteHeights();
                 _chart.noteCount = _chart.notes.Length + (_chart.holds != null ? _chart.holds.Length : 0);
                 _chart.padCount = _chart.pads.Length;
+                string routeErr;
+                bool routeOk = RunnerGame.RebuildAutoRoute(_chart, out routeErr);
+                _chart.autoRouteValid = routeOk;
+                _chart.autoRouteError = routeOk ? "" : routeErr;
                 string path = SaveSystem.SaveCustom(_chart);
                 _chart.isBuiltIn = false;
                 _isDirty = false;
                 RefreshHeaderFields();
-                if (!silent) SetStatus("已保存到自定义谱面：" + System.IO.Path.GetFileName(path) + "\n选曲界面会优先使用这份自定义版本。", Palette.Green);
+                if (!silent) SetStatus(routeOk
+                    ? "已保存到自定义谱面：" + System.IO.Path.GetFileName(path) + "\n自动路线校验通过（" + _chart.autoRoute.Length + " 个路点），可点选曲界面的 Autoplay 自动演示。"
+                    : "已保存：" + System.IO.Path.GetFileName(path) + "\n但自动路线不合理：" + routeErr,
+                    routeOk ? Palette.Green : Palette.Red);
                 return true;
             }
             catch (Exception e)
@@ -1287,10 +1345,114 @@ namespace LumenLeap
             }
         }
 
+        // ---------------------------------------------------------------
+        // v9: import a custom song file / jacket image into this chart
+        // ---------------------------------------------------------------
+
+        private static string SafeAssetPart(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "custom";
+            foreach (char ch in Path.GetInvalidFileNameChars()) s = s.Replace(ch, '_');
+            return s;
+        }
+
+        private string CustomAssetDir
+        {
+            get
+            {
+                string dir = Path.Combine(Application.persistentDataPath, "CustomAssets");
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                return dir;
+            }
+        }
+
+        private void ImportSong()
+        {
+            StopPreview(false, false);
+            string src = FilePicker.OpenFile("导入歌曲（MP3 / OGG / WAV）", "音频文件 (*.mp3;*.ogg;*.wav)|*.mp3;*.ogg;*.wav|所有文件|*.*|", "mp3");
+            if (string.IsNullOrEmpty(src)) return;
+            string ext = (Path.GetExtension(src) ?? "").ToLowerInvariant();
+            if (ext != ".mp3" && ext != ".ogg" && ext != ".wav")
+            {
+                SetStatus("不支持的歌曲格式：只支持 MP3 / OGG / WAV。", Palette.Red);
+                return;
+            }
+            try
+            {
+                string dest = Path.Combine(CustomAssetDir, SafeAssetPart(_chart.id) + "_song" + ext);
+                if (!string.Equals(Path.GetFullPath(src), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
+                    File.Copy(src, dest, true);
+                StartCoroutine(ImportSongRoutine(dest));
+            }
+            catch (Exception e) { SetStatus("导入歌曲失败：" + e.Message, Palette.Red); }
+        }
+
+        private IEnumerator ImportSongRoutine(string dest)
+        {
+            SetStatus("正在读取歌曲……", Palette.Gold);
+            AudioClip clip = null;
+            string err = null;
+            yield return _app.Audio.LoadAudioFileRoutine(dest, (c, e) => { clip = c; err = e; });
+            if (clip == null)
+            {
+                SetStatus("导入歌曲失败：" + (string.IsNullOrEmpty(err) ? "无法解码这个音频文件" : err), Palette.Red);
+                yield break;
+            }
+            _chart.audioName = dest;
+            _chart.sourceBpm = _chart.bpm;
+            // Extend the chart to cover the full imported recording (never shrink existing authored notes).
+            float songBeats = clip.length * _chart.bpm / 60f;
+            float rounded = Mathf.Max(_chart.rowStepBeats * 4f, Mathf.Round(songBeats / _chart.rowStepBeats) * _chart.rowStepBeats);
+            if (rounded > _chart.lengthBeats) _chart.lengthBeats = rounded;
+            _chart.EnsureRowBuffer();
+            _isDirty = true;
+            RecalculateNoteHeights();
+            EnsureTilesForGroundNotes();
+            RefreshEverything();
+            UpdatePlayheadVisual();
+            SetStatus("已导入歌曲：" + Path.GetFileName(dest) + "（" + clip.length.ToString("0.0") + " 秒）。\nBPM 当前 " + Mathf.RoundToInt(_chart.bpm) + "；试听与试玩会直接使用原曲。", Palette.Cyan);
+        }
+
+        private void ImportCover()
+        {
+            string src = FilePicker.OpenFile("导入曲绘（PNG / JPG）", "图片文件 (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg|所有文件|*.*|", "png");
+            if (string.IsNullOrEmpty(src)) return;
+            string ext = (Path.GetExtension(src) ?? "").ToLowerInvariant();
+            if (ext != ".png" && ext != ".jpg" && ext != ".jpeg")
+            {
+                SetStatus("不支持的曲绘格式：只支持 PNG / JPG。", Palette.Red);
+                return;
+            }
+            try
+            {
+                string dest = Path.Combine(CustomAssetDir, SafeAssetPart(_chart.id) + "_cover" + ext);
+                if (!string.Equals(Path.GetFullPath(src), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
+                    File.Copy(src, dest, true);
+                var sp = ArtLib.Spr(dest);
+                if (sp == null) { SetStatus("无法读取这张图片，曲绘没有改变。", Palette.Red); return; }
+                _chart.jacket = dest;
+                _isDirty = true;
+                RefreshHeaderFields();
+                SetStatus("曲绘已导入：" + Path.GetFileName(dest) + "（" + sp.texture.width + "×" + sp.texture.height + "）。保存后选曲与结算会显示新曲绘。", Palette.Cyan);
+            }
+            catch (Exception e) { SetStatus("导入曲绘失败：" + e.Message, Palette.Red); }
+        }
+
         private void TogglePreview()
         {
             if (_previewing) StopPreview(false, false);
             else StartPreview();
+        }
+
+        // ---- internal QA hooks for the smooth preview (dev routines only) ----
+        public void DevStartPreviewForQA() { if (_active && !_previewing) StartPreview(); }
+        public void DevStopPreviewForQA() { if (_previewing) StopPreview(false, false); }
+        public string DevPreviewProbe()
+        {
+            float lineY = _playheadLine != null ? -_playheadLine.anchoredPosition.y : -1f;
+            float gridY = _gridVisuals != null ? _gridVisuals.anchoredPosition.y : 0f;
+            return "beat=" + _playheadBeat.ToString("0.00") + " lineY=" + lineY.ToString("0.0") + " viewStart=" + _viewRowStart +
+                   " frac=" + _previewFrac.ToString("0.000") + " gridY=" + gridY.ToString("0.0") + " previewing=" + _previewing;
         }
 
         private void StartPreview()
@@ -1334,7 +1496,7 @@ namespace LumenLeap
             }
             _previewing = true;
             _app.Audio.PlaySfx("sfx_click", 0.4f);
-            EnsurePlayheadInView();
+            SetPreviewScroll(_playheadBeat);
             UpdatePlayheadVisual();
             UpdatePositionInfo();
             SetStatus("正在试听 · 第 " + startBeat.ToString("0.0") + " 拍" + (_previewUseMetro ? "（节拍器）" : "（原曲）") + "。滚轮或空格停止。", Palette.Gold);
@@ -1345,9 +1507,12 @@ namespace LumenLeap
             if (_previewAudio != null) _previewAudio.Stop();
             bool was = _previewing;
             _previewing = false;
+            _previewFrac = 0f;
             if (was)
             {
                 if (resetBeatToStart || naturalEnd) _playheadBeat = _previewStartBeat;
+                _viewRowStart = Mathf.Clamp(Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats) - 1, 0, MaxViewStart);
+                RedrawGrid();
                 UpdatePlayheadVisual();
                 UpdatePositionInfo();
                 if (naturalEnd) SetStatus("试听到达曲目结尾，已回到开始位置。", Palette.Muted);
@@ -1405,13 +1570,8 @@ namespace LumenLeap
                     }
                 }
                 _playheadBeat = Mathf.Clamp(beat, 0f, _chart.lengthBeats);
-                int playRow = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
-                int desiredStart = Mathf.Clamp(playRow - 1, 0, MaxViewStart);
-                if (desiredStart != _viewRowStart)
-                {
-                    _viewRowStart = desiredStart;
-                    RedrawGrid();
-                }
+                // fixed blue character line + constant-speed fractional grid scroll
+                SetPreviewScroll(_playheadBeat);
                 UpdatePlayheadVisual();
                 UpdatePositionInfo();
                 if (ended)
@@ -1454,6 +1614,7 @@ namespace LumenLeap
             StopPreview(false, false);
             if (_isDirty) SaveChart(true);
             _app.DestroyEditorAndEnterMenu(_chart.id);
+            _app.OpenChartLibrary(); // v9: after editing, return to the all-charts library
         }
     }
 

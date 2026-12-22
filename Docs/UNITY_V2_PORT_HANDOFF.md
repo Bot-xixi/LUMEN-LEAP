@@ -213,6 +213,32 @@
 - 测后恢复 selected=overclock-nebula-high、control_mode=0、chordGlow=1。构建 errors=0 warnings=4。
 - 注意：`--v8shots` 会改变选中难度并最终停在 neon-warmup-off，跑完要改回注册表 selected。 
 
+## 追加改动 9（v9 · 用户 12:27 的 9 点）
+
+- **倒计时**：`RunnerGame` `_countdownLeft=4f` (seconds) 不再 `4*_spb`; UpdateCountdown `remaining=_countdownLeft`, phase=floor(remaining) => 3/2/1/GO each 1s.
+  DemoShots 计时改为 `4.0-.35+.5`, then `3.5`; V7Shots after loading `4.2s`.
+- **设置文案**：`GameUi.ShowSettings` ModeHint 动态 “当前 X：...” ；移动键位标签 A/C共用；挥砍标签按 B/C (独立键位)；D 无需键盘。无逻辑变更。
+- **结算**：`ShowResult` 整函数重写，fullscreen; 左侧 cover+title+diff; score/max combo; rank circle caption moved above (y148); 5 judgement cards TL x620+i243 y486 224x142；
+  移除 accuracy百分比/combo score/notes total/msg；dim alpha1；`ResultData.isAutoplay` badge priority after isTest。
+- **教程**：`GameApp.BuildTutorialChart` notes: blue69/71/73/75 red83/85/87/89 chord98/100/102 mix131(chord),133L4,134.5L6 hold114(2),118(2.5),136(1.5)；
+  captions 新窗口见 `BuildTutorialCaptions`。`RunnerGame`: collapse at13 (rows38..49 lanes3..5), at23 (rows58..69 lanes6..7); reveal 66/80/95/110/128; padReveal38;
+  tutorial guide 1→lane7,24.7→lane7,25.4→lane5; fx demo second loop rows74..79.
+  验证日志 `tutorialCollapse beat=13` & `beat=23`, tutorial V+ 21/21.
+- **平移砖**：`TileView.slideDir`；BuildWorld 按 mask 左右邻居决定；无空侧=0不动；dx=slideDir*(1-cos(t*4.8))；warn shake 0.024。说明文本已改。
+- **谱面库**：AppState.ChartLibrary; GameApp.OpenChartLibrary/EditChartFromLibrary/NewChartFromLibrary/CloseChartLibrary; Ui.ShowChartLibrary/ScrollChartLibrary(state wheel & Esc);
+  LabButton & EditSelected → OpenChartLibrary; ChartEditorController.BackToMenu → EnterMenu 后 OpenChartLibrary；`shot_03_library.png`。
+- **导入**：new Assets/Scripts/Core/FilePicker.cs (GetOpenFileName), Assets/csc.rsp (2 absolute Unity module refs D:/Unity/2022.3.56f1/...), AudioManager.LoadAudioFileRoutine/IsFileAudio/HasClip, ArtLib.Spr file path;
+  ChartEditor fields `_importAudioText/_importCoverText`; BuildLeftBar StatsBox 更小字(16)并加两个按钮 y86； `ImportSong/Routine`, `ImportCover`, `CustomAssetDir`, SafeAssetPart。
+  调用外置 file dialog 无法无桌面自动点，UI/编译/路径已验，音频解码需用户人工点“导入歌曲”验证。
+- **试听平滑**：`_previewFrac`, `PreviewLineRowsFromBottom=2`, `SetPreviewScroll(beat)`; RedrawGrid extra vr=-1 & `_gridVisuals.anchoredPosition`; clamp允许负行；SetViewToPlayhead/Ensure etc unchanged edit;
+  `UpdatePlayheadVisual` includes frac & uses Palette.Cyan; StopPreview resets frac, start row=floor(playBeat/step)-1 & Redraw; StartPreview calls SetPreviewScroll; `RectMask2D` on gridContent。
+  QA hooks `DevStartPreviewForQA/DevStopPreviewForQA/DevPreviewProbe`; logs lineY682.0 both / gridY moves。
+- **AutoPlay**：model AutoRoutePoint [Serializable] class beat/lane/kind; ChartData.autoRoute/Valid/Error; RunnerGame.BuildAutoRoute/RebuildAutoRoute/ValidateAutoRoute; BuildAutoRoutePoints (was renamed via replace) uses stored route then static fallback.
+  Fixed speed 12u/s when IsAutoplay; Remove old hardcoded tutorial guides replaced in builder. ChartEditor save rebuild+validate, button CheckAutoRoute, `_routeBtnText`.
+  GameApp.AutoplaySelected validates before starting; LoadingThenStart(chart,bool); `_lastRunAutoplay` tracked; RetryRun uses it. ResultData.isAutoplay. SaveSystem.RecordBest guards. Selftest count 79.
+- **QA**：`--shots` now covers library->editor->preview probes->settings->OpenSongSelect→AutoplaySelected→Loading→countdown→run→result; shots 12张 at unity_v9.
+  `--tutorialshots` new run screenshots unity_v9_tutorial (25); logs player_v9_* ; tests run with user's prior selected lumen-leap-off, control=2 etc left intact.
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

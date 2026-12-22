@@ -30,6 +30,7 @@ namespace LumenLeap
         private bool _playTest;
         private float _playStartBeat;
         private bool _autoPlay;
+        private bool _lastRunAutoplay;
         private bool _offsetCalibrating;
         // ---- scripted beginner lesson: timed on-screen subtitles, driven by Runner.Beat ----
         private struct TutorialCaption { public float from, to; public string step, text; }
@@ -112,6 +113,7 @@ namespace LumenLeap
                 RunSelfTest();
                 return;
             }
+            PreloadCustomAudio();
             if (!string.IsNullOrEmpty(_devLabChart))
             {
                 var c = _devLabChart == "blank" ? SaveSystem.CreateBlankChart() : SaveSystem.GetChart(_devLabChart);
@@ -244,17 +246,41 @@ namespace LumenLeap
         {
             if (State != AppState.SongSelect) return; // v4: a chart can only be started from the song-select screen
             if (SelectedChart == null) return;
-            StartCoroutine(LoadingThenStart(SelectedChart));
+            StartCoroutine(LoadingThenStart(SelectedChart, _autoPlay));
+        }
+
+        /// <summary>v9: "Autoplay" launches the chart's saved auto route. All player input is ignored and the score is not recorded.</summary>
+        public void AutoplaySelected()
+        {
+            if (State != AppState.SongSelect || SelectedChart == null) return;
+            var chart = SelectedChart;
+            string err = "";
+            bool ok;
+            if (chart.autoRoute == null || chart.autoRoute.Length == 0) ok = RunnerGame.RebuildAutoRoute(chart, out err);
+            else ok = RunnerGame.ValidateAutoRoute(chart, out err);
+            chart.autoRouteValid = ok;
+            chart.autoRouteError = ok ? "" : err;
+            if (!ok)
+            {
+                Ui.SetSongSelectNotice("自动演示不可用：" + err, new Color(1f, 0.5f, 0.6f));
+                Debug.Log("[LumenLeap] autoRoute invalid chart=" + chart.id + " reason=" + err);
+                return;
+            }
+            Ui.SetSongSelectNotice("", Color.white);
+            if (DevDiag) Debug.Log("[LumenLeap] autoRoute valid chart=" + chart.id + " points=" + chart.autoRoute.Length);
+            StartCoroutine(LoadingThenStart(chart, true));
         }
 
         /// <summary>~3s loading animation between "开始演奏" and the gameplay scene (no input during it).</summary>
-        private IEnumerator LoadingThenStart(ChartData chart)
+        private IEnumerator LoadingThenStart(ChartData chart, bool autoplay)
         {
             State = AppState.Loading;
             Audio.StopPreview();
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             Ui.ShowLoading(chart);
+            if (AudioManager.IsFileAudio(chart.audioName) && !Audio.HasClip(chart.audioName))
+                yield return Audio.LoadAudioFileRoutine(chart.audioName);
             float t = 0f;
             const float dur = 3f;
             while (t < dur)
@@ -264,7 +290,17 @@ namespace LumenLeap
                 yield return null;
             }
             Ui.UpdateLoading(1f, chart);
-            StartGame(chart, false, 0f, _autoPlay);
+            StartGame(chart, false, 0f, autoplay);
+        }
+
+        private void PreloadCustomAudio()
+        {
+            var charts = SaveSystem.LoadAllCharts();
+            for (int i = 0; i < charts.Count; i++)
+            {
+                var a = charts[i] != null ? charts[i].audioName : "";
+                if (AudioManager.IsFileAudio(a) && !Audio.HasClip(a)) StartCoroutine(Audio.LoadAudioFileRoutine(a));
+            }
         }
 
         public void OpenEditorForSelected()
@@ -273,6 +309,41 @@ namespace LumenLeap
             var copy = SelectedChart.Clone();
             copy.isBuiltIn = SelectedChart.isBuiltIn;
             EnterEditor(copy);
+        }
+
+        /// <summary>v9: the chart-lab entry shows the whole chart library first (pick any chart to edit, or create a new one).</summary>
+        public void OpenChartLibrary()
+        {
+            if (State != AppState.Menu && State != AppState.SongSelect) return;
+            if (_editor != null) { Destroy(_editor.gameObject); _editor = null; }
+            DestroyRunner();
+            EnsureStage();
+            State = AppState.ChartLibrary;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            Audio.StopPreview();
+            Ui.ClearScreen();
+            Ui.ClearOverlay();
+            Ui.HideHud();
+            Ui.ShowChartLibrary(SaveSystem.LoadAllCharts(true));
+        }
+
+        public void EditChartFromLibrary(ChartData chart)
+        {
+            if (State != AppState.ChartLibrary || chart == null) return;
+            EnterEditor(chart);
+        }
+
+        public void NewChartFromLibrary()
+        {
+            if (State != AppState.ChartLibrary) return;
+            EnterEditor(SaveSystem.CreateBlankChart());
+        }
+
+        public void CloseChartLibrary()
+        {
+            if (State != AppState.ChartLibrary) return;
+            EnterMenu();
         }
 
         public void EnterEditor(ChartData source)
@@ -341,6 +412,7 @@ namespace LumenLeap
             Audio.StopPreview();
             var go = new GameObject("RunnerGame");
             Runner = go.AddComponent<RunnerGame>();
+            _lastRunAutoplay = autoplay || _devAutoPlay;
             Runner.Initialize(this, chart, testMode, startBeat, autoplay || _devAutoPlay);
             Ui.ShowHud(Runner.Chart);
             Runner.ApplyLiveSettings();
@@ -381,7 +453,7 @@ namespace LumenLeap
             if (_playChart == null) return;
             bool test = _playTest;
             float sb = _playStartBeat;
-            StartGame(_playChart, test, sb, _autoPlay);
+            StartGame(_playChart, test, sb, _lastRunAutoplay);
         }
 
         public void ReturnToSongSelect()
@@ -568,32 +640,31 @@ namespace LumenLeap
             string blue = TutBlueAction();
             string red = TutRedAction();
             AddTutCaption(l, 0f, 4f, "新手教程 · 欢迎", "欢迎来到《鲸跃光轨》！这是会陪你一路向前的双刃音游：跟着节拍，在光轨上奔跑并挥刃击碎光块。");
-            AddTutCaption(l, 4f, 9f, "01 · 左右移动", "先学左右移动：" + mv + "。试着左右移动，站在光轨中央。");
-            AddTutCaption(l, 9f, 16f, "02 · 地形会变化", "地砖会变化：有的飞走、有的下沉、有的左右平移。前方左半边会塌陷——用 " + mv + " 提前移到右半边！");
-            AddTutCaption(l, 16f, 21f, "地形变化 · 往右", "左边塌陷了！保持在右边两列有光的地砖上，别掉进虚空。");
-            AddTutCaption(l, 21f, 26f, "地形变化 · 准备", "很好！接下来右半边也会塌陷。看准空隙，准备往左边移动 ←");
-            AddTutCaption(l, 26f, 32f, "地形变化 · 往左", "右边空了！迅速移到左边有光的地砖上，站稳就安全。");
-            AddTutCaption(l, 32f, 35f, "地形变化 · 完成", "干得漂亮！地砖会消失或移动，提前观察、左右调整就能稳稳通过。");
-            AddTutCaption(l, 35f, 41f, "03 · 跳板", "踩上发光的跳板会自动腾空约 2 拍。空中的光块，要在腾空时挥刃才能打到。");
-            AddTutCaption(l, 41f, 46f, "跳板 · 试一次", "前方中央有一块跳板——走到中间那列，踩上去试试！起跳后不用再按跳跃键。");
-            AddTutCaption(l, 46f, 58f, "跳板 · 连续跳", "连续跳板来了！保持在中间那列，接住每一块跳板。");
-            AddTutCaption(l, 58f, 62f, "跳板 · 完成", "漂亮！跳板能带你越过地形，也能够到空中的音符。");
-            AddTutCaption(l, 62f, 68f, "04 · 蓝色音符", "现在认识蓝色光块。当它到达你面前时，" + blue + " 挥砍。");
-            AddTutCaption(l, 68f, 76f, "蓝色音符 · 练习", "蓝色音符练习：" + blue + " 挥砍！");
-            AddTutCaption(l, 76f, 82f, "05 · 红色音符", "接下来是红色光块：红色要用红刃——" + red + "。看清颜色再出手。");
-            AddTutCaption(l, 82f, 90f, "红色音符 · 练习", "红色音符练习：" + red + " 挥砍！");
-            AddTutCaption(l, 90f, 96f, "06 · 红蓝双押", "蓝色和红色光块在同一格同时出现时，" + blue + " 和 " + red + " 要一起按，左右手同时挥刃！");
-            AddTutCaption(l, 96f, 103f, "双押 · 练习", "双押练习：两只手一起挥刃，同时击碎红蓝两颗光块！");
-            AddTutCaption(l, 103f, 110f, "07 · 长条 HOLD", "长条音符：在起点按住对应的手并保持到光带尽头；中途松开或移开就会 MISS。起点判定后水晶会立即消失。");
-            AddTutCaption(l, 110f, 114f, "长条 · 蓝长条", "轮到你了：蓝色长条——" + blue + " 并按住不放，直到光带结束！");
-            AddTutCaption(l, 114f, 119f, "长条 · 红长条", "接着是红色长条：" + red + " 并按住，直到光带结束。");
-            AddTutCaption(l, 119f, 122f, "长条 · 完成", "太棒了！长条不能只点一下，要一直按住并留在同一列。");
-            AddTutCaption(l, 122f, 127f, "08 · 综合练习", "把学到的都用上：看准颜色、提前移动、配合双押和长条。准备好了吗？");
-            AddTutCaption(l, 127f, 135f, "综合练习 · 开始", "综合练习开始！看清光块的颜色和位置，连续挥刃吧。");
+            AddTutCaption(l, 4f, 8f, "01 · 左右移动", "先学左右移动：" + mv + "。试着左右移动，站在光轨中央。");
+            AddTutCaption(l, 8f, 13f, "02 · 地形会变化", "看前方：地砖会飞走、下沉、左右平移。注意左半边会塌陷——先读完提示，再提前移到右半边！");
+            AddTutCaption(l, 13f, 18f, "地形变化 · 往右", "左边开始塌陷了！还有几拍才到塌陷区——保持在右边两列有光的地砖上。");
+            AddTutCaption(l, 18f, 23f, "地形变化 · 准备", "很好！接下来右半边也会塌陷。看准前方的缺口，准备往左边移动 ←");
+            AddTutCaption(l, 23f, 28f, "地形变化 · 往左", "右边已经开始塌陷！趁现在迅速移到左边三列有光的地砖上，站稳就安全。");
+            AddTutCaption(l, 28f, 32f, "地形变化 · 完成", "干得漂亮！地砖会消失或移动，提前观察、左右调整就能稳稳通过。");
+            AddTutCaption(l, 32f, 38f, "03 · 跳板", "踩上发光的跳板会自动腾空约 2 拍。空中的光块，要在腾空时挥刃才能打到。");
+            AddTutCaption(l, 38f, 44f, "跳板 · 试一次", "前方中央有一块跳板——走到中间那列，踩上去试试！起跳后不用再按跳跃键。");
+            AddTutCaption(l, 44f, 57f, "跳板 · 连续跳", "连续跳板来了！保持在中间那列，接住每一块跳板。");
+            AddTutCaption(l, 57f, 61f, "跳板 · 完成", "漂亮！跳板能带你越过地形，也能够到空中的音符。");
+            AddTutCaption(l, 61f, 66f, "04 · 蓝色音符", "现在认识蓝色光块。当它到达你面前时，" + blue + " 挥砍。");
+            AddTutCaption(l, 66f, 75f, "蓝色音符 · 练习", "蓝色音符已经出现！看清它靠近的时机：" + blue + " 挥砍！");
+            AddTutCaption(l, 75f, 80f, "05 · 红色音符", "接下来是红色光块：红色要用红刃——" + red + "。看清颜色再出手。");
+            AddTutCaption(l, 80f, 90f, "红色音符 · 练习", "红色音符已经出现！看清颜色再出手：" + red + " 挥砍！");
+            AddTutCaption(l, 90f, 95f, "06 · 红蓝双押", "蓝色和红色光块在同一格同时出现时，" + blue + " 和 " + red + " 要一起按，左右手同时挥刃！");
+            AddTutCaption(l, 95f, 105f, "双押 · 练习", "双押练习：两只手一起挥刃，同时击碎红蓝两颗光块！");
+            AddTutCaption(l, 105f, 110f, "07 · 长条 HOLD", "长条音符：在起点按住对应的手并保持到光带尽头；中途松开或移开就会 MISS。");
+            AddTutCaption(l, 110f, 115f, "长条 · 蓝长条", "蓝色长条已经在前方了——" + blue + " 并按住不放，直到光带结束！");
+            AddTutCaption(l, 115f, 120f, "长条 · 红长条", "接着是红色长条：" + red + " 并按住，直到光带结束。");
+            AddTutCaption(l, 120f, 124f, "长条 · 完成", "太棒了！长条不能只点一下，要一直按住并留在同一列。");
+            AddTutCaption(l, 124f, 128f, "08 · 综合练习", "把学到的都用上：看准颜色、提前移动、配合双押和长条。准备好了吗？");
+            AddTutCaption(l, 128f, 135f, "综合练习 · 开始", "综合练习开始！看清光块的颜色和位置，连续挥刃吧。");
             AddTutCaption(l, 135f, 140f, "教程完成", "恭喜！你已经熟悉《鲸跃光轨》的玩法了。去选曲界面挑战一首真正的歌曲吧！");
             return l.ToArray();
         }
-
         private void UpdateTutorialCaptions()
         {
             if (Runner == null || _tutorialCaptions == null) return;
@@ -640,35 +711,36 @@ namespace LumenLeap
             c.rows = new RowData[rows];
             string fx = c.DefaultFx();
             for (int r = 0; r < rows; r++) c.rows[r] = new RowData { mask = c.ActiveMask(), fx = fx };
-            // Terrain starts as a full deck. At beats 16 and 26 the left / right strips collapse with a drop
-            // animation (RunnerGame.UpdateTutorialCollapse), only AFTER the preceding subtitle has been readable.
+            // Terrain starts as a full deck. At beats 13 and 23 the left / right strips collapse with a drop
+            // animation (RunnerGame.UpdateTutorialCollapse); the collapse site is reached at beats 19 / 29,
+            // leaving six beats of reaction time after the preceding subtitle has been readable.
             // Show the three tile-motion effects on safe outer lanes while the text explains terrain.
             for (int r = 20; r < 30; r++) { var f = c.rows[r].fx.ToCharArray(); f[3] = 'X'; f[7] = 'D'; c.rows[r].fx = new string(f); }
-            for (int r = 64; r < 70; r++) { var f = c.rows[r].fx.ToCharArray(); f[3] = 'U'; f[7] = 'X'; c.rows[r].fx = new string(f); }
+            for (int r = 74; r < 80; r++) { var f = c.rows[r].fx.ToCharArray(); f[3] = 'U'; f[7] = 'X'; c.rows[r].fx = new string(f); }
 
             var ns = new List<NoteData>();
             // Blue notes: four easy centre-lane hits.
-            foreach (float b in new[] { 68f, 70f, 72f, 74f }) ns.Add(new NoteData { beat = b, lane = 5, color = 0, height = 1.32f });
+            foreach (float b in new[] { 69f, 71f, 73f, 75f }) ns.Add(new NoteData { beat = b, lane = 5, color = 0, height = 1.32f });
             // Red notes: four.
-            foreach (float b in new[] { 82f, 84f, 86f, 88f }) ns.Add(new NoteData { beat = b, lane = 5, color = 1, height = 1.32f });
+            foreach (float b in new[] { 83f, 85f, 87f, 89f }) ns.Add(new NoteData { beat = b, lane = 5, color = 1, height = 1.32f });
             // Red+blue chords: three.
-            foreach (float b in new[] { 97f, 99f, 101f })
+            foreach (float b in new[] { 98f, 100f, 102f })
             {
                 ns.Add(new NoteData { beat = b, lane = 5, color = 0, height = 1.32f });
                 ns.Add(new NoteData { beat = b, lane = 5, color = 1, height = 1.32f });
             }
             // Comprehensive section: chord → blue left → red right → final blue hold.
-            ns.Add(new NoteData { beat = 127f, lane = 5, color = 0, height = 1.32f });
-            ns.Add(new NoteData { beat = 127f, lane = 5, color = 1, height = 1.32f });
-            ns.Add(new NoteData { beat = 129f, lane = 4, color = 0, height = 1.32f });
-            ns.Add(new NoteData { beat = 130.5f, lane = 6, color = 1, height = 1.32f });
+            ns.Add(new NoteData { beat = 131f, lane = 5, color = 0, height = 1.32f });
+            ns.Add(new NoteData { beat = 131f, lane = 5, color = 1, height = 1.32f });
+            ns.Add(new NoteData { beat = 133f, lane = 4, color = 0, height = 1.32f });
+            ns.Add(new NoteData { beat = 134.5f, lane = 6, color = 1, height = 1.32f });
             ns.Sort((a, b) => { int k = a.beat.CompareTo(b.beat); return k != 0 ? k : a.color.CompareTo(b.color); });
             c.notes = ns.ToArray();
             c.holds = new[]
             {
-                new HoldData { beat = 111f, lane = 5, color = 0, lengthBeats = 2f, height = 1.32f },
-                new HoldData { beat = 115f, lane = 5, color = 1, lengthBeats = 2.5f, height = 1.32f },
-                new HoldData { beat = 132f, lane = 5, color = 0, lengthBeats = 1.5f, height = 1.32f }
+                new HoldData { beat = 114f, lane = 5, color = 0, lengthBeats = 2f, height = 1.32f },
+                new HoldData { beat = 118f, lane = 5, color = 1, lengthBeats = 2.5f, height = 1.32f },
+                new HoldData { beat = 136f, lane = 5, color = 0, lengthBeats = 1.5f, height = 1.32f }
             };
             c.pads = new[]
             {
@@ -824,6 +896,11 @@ namespace LumenLeap
                     break;
                 case AppState.Loading:
                     break;
+                case AppState.ChartLibrary:
+                    if (Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
+                        Ui.ScrollChartLibrary(-Mathf.Sign(Input.mouseScrollDelta.y) * 70f);
+                    if (Input.GetKeyDown(KeyCode.Escape)) { Audio.PlayBack(); CloseChartLibrary(); }
+                    break;
                 case AppState.Playing:
                     if (_offsetCalibrating)
                     {
@@ -976,9 +1053,28 @@ namespace LumenLeap
             var tc = BuildTutorialChart();
             check(tc.lengthBeats == 140f && tc.bpm == 128f && tc.audioName == "song_normal", "tutorial uses 140 beats of song_normal at 128 BPM");
             check(tc.notes.Length == 18 && tc.holds.Length == 3 && tc.pads.Length == 5, "tutorial chart 18 notes + 3 holds + 5 pads");
-            check(tc.notes[0].beat >= 68f, "no tutorial notes while the welcome / move / terrain / pad explanations play");
+            check(tc.notes[0].beat == 69f, "no tutorial notes while the welcome / move / terrain / pad explanations play; blue practice starts at 69");
             var tcap = BuildTutorialCaptions();
             check(tcap.Length == 24 && tcap[0].from == 0f && tcap[tcap.Length - 1].to == 140f && tcap[tcap.Length - 1].step == "教程完成", "tutorial 24 timed captions cover beats 0..140");
+            // v9: autoplay route is pre-designed per chart and the validator must catch a void fall
+            var routeCharts = SaveSystem.LoadAllCharts(true);
+            int routeTotal = 0, routePass = 0;
+            for (int ri = 0; ri < routeCharts.Count; ri++)
+            {
+                var rc = routeCharts[ri];
+                if (rc == null) continue;
+                routeTotal++;
+                string re;
+                if (RunnerGame.RebuildAutoRoute(rc, out re)) routePass++;
+                else Debug.Log("[LumenLeap] route selftest FAIL " + rc.id + " :: " + re);
+            }
+            check(routeTotal >= 11 && routePass == routeTotal, "all built-in / custom charts have a valid pre-designed autoplay route");
+            var brokenChart = SaveSystem.GetChart("neon-warmup").Clone();
+            brokenChart.rows[10].mask = 0;
+            string brokenErr;
+            check(!RunnerGame.RebuildAutoRoute(brokenChart, out brokenErr) && !string.IsNullOrEmpty(brokenErr), "autoplay route validator detects a void-tile fall");
+            var autoRecordProbe = new ResultData { chart = SaveSystem.GetChart("neon-warmup"), score = 1000000, accuracy = 1f, totalNotes = 96, derivedRank = 0, finished = true, fullCombo = true, isAutoplay = true };
+            check(!SaveSystem.RecordBest(autoRecordProbe), "autoplay score is never written to best records");
 
             Debug.Log("[LumenLeap] SelfTest " + (fail == 0 ? "PASS" : "FAIL") + " " + pass + "/" + (pass + fail));
             Application.Quit(fail == 0 ? 0 : 1);
@@ -1105,7 +1201,7 @@ namespace LumenLeap
             while (State == AppState.Loading && w < 5f) { w += 0.05f; yield return new WaitForSecondsRealtime(0.05f); }
             yield return new WaitForSecondsRealtime(0.45f);
             yield return Capture("v7_10_after_loading");
-            yield return new WaitForSecondsRealtime(2.2f);
+            yield return new WaitForSecondsRealtime(4.2f);
             yield return Capture("v7_11_gameplay");
             Debug.Log("[LumenLeap] v7 auto shots complete state=" + State);
             yield return new WaitForSecondsRealtime(0.6f);
@@ -1114,7 +1210,8 @@ namespace LumenLeap
 
         private IEnumerator DemoShotsRoutine()
         {
-            // This routine is only enabled with the explicit --shots=<dir> developer flag.
+            // Explicit --shots=<dir> developer flow (no desktop input): menu -> song select -> library -> editor/preview ->
+            // settings -> real Autoplay button path -> countdown -> gameplay -> new fullscreen result.
             int idx = 0;
             yield return new WaitForSecondsRealtime(2.2f);
             if (State == AppState.Menu) yield return Capture("shot_" + (++idx).ToString("00") + "_menu");
@@ -1123,9 +1220,24 @@ namespace LumenLeap
                 OpenSongSelect();
                 yield return new WaitForSecondsRealtime(0.7f);
                 yield return Capture("shot_" + (++idx).ToString("00") + "_songselect");
-                OpenEditorForSelected();
+                OpenChartLibrary();
+                yield return new WaitForSecondsRealtime(0.6f);
+                yield return Capture("shot_" + (++idx).ToString("00") + "_library");
+                EditChartFromLibrary(SelectedChart);
                 yield return new WaitForSecondsRealtime(0.8f);
                 yield return Capture("shot_" + (++idx).ToString("00") + "_editor");
+                if (_editor != null)
+                {
+                    _editor.DevStartPreviewForQA();
+                    yield return new WaitForSecondsRealtime(0.35f);
+                    yield return Capture("shot_" + (++idx).ToString("00") + "_editor_preview_a");
+                    Debug.Log("[LumenLeap] previewProbe A " + _editor.DevPreviewProbe());
+                    yield return new WaitForSecondsRealtime(0.55f);
+                    yield return Capture("shot_" + (++idx).ToString("00") + "_editor_preview_b");
+                    Debug.Log("[LumenLeap] previewProbe B " + _editor.DevPreviewProbe());
+                    _editor.DevStopPreviewForQA();
+                    yield return new WaitForSecondsRealtime(0.15f);
+                }
                 EnterMenu();
                 yield return new WaitForSecondsRealtime(0.5f);
                 OpenSettings();
@@ -1133,18 +1245,22 @@ namespace LumenLeap
                 yield return Capture("shot_" + (++idx).ToString("00") + "_settings");
                 CloseOverlay();
                 yield return new WaitForSecondsRealtime(0.3f);
-                _autoPlay = true;
-                StartGame(SelectedChart, false, 0f, true);
+                OpenSongSelect();
+                yield return new WaitForSecondsRealtime(0.5f);
+                int bestBefore = SaveSystem.GetBest(SelectedChart.id).score;
+                AutoplaySelected();                        // validates/stores the route, runs the 3s loading, then StartGame(autoplay=true)
+                float lw = 0f;
+                while (State == AppState.Loading && lw < 6f) { lw += 0.05f; yield return new WaitForSecondsRealtime(0.05f); }
+                Debug.Log("[LumenLeap] shots autoplayQA loadingDone state=" + State + " isAutoplay=" + (Runner != null && Runner.IsAutoplay));
+                Debug.Log("[LumenLeap] shots bestBefore=" + bestBefore);
             }
-            // wait for gameplay and result moments
             if (State == AppState.Playing)
             {
-                float spb = SelectedChart != null ? SelectedChart.SecondsPerBeat : 0.5f;
                 yield return new WaitForSecondsRealtime(0.35f);
                 yield return Capture("shot_" + (++idx).ToString("00") + "_countdown");
-                yield return new WaitForSecondsRealtime(Mathf.Max(0.1f, 4f * spb - 0.35f + spb * 1.05f));
+                yield return new WaitForSecondsRealtime(4.0f - 0.35f + 0.5f);
                 yield return Capture("shot_" + (++idx).ToString("00") + "_hold");
-                yield return new WaitForSecondsRealtime(Mathf.Max(0.1f, 8f - 4f * spb - spb * 1.05f));
+                yield return new WaitForSecondsRealtime(3.5f);
                 yield return Capture("shot_" + (++idx).ToString("00") + "_gameplay_a");
                 yield return new WaitForSecondsRealtime(13.0f);
                 yield return Capture("shot_" + (++idx).ToString("00") + "_gameplay_b");
@@ -1152,6 +1268,8 @@ namespace LumenLeap
                 while (State == AppState.Playing && waited < 120f) { waited += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
                 yield return new WaitForSecondsRealtime(0.5f);
                 yield return Capture("shot_" + (++idx).ToString("00") + "_result");
+                int bestAfter = SaveSystem.GetBest(SelectedChart.id).score;
+                Debug.Log("[LumenLeap] shots autoplayQA bestAfter=" + bestAfter + " isAutoplay=" + (Runner != null && Runner.IsAutoplay) + " state=" + State);
             }
             Debug.Log("[LumenLeap] auto shots complete");
             yield return new WaitForSecondsRealtime(0.8f);

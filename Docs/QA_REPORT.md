@@ -633,6 +633,43 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
   截图 `Screenshots/unity_v8/v8_01..v8_06`（含 lumen Max 保持、neon Max→High、lumen High 保持、lumen Low 保持、点邻卡 Off 保持）。
   测后恢复注册表 selected=overclock-nebula-high、control_mode=0(A)。
 
+### 8.14 反馈追加 9：倒计时 / 设置 / 全屏结算 / 教程节奏 / 平移防重叠 / 谱面库与导入 / 试听平滑 / Autoplay（v9）
+
+- **倒计时**：见 `RunnerGame.UpdateCountdown`，`_countdownLeft=4f`（秒，不再乘 `_spb`），`remaining=_countdownLeft`，3/2/1/GO 各 1s；`shot_08_countdown.png` 为“3”。
+- **设置**：`ShowSettings` 的 ModeHint 改为当前模式动态行（含当时键位）；绑定标签改为「移动键位 · A/C 共用」/「挥砍键位 · B 或 C（独立键位）」；切换模式 `ShowSettings` 重绘。
+  截图 `unity_v9/shot_07_settings.png`：模式 C 高亮 → 提示行「当前 C：键盘 A/D 移动 · J/L 挥刃（独立键位）」，下方仅 A/←/D/→ 和 J/L，归属一致。
+- **全屏结算**：`ShowResult` 重写为 1920×1080 满屏；曲绘 420×420 + 曲名/作者/难度 pill，分数、最大连击、评级圈；
+  五张判定卡同一排：PERFECT/GREAT/GOOD/BAD/MISS 只显示名称与整数（无 %），删掉准确率、连击分、音符总数、命中文字条。
+  V+蓝/全连非AP紫/其他白不变；`ResultData.isAutoplay` 时显示「AUTOPLAY · 自动演示 · 成绩不保存」；试玩 / 新纪录 / FC 标签保留。
+  截图 `unity_v9/shot_12_result.png`（V+蓝、44 Perfect / 0 / 0 / 0 / 0 单排、全屏）。
+- **教程节奏**：字幕表重排（24段，0..140连续无空档）见 `GameApp.BuildTutorialCaptions`：8-13 地形讲解 →13 左塌（rows38..49 lanes3..5）→18-23 右预警 →23 右塌（rows58..69 lanes6..7）。
+  角色到左/右塌陷区的 beat 为 19 / 29，即字幕读完前先塌 6 拍≈2.8s 反应；塌陷仍是下坠翻转。`TutorialRevealBeat` 66/80/95/110/128，pad 38。
+  `BuildTutorialChart` 音符/长条已移到 69..75 / 83..89 / 98..102 / 114,118 / 131..136，自动 guide 改 1拍lane7 →24.7拍lane7→25.4拍lane5。
+  运行 `--tutorialshots` 日志：`tutorialCollapse beat=13`、`tutorialCollapse beat=23`、`Runfinished chart=tutorial-basic ... perfect=21 ... fullCombo=True rank=V+`；截图 `Screenshots/unity_v9_tutorial/`。
+- **平移砖防重叠**：`TileView.slideDir` 由 BuildWorld 按邻居 mask 算：仅空侧可滑；`dx=slideDir*(1-cos(t*4.8))` 只在0..2单位空车道；两侧solid则 slideDir=0 原地不动。警告抖动0.024<砖缝0.06。
+  编辑器 tool desc/消息同步改；教程 X 在 lane3/7 的 boundary empty 侧安全滑动。
+- **谱面库**：新增 `AppState.ChartLibrary`、`GameApp.OpenChartLibrary/EditChartFromLibrary/NewChartFromLibrary/CloseChartLibrary`、
+  `GameUi.ShowChartLibrary/ScrollChartLibrary`；主菜单 LabButton 与选曲 EditSelected 改调 OpenChartLibrary；编辑器 BackToMenu 现在回谱面库。
+  谱面库逐行列全部 `LoadAllCharts(true)`（11内置+custom），整行Button点击编辑，右上新建，滚轮滚动，Esc/返回主菜单；截图 `unity_v9/shot_03_library.png`。
+- **导入**：`FilePicker`（comdlg32 GetOpenFileName Unicode）；编辑左下 StatsBox 内加「导入歌曲…」「导入曲绘…」。
+  `AudioManager.LoadAudioFileRoutine`（UnityWebRequestMultimedia，MP3/OGG/WAV 解码缓存；`Assets/csc.rsp` 引用 UnityWebRequestModule/AudioModule），`ArtLib.Spr` 支持文件路径贴图缓存；
+  `ImportSong`/`ImportSongRoutine` 把文件拷到 persistentDataPath/CustomAssets、设 audioName=path/sourceBpm=bpm、按音频时长扩 lengthBeats；
+  `ImportCover` 拷图→Spr校验→jacket=path。启动 `PreloadCustomAudio`；3s 加载前若 clip 未就绪会等一次 LoadAudioFileRoutine。
+  （实际点文件对话框需桌面，只能人工试；底层文件路径解析已编译进并 `AudioManager` 路径分支做保护。）
+- **编辑器试听平滑**：`_previewFrac` + `SetPreviewScroll(beat)`；RedrawGrid 画 vr=-1 额外行并 `_gridVisuals.anchoredPosition.y=-frac*rowHeight`；RectMask2D 裁切；
+  UpdatePlayheadVisual y 含 frac，颜色改固定蓝。`Logs/player_v9_shots.log`：`previewProbe A beat=0.77 lineY=682.0 viewStart=-1 frac=.547 gridY=-33.9`
+  与 `previewProbe B beat=2.05 lineY=682.0 viewStart=2 frac=.096 gridY=-5.9`：蓝线同高、整格与分数偏移连续；截图为 shot_05/06 preview。
+- **Autoplay**：选曲底栏新「▶ Autoplay」按钮调用 `GameApp.AutoplaySelected`：无路线先 `RebuildAutoRoute`，有路线 `ValidateAutoRoute`；
+  失败→ `Ui.SetSongSelectNotice("自动演示不可用："+err)` 不启动；成功→ `LoadingThenStart(chart,true)`。
+  `ChartData.autoRoute: AutoRoutePoint[]` + `autoRouteValid/autoRouteError`；`RunnerGame.BuildAutoRoute/RebuildAutoRoute/ValidateAutoRoute`（1/240s，12u/s，逐帧检查地面/边缘/跳板落点）；
+  编辑器 `CheckAutoRoute` 按钮及 SaveChart 自动重建；`BuildAutoRoutePoints` 优先用已存路线。自动演示移动/击打均由 IsAutoplay 分支处理，手动分支跳过；自动速度固定1.2×灵敏度=12u/s。
+  `BuildResult.isAutoplay`、FinishRun 在 test/autoplay 时不 RecordBest、`SaveSystem.RecordBest` 也拒绝 isAutoplay。
+  `--shots` 改走真正 `AutoplaySelected()`：`autoRoute valid chart=lumen-leap-off points=50` → loading → `isAutoplay=True` → `Runfinished ... perfect=44 ... rank=V+`；
+  `shots bestBefore=1000000` `shots autoplayQA bestAfter=1000000 isAutoplay=True state=Result`（记录未变）；result 显示 AUTOPLAY 标签。
+- **验证**：`Logs/player_v9_selftest.log` **SelfTest PASS 79/79**（新增：全部谱面路线有效、虚空洞被拒绝、Autoplay 不写入；注：当前用户有一份 overclock-nebula 自定义谱，selftest 按全部加载谱检查）。
+  `Logs/player_v9_shots.log`、`Screenshots/unity_v9/`（12张）与 `Logs/player_v9_tutorialshots.log`、`unity_v9_tutorial/`（25张）。
+  当前用户设置未被重置：selected 仍 `lumen-leap-off`、control_mode=2(C)、chordGlow=1（测试前 12:08 用户已运行并可能设置，不强行改回）。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

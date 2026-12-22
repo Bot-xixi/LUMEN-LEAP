@@ -288,7 +288,7 @@ namespace LumenLeap
 
         public static bool RecordBest(ResultData r)
         {
-            if (r == null || r.chart == null || r.failed || r.isTest) return false;
+            if (r == null || r.chart == null || r.failed || r.isTest || r.isAutoplay) return false;
             string p = "ll_best_" + r.chart.id + "_";
             var old = GetBest(r.chart.id);
             bool better = !old.hasRecord || r.score > old.score || (r.score == old.score && r.accuracy > old.accuracy);
