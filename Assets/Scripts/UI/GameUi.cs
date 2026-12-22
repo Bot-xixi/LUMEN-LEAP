@@ -261,7 +261,7 @@ namespace LumenLeap
             if (idx < 0) idx = 0;
             int next = Mathf.Clamp(idx + dir, 0, _songGroupsView.Count - 1);
             if (next == idx) return;
-            _app.SelectChart(DefaultChartForGroup(_songGroupsView[next]));
+            _app.SelectChart(PickChartPreservingDifficulty(_songGroupsView[next].charts, _app.SelectedChart));
         }
 
         public void SelectSongAtEdge(bool toTop)
@@ -269,7 +269,7 @@ namespace LumenLeap
             if (_songGroupsView == null || _songGroupsView.Count == 0) return;
             int target = toTop ? 0 : _songGroupsView.Count - 1;
             if (target == CurrentSongGroupIndex()) return;
-            _app.SelectChart(DefaultChartForGroup(_songGroupsView[target]));
+            _app.SelectChart(PickChartPreservingDifficulty(_songGroupsView[target].charts, _app.SelectedChart));
         }
 
         /// <summary>Smoothly slides the selected card to the vertical centre of the left pane.</summary>
@@ -296,9 +296,29 @@ namespace LumenLeap
         }
         private static ChartData DefaultChartForGroup(SongGroupView g)
         {
-            ChartData fallback = g.charts.Count > 0 ? g.charts[g.charts.Count - 1] : null;
-            for (int i = 0; i < g.charts.Count; i++)
-                if (string.Equals(g.charts[i].difficultyKey, "high", StringComparison.OrdinalIgnoreCase)) return g.charts[i];
+            return PickChartPreservingDifficulty(g.charts, null);
+        }
+
+        /// <summary>v8: switching songs keeps the chosen difficulty. The only automatic change is
+        /// Max -> High when the target song has no Max chart.</summary>
+        public static ChartData PickChartPreservingDifficulty(List<ChartData> groupCharts, ChartData current)
+        {
+            if (groupCharts == null || groupCharts.Count == 0) return null;
+            if (current != null)
+            {
+                string key = current.difficultyKey ?? "";
+                for (int i = 0; i < groupCharts.Count; i++)
+                    if (string.Equals(groupCharts[i].difficultyKey, key, StringComparison.OrdinalIgnoreCase)) return groupCharts[i];
+                if (string.Equals(key, "max", StringComparison.OrdinalIgnoreCase))
+                {
+                    for (int i = 0; i < groupCharts.Count; i++)
+                        if (string.Equals(groupCharts[i].difficultyKey, "high", StringComparison.OrdinalIgnoreCase)) return groupCharts[i];
+                }
+            }
+            // first entry / unknown custom difficulty: preserve the old High preference
+            ChartData fallback = groupCharts[groupCharts.Count - 1];
+            for (int i = 0; i < groupCharts.Count; i++)
+                if (string.Equals(groupCharts[i].difficultyKey, "high", StringComparison.OrdinalIgnoreCase)) return groupCharts[i];
             return fallback;
         }
 
@@ -451,7 +471,7 @@ namespace LumenLeap
                 btn.targetGraphic = rowBg;
                 btn.transition = Selectable.Transition.None;
                 btn.navigation = new Navigation { mode = Navigation.Mode.None };
-                ChartData picked = gsel ? selected : DefaultChartForGroup(g);
+                ChartData picked = gsel ? selected : PickChartPreservingDifficulty(g.charts, selected);
                 btn.onClick.AddListener(() => _app.SelectChart(picked));
                 var fx = row.gameObject.AddComponent<UiButtonFx>();
                 fx.Bind(btn, rowBg, rowFill);

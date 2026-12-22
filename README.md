@@ -137,6 +137,23 @@
 
 ---
 
+## v8 追加（本轮：切歌保留所选难度）
+
+- 新增 `GameUi.PickChartPreservingDifficulty(groupCharts, current)`：
+  1. 在目标曲目的难度列表里，**先找当前所选同一 `difficultyKey`** —— 滚动/点击切换曲目时 Off、Low、High、Max 都保持不变；
+  2. 只有当前是 **Max** 而目标曲目**没有 Max** 时，才回退到该曲目的 **High**；
+  3. 读完回退后当前难度就是 High，之后继续切歌都保持 High（不会偷偷回到 Max）；其它难度不会因为切歌变 High。
+- 接到所有选曲切换路径：滚轮上/下 (`StepSongSelection`)、「回到顶部/回到底部」(`SelectSongAtEdge`)、
+  点击相邻曲目卡片（整卡 Button 的 `picked`）。难度按钮仍直接 `SelectChart(dc)` 改当前难度。排序不动已选曲目/难度。
+- 验证：`Logs/player_v8_selftest.log` → **SelfTest PASS 76/76**（原 71 + 5 条换歌难度保留断言）；
+  新增内部 `--v8shots=<dir>` 流程（无桌面输入）实走 `SelectChart` + `ScrollSongList` + `Button.onClick.Invoke`：
+  `Logs/player_v8_shots.log` 显示
+  `overclock Max → lumen Max` 保持 Max；`max → neon(no max) → High`；`high → lumen → high`；`low → lumen → low`；
+  点相邻卡片从 lumen Off → neon Off（仍 Off）。6 张截图在 `Screenshots/unity_v8/`。
+  测完注册表已恢复为 `overclock-nebula-high`、controlMode=0(A)、chordGlow=1。
+
+---
+
 ## 立即运行（Unity v2）
 
 - 双击根目录的 **`鲸跃光轨.lnk`** 或 **`LumenLeap.lnk`**（两个快捷方式现在都指向 Unity v2 播放器）。
@@ -148,7 +165,7 @@
 | Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
 | Unity 版本 | ✅ 本机 **Unity 2022.3.56f1c1**，`BuildWindows.bat` 重建成功（`Logs/build.log`: `Build result: Succeeded \| errors=0`） |
 | 可执行文件 | ✅ `Build\Windows\LumenLeap.exe`（随工程 `Build/Windows/` 一并交付） |
-| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `71/71`；真实鼠标键盘操作验收（见「验证摘要」） |
+| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `76/76`；真实鼠标键盘操作验收（见「验证摘要」） |
 | 制谱工坊 | ✅ 动态 5–11 列网格、左右扩列、普通笔刷、蓝/红长条笔刷、试听、F5 试玩、保存/导出 |
 | 自动化玩法验收 | ✅ Unity 实窗 Autoplay、`--selftest`、真实窗口输入测试（日志见 `Logs/player_v2_*.log`） |
 
@@ -233,7 +250,7 @@
 
 ## 验证摘要
 
-- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v6_selftest.log` → `SelfTest PASS 71/71`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色）。
+- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v8_selftest.log` → `SelfTest PASS 76/76`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色 + 切歌难度保持）。
 - **最终 Build 的 11 张难度谱面实窗 Autoplay**（1536×864 窗口；全部 1,000,000 / 全 Perfect / Full Combo / V+；`Logs/v4_autoplay_summary.txt`）：
 
 | 谱面 id | 难度 | 难度值 | 光块+长条 | Perfect | 评级 |

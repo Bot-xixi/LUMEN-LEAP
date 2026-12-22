@@ -43,6 +43,7 @@ namespace LumenLeap
         private string _devShotsDir;
         private string _devTutorialShotsDir;
         private string _devV7ShotsDir;
+        private string _devV8ShotsDir;
         private bool _devSelfTest;
         private int _devShotIndex;
         private float _devClock;
@@ -140,6 +141,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--shots=")) _devShotsDir = a.Substring("--shots=".Length).Trim('"');
                 else if (a.StartsWith("--tutorialshots=")) { _devTutorialShotsDir = a.Substring("--tutorialshots=".Length).Trim('"'); _devAutoPlay = true; }
                 else if (a.StartsWith("--v7shots=")) { _devV7ShotsDir = a.Substring("--v7shots=".Length).Trim('"'); _devAutoPlay = true; }
+                else if (a.StartsWith("--v8shots=")) { _devV8ShotsDir = a.Substring("--v8shots=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--diag") DevDiag = true;
             }
@@ -155,6 +157,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devV7ShotsDir);
                 _devShotsDir = _devV7ShotsDir;
                 StartCoroutine(V7ShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devV8ShotsDir))
+            {
+                Directory.CreateDirectory(_devV8ShotsDir);
+                _devShotsDir = _devV8ShotsDir;
+                StartCoroutine(V8ShotsRoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -940,6 +948,23 @@ namespace LumenLeap
             var chordProbe = new[] { new NoteData { beat = 1f, lane = 5, color = 0 }, new NoteData { beat = 1f, lane = 5, color = 1 } };
             check(RunnerGame.HasChordPartner(chordProbe, chordProbe[0]) && RunnerGame.HasChordPartner(chordProbe, chordProbe[1]), "chord partner detection");
             check(!RunnerGame.HasChordPartner(new[] { new NoteData { beat = 1f, lane = 5, color = 0 } }, new NoteData { beat = 1f, lane = 5, color = 0 }), "single note is not a chord");
+            // v8: switching songs keeps the chosen difficulty; only Max on a song without Max falls back to High
+            var diffTestCharts = SaveSystem.LoadAllCharts(true);
+            System.Func<string, List<ChartData>> diffGroup = sid =>
+            {
+                var g = new List<ChartData>();
+                for (int i = 0; i < diffTestCharts.Count; i++) if (diffTestCharts[i].songId == sid) g.Add(diffTestCharts[i]);
+                return g;
+            };
+            var diffOverMax = diffTestCharts.Find(c => c.id == "overclock-nebula");
+            var diffOverLow = diffTestCharts.Find(c => c.id == "overclock-nebula-low");
+            var diffOverHigh = diffTestCharts.Find(c => c.id == "overclock-nebula-high");
+            var diffOverOff = diffTestCharts.Find(c => c.id == "overclock-nebula-off");
+            check(diffOverMax != null && GameUi.PickChartPreservingDifficulty(diffGroup("lumen-leap"), diffOverMax).difficultyKey == "max", "switching to a song with Max keeps Max");
+            check(GameUi.PickChartPreservingDifficulty(diffGroup("neon-warmup"), diffOverMax).difficultyKey == "high", "Max falls back to High only on a song without Max");
+            check(GameUi.PickChartPreservingDifficulty(diffGroup("neon-warmup"), diffOverLow).difficultyKey == "low", "switching songs keeps Low");
+            check(GameUi.PickChartPreservingDifficulty(diffGroup("lumen-leap"), diffOverHigh).difficultyKey == "high", "switching songs keeps High");
+            check(GameUi.PickChartPreservingDifficulty(diffGroup("overclock-nebula"), diffTestCharts.Find(c => c.id == "lumen-leap-off")).difficultyKey == "off", "switching songs keeps Off");
             check(!new SettingsData { controlMode = 0 }.MoveByMouse && !new SettingsData { controlMode = 0 }.SlashByKeyboard, "mode A: keyboard move + mouse slash");
             check(new SettingsData { controlMode = 1 }.MoveByMouse && new SettingsData { controlMode = 1 }.SlashByKeyboard, "mode B: mouse move + keyboard slash");
             check(!new SettingsData { controlMode = 2 }.MoveByMouse && new SettingsData { controlMode = 2 }.SlashByKeyboard, "mode C: keyboard move + keyboard slash");
@@ -997,6 +1022,51 @@ namespace LumenLeap
             yield return Capture("tutorial_99_result");
             Debug.Log("[LumenLeap] tutorial auto shots complete state=" + State + " k=" + k);
             yield return new WaitForSecondsRealtime(0.8f);
+            Application.Quit();
+        }
+
+        /// <summary>--v8shots=&lt;dir&gt;: internal QA for keeping the chosen difficulty while switching songs (no desktop input).</summary>
+        private IEnumerator V8ShotsRoutine()
+        {
+            yield return new WaitForSecondsRealtime(2.0f);
+            if (State != AppState.Menu) yield break;
+            OpenSongSelect();
+            yield return new WaitForSecondsRealtime(0.5f);
+            SelectChart(SaveSystem.GetChart("overclock-nebula"));
+            yield return new WaitForSecondsRealtime(0.75f);
+            yield return Capture("v8_01_oc_max");
+            Debug.Log("[LumenLeap] v8check start max -> " + SelectedChart.id + " / " + SelectedChart.difficultyKey);
+            Ui.ScrollSongList(-70f);                        // wheel up: overclock -> lumen (lumen HAS Max)
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capture("v8_02_lumen_keeps_max");
+            Debug.Log("[LumenLeap] v8check max -> lumen => " + SelectedChart.id + " / " + SelectedChart.difficultyKey);
+            Ui.ScrollSongList(-70f);                        // wheel up: lumen -> neon (neon has NO Max)
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capture("v8_03_neon_max_falls_to_high");
+            Debug.Log("[LumenLeap] v8check max -> neon(no max) => " + SelectedChart.id + " / " + SelectedChart.difficultyKey);
+            Ui.ScrollSongList(70f);                         // wheel down: neon -> lumen; now High stays High
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capture("v8_04_lumen_high_stays");
+            Debug.Log("[LumenLeap] v8check high -> lumen => " + SelectedChart.id + " / " + SelectedChart.difficultyKey);
+            SelectChart(SaveSystem.GetChart("overclock-nebula-low"));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Ui.ScrollSongList(-70f);                        // low -> lumen Low
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capture("v8_05_lumen_keeps_low");
+            Debug.Log("[LumenLeap] v8check low -> lumen => " + SelectedChart.id + " / " + SelectedChart.difficultyKey);
+            SelectChart(SaveSystem.GetChart("lumen-leap-off"));
+            yield return new WaitForSecondsRealtime(0.6f);
+            var row0 = GameObject.Find("SongRow_0");        // clicking a neighbouring card = same path as real click
+            if (row0 != null)
+            {
+                var b0 = row0.GetComponent<UnityEngine.UI.Button>();
+                if (b0 != null) b0.onClick.Invoke();
+            }
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capture("v8_06_click_neighbor_keeps_off");
+            Debug.Log("[LumenLeap] v8check off + click neighbor => " + SelectedChart.id + " / " + SelectedChart.difficultyKey);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Debug.Log("[LumenLeap] v8 difficulty auto shots complete");
             Application.Quit();
         }
 

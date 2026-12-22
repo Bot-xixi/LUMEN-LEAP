@@ -616,6 +616,23 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
   selfTest 仍 `PASS 71/71`；tutorialshots 仍 21/21、两段 collapse 日志；`unity_v7_tutorial`25张、`unity_v7`11张。
   已按测试前值恢复注册表 selected=overclock-nebula-high、controlMode=0(A)。
 
+### 8.13 反馈追加 8：切歌保留当前所选难度（v8）
+
+- 根因：v7 的 `StepSongSelection` / `SelectSongAtEdge` 与邻近卡片点击都用 `DefaultChartForGroup` 取 High，导致切歌强制回 High。
+- 修复：`GameUi.PickChartPreservingDifficulty(List<ChartData> groupCharts, ChartData current)`：
+  先对目标组按当前 `difficultyKey`（忽略大小写）匹配 → 找到则选同难度；只有 `current.difficultyKey=="max"` 且目标无 Max 时，
+  才回退到目标组的 High；空/未知难度才沿用旧 High 兜底。`DefaultChartForGroup` 改为调用同一 helper 的 current=null 版本（仅用于组级展示）。
+  接入三处：`StepSongSelection`（滚轮 ±1）、`SelectSongAtEdge`（首/尾）、`ShowSongSelect` 内整卡 Button 的 `picked`（点邻近曲目）；
+  难度按钮仍直接 `_app.SelectChart(dc)`。排序不改变 selected，不重置已选难度。
+- 验证：selftest 新增 5 条（Max→有Max保持 Max；Max→无Max回 High；Low / High / Off 切歌保持），
+  `Logs/player_v8_selftest.log` → **SelfTest PASS 76/76**。
+  新增 `--v8shots=<dir>` 内部走查（无桌面输入）：`Logs/player_v8_shots.log`：
+  `v8check max → lumen => lumen-leap / max`；`max → neon(no max) => neon-warmup / high`；
+  `high → lumen => lumen-leap-high / high`；`low → lumen => lumen-leap-low / low`；
+  最后用 `SongRow_0` Button.onClick.Invoke 实测点相邻卡：`off + click neighbor => neon-warmup-off / off`。
+  截图 `Screenshots/unity_v8/v8_01..v8_06`（含 lumen Max 保持、neon Max→High、lumen High 保持、lumen Low 保持、点邻卡 Off 保持）。
+  测后恢复注册表 selected=overclock-nebula-high、control_mode=0(A)。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

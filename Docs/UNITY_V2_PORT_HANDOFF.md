@@ -202,6 +202,17 @@
   Screenshots/unity_v7/(11 shots), unity_v7_tutorial/(25 shots)。已恢复 selected=overclock-nebula-high、control_mode=0(A)；chordGlow=1。
   若要复测：`--v7shots=<dir> --diag`（会真的走 PlaySelected 3s 加载+自动开局；结束时改变选中曲目，测后恢复注册表）。
 
+## 追加改动 8（v8 · 用户 09:41）
+
+- `GameUi.PickChartPreservingDifficulty(groupCharts, current)` 保留换歌前难度；仅 current 为 Max 且目标无 Max → High；
+  `DefaultChartForGroup` 变为它的 current=null 版本。已替换 `StepSongSelection`、`SelectSongAtEdge`、`ShowSongSelect` 的邻近卡片 picked。
+  难度按钮 `SelectChart(dc)` 不变。
+- selftest 71→76：使用 `SaveSystem.LoadAllCharts(true)` 按 songId 分组测 5 条（Max→有 Max 保持 / Max→无 Max→High / Low / High / Off 保持）。
+  `Logs/player_v8_selftest.log` 76/76；新 dev `--v8shots=<dir>` + `V8ShotsRoutine`（6张图，实际调用 SelectChart/ScrollSongList/SongRow_0 Button.onClick.Invoke）：
+  `Logs/player_v8_shots.log` 全部如预期；Screenshots/unity_v8/。
+- 测后恢复 selected=overclock-nebula-high、control_mode=0、chordGlow=1。构建 errors=0 warnings=4。
+- 注意：`--v8shots` 会改变选中难度并最终停在 neon-warmup-off，跑完要改回注册表 selected。 
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
