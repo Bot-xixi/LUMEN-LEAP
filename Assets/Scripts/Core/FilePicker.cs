@@ -1,67 +1,59 @@
 using System;
-using System.Runtime.InteropServices;
+using System.Diagnostics;
 using System.Text;
 
 namespace LumenLeap
 {
-    /// <summary>Native Windows open-file dialog for importing a custom song / jacket.</summary>
+    /// <summary>Native Windows open-file dialog for importing a custom song / jacket.
+    /// Win32 GetOpenFileName blocks Unity's Mono main thread before it even creates a window,
+    /// so the dialog is hosted by a small STA Windows PowerShell (System.Windows.Forms) helper
+    /// process and only the chosen path comes back over stdout.</summary>
     public static class FilePicker
     {
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct OpenFileName
+        private static string PsQuote(string s)
         {
-            public uint lStructSize;
-            public IntPtr hwndOwner;
-            public IntPtr hInstance;
-            [MarshalAs(UnmanagedType.LPWStr)] public string lpstrFilter;
-            public string lpstrCustomFilter;
-            public uint nMaxCustFilter;
-            public uint nFilterIndex;
-            public StringBuilder lpstrFile;
-            public uint nMaxFile;
-            public StringBuilder lpstrFileTitle;
-            public uint nMaxFileTitle;
-            [MarshalAs(UnmanagedType.LPWStr)] public string lpstrInitialDir;
-            [MarshalAs(UnmanagedType.LPWStr)] public string lpstrTitle;
-            public uint Flags;
-            public ushort nFileOffset;
-            public ushort nFileExtension;
-            [MarshalAs(UnmanagedType.LPWStr)] public string lpstrDefExt;
-            public IntPtr lCustData;
-            public IntPtr lpfnHook;
-            [MarshalAs(UnmanagedType.LPWStr)] public string lpTemplateName;
-            public IntPtr pvReserved;
-            public uint dwReserved;
-            public uint FlagsEx;
+            return "'" + (s ?? "").Replace("'", "''") + "'";
         }
-
-        [DllImport("comdlg32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern bool GetOpenFileName(ref OpenFileName ofn);
 
         public static string OpenFile(string title, string filterPairs, string defaultExtension)
         {
             try
             {
-                var ofn = new OpenFileName();
-                ofn.lStructSize = (uint)Marshal.SizeOf(typeof(OpenFileName));
-                ofn.hwndOwner = IntPtr.Zero;
-                ofn.lpstrFilter = filterPairs.Replace("|", "\0") + "\0";
-                ofn.nFilterIndex = 1;
-                const int max = 4096;
-                ofn.lpstrFile = new StringBuilder(max);
-                ofn.nMaxFile = max;
-                ofn.lpstrFileTitle = new StringBuilder(512);
-                ofn.nMaxFileTitle = 512;
-                ofn.lpstrTitle = title;
-                ofn.lpstrDefExt = defaultExtension;
-                ofn.Flags = 0x00080000u | 0x00001000u | 0x00000800u | 0x00000008u | 0x02000000u; // EXPLORER | FILEMUSTEXIST | PATHMUSTEXIST | NOCHANGEDIR | DONTADDTORECENT
-                bool ok = GetOpenFileName(ref ofn);
-                if (!ok) return "";
-                return ofn.lpstrFile != null ? ofn.lpstrFile.ToString() : "";
+                string filter = string.IsNullOrEmpty(filterPairs) ? "所有文件|*.*" : filterPairs;
+                if (filter.EndsWith("|")) filter = filter.Substring(0, filter.Length - 1);
+                string script =
+                    "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
+                    "Add-Type -AssemblyName System.Windows.Forms;" +
+                    "$d=New-Object System.Windows.Forms.OpenFileDialog;" +
+                    "$d.Title=" + PsQuote(title ?? "选择文件") + ";" +
+                    "$d.Filter=" + PsQuote(filter) + ";" +
+                    "$d.CheckFileExists=$true;" +
+                    "if($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK){[Console]::Out.Write($d.FileName)}";
+                string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -STA -NonInteractive -WindowStyle Hidden -EncodedCommand " + encoded,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    StandardErrorEncoding = Encoding.UTF8
+                };
+                using (var p = Process.Start(psi))
+                {
+                    if (p == null) return "";
+                    string output = p.StandardOutput.ReadToEnd();
+                    string err = p.StandardError.ReadToEnd();
+                    p.WaitForExit();
+                    if (p.ExitCode != 0 && !string.IsNullOrEmpty(err)) UnityEngine.Debug.LogWarning("[LumenLeap] FilePicker helper stderr: " + err);
+                    return (output ?? "").Trim().Trim('"');
+                }
             }
             catch (Exception e)
             {
-                UnityEngine.Debug.LogWarning("[LumenLeap] FilePicker failed: " + e.Message);
+                UnityEngine.Debug.LogWarning("[LumenLeap] FilePicker failed: " + e);
                 return "";
             }
         }

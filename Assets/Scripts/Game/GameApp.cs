@@ -47,6 +47,7 @@ namespace LumenLeap
         private string _devV8ShotsDir;
         private string _devSettingsShotsDir;
         private bool _devSelfTest;
+        private bool _devFilePickTest;
         private int _devShotIndex;
         private float _devClock;
         private bool _devDemoSongShotDone;
@@ -114,6 +115,7 @@ namespace LumenLeap
                 RunSelfTest();
                 return;
             }
+            if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             PreloadCustomAudio();
             if (!string.IsNullOrEmpty(_devLabChart))
             {
@@ -147,6 +149,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v8shots=")) { _devV8ShotsDir = a.Substring("--v8shots=".Length).Trim('"'); }
                 else if (a.StartsWith("--settingsshots=")) { _devSettingsShotsDir = a.Substring("--settingsshots=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
+                else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--diag") DevDiag = true;
             }
             _autoPlay = _devAutoPlay;
@@ -309,6 +312,17 @@ namespace LumenLeap
                 var a = charts[i] != null ? charts[i].audioName : "";
                 if (AudioManager.IsFileAudio(a) && !Audio.HasClip(a)) StartCoroutine(Audio.LoadAudioFileRoutine(a));
             }
+        }
+
+        /// <summary>Developer check for the native import dialog: run with --filepicktest; the window can be closed externally.</summary>
+        private IEnumerator FilePickTestRoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.5f);
+            Debug.Log("[LumenLeap] filepicktest open title=LumenLeapFilePickTest");
+            string path = FilePicker.OpenFile("LumenLeapFilePickTest", "所有文件|*.*|", "txt");
+            Debug.Log("[LumenLeap] filepicktest returned path=" + path);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Application.Quit();
         }
 
         public void OpenEditorForSelected()
