@@ -2017,15 +2017,21 @@ namespace LumenLeap
             }
             try
             {
-                string dest = Path.Combine(CustomAssetDir, SafeAssetPart(_chart.id) + "_cover" + ext);
-                if (!string.Equals(Path.GetFullPath(src), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
-                    File.Copy(src, dest, true);
+                // v18: store a real center-cropped 1:1 PNG (512×512) so the square cover frame is filled exactly.
+                string dest = Path.Combine(CustomAssetDir, SafeAssetPart(_chart.id) + "_cover.png");
+                if (!ArtLib.WriteSquareCover(src, dest, 512))
+                {
+                    SetStatus("无法读取这张图片（或尺寸太小），曲绘没有改变。", Palette.Red);
+                    return;
+                }
+                ArtLib.Forget(dest);
                 var sp = ArtLib.Spr(dest);
                 if (sp == null) { SetStatus("无法读取这张图片，曲绘没有改变。", Palette.Red); return; }
                 _chart.jacket = dest;
                 _isDirty = true;
                 RefreshHeaderFields();
-                SetStatus("曲绘已导入：" + Path.GetFileName(dest) + "（" + sp.texture.width + "×" + sp.texture.height + "）。保存后选曲与结算会显示新曲绘。", Palette.Cyan);
+                SetStatus("曲绘已按中心裁剪为 1:1（" + sp.texture.width + "×" + sp.texture.height + " PNG）并导入：" + Path.GetFileName(dest) +
+                          "。会完整铺满方形曲绘框，不会留白或突出。保存后选曲与结算会显示新曲绘。", Palette.Cyan);
             }
             catch (Exception e) { SetStatus("导入曲绘失败：" + e.Message, Palette.Red); }
         }

@@ -51,6 +51,7 @@ namespace LumenLeap
         private string _devPackageTestDir;
         private string _devPadAirShotsDir;
         private string _devV17ShotsDir;
+        private string _devCoverQADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -162,6 +163,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--packagetest=")) { _devPackageTestDir = a.Substring("--packagetest=".Length).Trim('"'); }
                 else if (a.StartsWith("--padairshots=")) { _devPadAirShotsDir = a.Substring("--padairshots=".Length).Trim('"'); }
                 else if (a.StartsWith("--v17shots=")) { _devV17ShotsDir = a.Substring("--v17shots=".Length).Trim('"'); }
+                else if (a.StartsWith("--coverqa=")) { _devCoverQADir = a.Substring("--coverqa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -215,6 +217,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devV17ShotsDir);
                 _devShotsDir = _devV17ShotsDir;
                 StartCoroutine(V17ShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devCoverQADir))
+            {
+                Directory.CreateDirectory(_devCoverQADir);
+                _devShotsDir = _devCoverQADir;
+                StartCoroutine(CoverQARoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -1406,6 +1414,35 @@ namespace LumenLeap
             f.text = value;
             f.onEndEdit.Invoke(value);
             return true;
+        }
+
+        /// <summary>--coverqa=&lt;dir&gt;: verify square-cropped legacy display and 1:1 PNG writing from the current cover.</summary>
+        private IEnumerator CoverQARoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            var sel = SelectedChart;
+            string jacket = sel != null ? sel.jacket : "";
+            var legacy = !string.IsNullOrEmpty(jacket) ? ArtLib.Spr(jacket) : null;
+            Debug.Log("[LumenLeap] coverQA legacy jacket=" + jacket + " texture=" + (legacy != null && legacy.texture != null ? legacy.texture.width + "x" + legacy.texture.height : "null") +
+                      " spriteRect=" + (legacy != null ? legacy.rect.width.ToString("0") + "x" + legacy.rect.height.ToString("0") : "null"));
+            OpenSongSelect();
+            yield return new WaitForSecondsRealtime(1.0f);
+            yield return Capture("coverqa_01_songselect_legacy_cropped");
+            string outp = Path.Combine(_devCoverQADir, "qa_cover_square.png");
+            bool ok = ArtLib.WriteSquareCover(jacket, outp, 512);
+            if (ok)
+            {
+                ArtLib.Forget(outp);
+                var sq = ArtLib.Spr(outp);
+                Debug.Log("[LumenLeap] coverQA cropped ok=" + ok + " bytes=" + new FileInfo(outp).Length +
+                          " texture=" + (sq != null && sq.texture != null ? sq.texture.width + "x" + sq.texture.height : "null") +
+                          " spriteRect=" + (sq != null ? sq.rect.width.ToString("0") + "x" + sq.rect.height.ToString("0") : "null"));
+            }
+            else Debug.Log("[LumenLeap] coverQA cropped ok=False");
+            Debug.Log("[LumenLeap] coverQA complete");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Application.Quit();
         }
 
         /// <summary>--v17shots=&lt;dir&gt;: exercise preview speed/offset, slide + hold authoring, hold-only test play, camera speed invariance and tutorial hit visibility.</summary>

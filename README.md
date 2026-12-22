@@ -247,6 +247,23 @@
 
 ---
 
+## v18 修复：导入曲绘自动中心裁剪为 1:1，方形曲绘框完整铺满
+
+- 原因：`ImportCover` 过去只把原图原样复制到 CustomAssets，保留原宽高比；`ArtLib.Spr(path)` 又按整张原图创建 Sprite，
+  SongSelect 的 `preserveAspect=true` 只会等比缩小，竖长截图/拼图就留在方框里显示成缩略图带白边，看起来完全不匹配。
+- 现在导入（PNG/JPG）：
+  - 读取原图，取 `side = min(width,height)`，从正中裁出 1:1 正方形，再采样成最多 512×512；
+  - 写成真正的正方形 PNG 到 `CustomAssets/<谱id>_cover.png`，并 `ArtLib.Forget(dest)` 清掉旧缓存后重新加载；
+  - 状态提示会显示裁剪后的尺寸（512×512）。
+- 旧曲绘也兼容：`ArtLib.Spr` 对自定义图片文件直接按中心 1:1 子矩形创建 Sprite（不用重新导入也能立即修正显示）。
+  新的导入则文件本体就是 1:1；以后导出/发给别人也是正方形文件。
+- 验证（`Logs/player_v18_coverqa.log`、`Screenshots/unity_v18_cover/coverqa_01_songselect_legacy_cropped.png`）：
+  旧的非方形封面 680×633 → 显示 Sprite 633×633（中心裁剪）；
+  `WriteSquareCover` 从这张图生成 `512×512` PNG（520,547 bytes）；选曲页主曲绘与左侧缩略图都变成正方形并完整铺满金框，不再露出白边/多张缩略图。
+  `SelfTest PASS 83/83`，构建 errors=0。
+
+---
+
 ## v17：试听倍速 / 文字排版 / 音乐偏移 / 教程残留 / 流速视角 / 平移砖可配置 / 长条起止可调
 
 1. **试听倍速 0.10–1.20×**：左侧「试听参数」新增 `− / 数值 / ＋ / 复位`（0.05×步进）。改速会实时设置试听 AudioSource.pitch；无原曲的节拍器试听用同一倍速推进节拍时钟。默认1.00×，记在 PlayerPrefs `ll_editor_preview_speed`，重启后保留。只影响制谱工坊试听，不影响正式游玩。

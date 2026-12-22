@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -84,7 +85,11 @@ namespace LumenLeap
                     if (!tex.LoadImage(File.ReadAllBytes(name))) return null;
                     tex.filterMode = FilterMode.Bilinear;
                     tex.wrapMode = TextureWrapMode.Clamp;
-                    s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                    // v18: jacket files are always presented as a center-cropped 1:1 image so they fill the square
+                    // cover frame completely (also fixes covers imported before this version without re-importing).
+                    int side = Mathf.Min(tex.width, tex.height);
+                    float cx = (tex.width - side) * 0.5f, cy = (tex.height - side) * 0.5f;
+                    s = Sprite.Create(tex, new Rect(cx, cy, side, side), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
                     s.name = name;
                     _sprites[name] = s;
                     return s;
@@ -101,6 +106,55 @@ namespace LumenLeap
             s.name = name;
             _sprites[name] = s;
             return s;
+        }
+
+        /// <summary>v18: center-crop any PNG/JPG to a square and write a compact PNG (512×512 by default).</summary>
+        public static bool WriteSquareCover(string srcPath, string destPath, int outSize = 512)
+        {
+            Texture2D src = null, dst = null;
+            try
+            {
+                if (string.IsNullOrEmpty(srcPath) || !File.Exists(srcPath)) return false;
+                src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (!src.LoadImage(File.ReadAllBytes(srcPath))) return false;
+                int side = Mathf.Min(src.width, src.height);
+                if (side < 8) return false;
+                int n = Mathf.Clamp(outSize, 32, side);
+                dst = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                var px = new Color[n * n];
+                float x0 = (src.width - side) * 0.5f, y0 = (src.height - side) * 0.5f;
+                for (int y = 0; y < n; y++)
+                {
+                    float v = (y + 0.5f) * side / n + y0;
+                    for (int x = 0; x < n; x++)
+                    {
+                        float u = (x + 0.5f) * side / n + x0;
+                        px[y * n + x] = src.GetPixelBilinear(u / src.width, v / src.height);
+                    }
+                }
+                dst.SetPixels(px);
+                dst.Apply(false, false);
+                File.WriteAllBytes(destPath, dst.EncodeToPNG());
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("ArtLib: square cover crop failed: " + e.Message);
+                return false;
+            }
+            finally
+            {
+                if (src != null) UnityEngine.Object.Destroy(src);
+                if (dst != null) UnityEngine.Object.Destroy(dst);
+            }
+        }
+
+        /// <summary>Remove cached texture/sprite after overwriting a custom image file in place.</summary>
+        public static void Forget(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            _sprites.Remove(name);
+            _textures.Remove(name);
         }
 
         public static Sprite SprPivot(string name, float pivotX, float pivotY)

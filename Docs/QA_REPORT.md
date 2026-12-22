@@ -791,6 +791,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - ⑦ StartTestPlay noteCount=notes+holds>0. Hold edits: fields _holdAnchor...; SelectTool clears anchor; EditorClick hold tools -> HandleHoldClick; first sets anchor/highlight border cyan; second same lane row>=anchor creates HoldData beat=BeatOfRow(start), length=(endRow-startRow+1)*rowStep, EnsureTileSolid all covered rows, state status; right-click cancels pending; RemoveHoldsCoveringCell added for right/eraser; tool labels/desc updated; old ApplyToolAt hold branch unreachable. QA hold5.00..8.00/len3/lane5/color0 holds3 via clicks; right mid delete holds2; blank hold-only chart (notes0 holds1) StartTestPlay -> State Playing runner True holds1 waiting1 metroFalse; screenshot shows long red ribbon. Limit: vertical same lane only.
 - QA hooks: ChartEditor DevClickCellForQA, DevSlideProbe, DevHoldProbe, DevStartHoldOnlyTestForQA, extended DevPreviewProbe speed/off/audioTime; RunnerGame DevCameraProbe, DevNoteStateProbe; GameApp helpers DevClickButton/DevSetInput; --v17shots; PlayerPrefs preview speed set1 start/end so user registry restored. Logs `player_v17_qa.log`, `player_v17_selftest.log` (83/83). Build errors0 warnings4 size119.2MB.
 
+### 8.23 反馈追加 18：导入曲绘裁剪成 1:1 并铺满曲绘框（v18）
+
+- Root cause: ImportCover copied source bytes unchanged (any aspect ratio); ArtLib.Spr custom path used full texture rect; SongSelect coverImg preserveAspect=true留白，截图里出现大量原图缩略图/白边。
+- ArtLib.Spr custom file branch: side=min(w,h), rect=((w-side)/2,(h-side)/2,side,side) -> square Sprite (legacy non-square files display cropped without reimport). Add `ArtLib.WriteSquareCover(src,dest,outSize=512)`: LoadImage -> center side -> bilinear resample 512² RGBA32 -> EncodeToPNG -> File.WriteAllBytes; add `ArtLib.Forget(name)` to evict sprite cache when overwriting.
+- ChartEditor.ImportCover: validate png/jpg; dest = CustomAssetDir/<safe id>_cover.png; WriteSquareCover(src,dest,512); ArtLib.Forget(dest); ArtLib.Spr(dest); status says center-cropped 1:1 size. 
+- QA new flag --coverqa=<dir> logs: legacy jacket currently C:/.../custom-1222-184217_cover.png texture=680x633 spriteRect=633x633; WriteSquareCover ok=True bytes=520547 texture=512x512 spriteRect=512x512. Screenshot `unity_v18_cover/coverqa_01_songselect_legacy_cropped.png` shows cover fills gold frame and thumbnail square. Selftest83/83 build errors0 warnings4.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

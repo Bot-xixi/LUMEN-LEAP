@@ -312,6 +312,12 @@
 - QA flags --v17shots=<dir> covers preview speed/offset, slide create/edit/delete, hold place/delete, hold-only test play, camera runSpeed1 vs2, tutorial post-hit states. `Logs/player_v17_qa.log`; selftest83/83; build errors0. Screens `Screenshots/unity_v17_all/` keep key frames.
 - Known scope limits: hold is vertical same-lane only (start/end beat & lane of start; no diagonal end lane); slide per config is visual animation only (collision mask still initial lane, as legacy slide design). 
 
+## 追加改动 18（v18 · 导入曲绘裁剪1:1）
+
+- ArtLib: custom-file Sprite uses center square rect (legacy fix); added WriteSquareCover (center crop + bilinear resample to 512 PNG) and Forget(name). ChartEditor.ImportCover uses WriteSquareCover(src, CustomAssets/<id>_cover.png,512), Forget then Spr; status shows cropped dimensions. 
+- QA `--coverqa=<dir>` + CoverQARoutine: logs legacy 680x633→sprite633x633, writes qa_cover_square.png 512x512 (520547 bytes), screenshot kept only `Screenshots/unity_v18_cover/coverqa_01_songselect_legacy_cropped.png`. selftest83/83. 
+- No user data overwritten by QA; user reimports will overwrite only their own destination cover png via UI. 
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
