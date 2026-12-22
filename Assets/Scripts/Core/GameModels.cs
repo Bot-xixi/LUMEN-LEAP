@@ -85,6 +85,9 @@ namespace LumenLeap
         public float jumpAirBeats = 2f;
         // v17: editor/gameplay music alignment offset in milliseconds, 0.5ms resolution. Positive = music later.
         public float musicOffsetMs = 0f;
+        // v19: song-select preview loops this beat range (inclusive start, exclusive end) with fade-in/out.
+        public float previewStartBeat = 0f;
+        public float previewEndBeat = 0f;
         public int stars = 3;
         public int seed = 1;
         public int noteCount;
@@ -127,6 +130,18 @@ namespace LumenLeap
         public string DefaultFx() { return "SSSSSSSSSSS"; }
         public static float LaneCenterX(int lane) => (lane - CenterLane) * LaneWidth;
 
+        /// <summary>v19: keep the editor-configured preview beat range inside the authored chart and non-empty.</summary>
+        public void NormalizePreviewRange()
+        {
+            if (float.IsNaN(previewStartBeat) || float.IsInfinity(previewStartBeat)) previewStartBeat = 0f;
+            if (float.IsNaN(previewEndBeat) || float.IsInfinity(previewEndBeat)) previewEndBeat = 0f;
+            float maxStart = Mathf.Max(0f, lengthBeats - rowStepBeats);
+            previewStartBeat = Mathf.Clamp(previewStartBeat, 0f, maxStart);
+            if (previewEndBeat <= previewStartBeat + 0.01f || previewEndBeat > lengthBeats + 0.001f)
+                previewEndBeat = lengthBeats;
+            previewEndBeat = Mathf.Clamp(previewEndBeat, previewStartBeat + rowStepBeats, lengthBeats);
+        }
+
         public void EnsureDefaults()
         {
             if (rowStepBeats <= 0.001f) rowStepBeats = 0.5f;
@@ -136,6 +151,7 @@ namespace LumenLeap
             if (bpm <= 1f) bpm = 120f;
             if (sourceBpm <= 1f) sourceBpm = bpm;
             if (lengthBeats <= 1f) lengthBeats = 32f;
+            NormalizePreviewRange();
             if (rows == null) rows = new RowData[0];
             if (notes == null) notes = new NoteData[0];
             if (pads == null) pads = new PadData[0];

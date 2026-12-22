@@ -52,6 +52,7 @@ namespace LumenLeap
         private string _devPadAirShotsDir;
         private string _devV17ShotsDir;
         private string _devCoverQADir;
+        private string _devRangeQADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -164,6 +165,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--padairshots=")) { _devPadAirShotsDir = a.Substring("--padairshots=".Length).Trim('"'); }
                 else if (a.StartsWith("--v17shots=")) { _devV17ShotsDir = a.Substring("--v17shots=".Length).Trim('"'); }
                 else if (a.StartsWith("--coverqa=")) { _devCoverQADir = a.Substring("--coverqa=".Length).Trim('"'); }
+                else if (a.StartsWith("--rangeqa=")) { _devRangeQADir = a.Substring("--rangeqa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -223,6 +225,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devCoverQADir);
                 _devShotsDir = _devCoverQADir;
                 StartCoroutine(CoverQARoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devRangeQADir))
+            {
+                Directory.CreateDirectory(_devRangeQADir);
+                _devShotsDir = _devRangeQADir;
+                StartCoroutine(RangeQARoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -1414,6 +1422,51 @@ namespace LumenLeap
             f.text = value;
             f.onEndEdit.Invoke(value);
             return true;
+        }
+
+        /// <summary>--rangeqa=&lt;dir&gt;: verify editor preview-range inputs and the song-select loop/fade envelope.</summary>
+        private IEnumerator RangeQARoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            var c = SaveSystem.GetChart("lumen-leap-low").Clone();
+            c.previewStartBeat = 20f; c.previewEndBeat = 24f; c.musicOffsetMs = 0f;
+            c.NormalizePreviewRange();
+            Debug.Log("[LumenLeap] rangeQA chart start=" + c.previewStartBeat + " end=" + c.previewEndBeat + " len=" + c.lengthBeats);
+            EnterEditor(c);
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] rangeQA editor " + _editor.DevPreviewProbe());
+            yield return Capture("rangeqa_01_editor_range");
+            DevSetInput("PreviewStartInput", "21.5");
+            yield return new WaitForSecondsRealtime(0.15f);
+            DevSetInput("PreviewEndInput", "26");
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] rangeQA afterInputs " + _editor.DevPreviewProbe());
+            yield return Capture("rangeqa_02_editor_inputs");
+            DevSetInput("PreviewEndInput", "abc");
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] rangeQA invalidInput " + _editor.DevPreviewProbe());
+            DevSetInput("PreviewEndInput", "4"); // invalid: end<=start, should reject and restore 26
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] rangeQA invalidEndLeStart " + _editor.DevPreviewProbe());
+
+            var ac = SaveSystem.GetChart("lumen-leap-low").Clone();
+            ac.previewStartBeat = 20f; ac.previewEndBeat = 24f; ac.musicOffsetMs = 0f;
+            Audio.PlayPreview(ac, true);
+            yield return new WaitForSecondsRealtime(0.06f);
+            Debug.Log("[LumenLeap] rangeQA audio t0 " + Audio.DevPreviewProbe());
+            yield return new WaitForSecondsRealtime(0.55f);
+            Debug.Log("[LumenLeap] rangeQA audio t1 " + Audio.DevPreviewProbe());
+            yield return new WaitForSecondsRealtime(0.85f);
+            Debug.Log("[LumenLeap] rangeQA audio t2 " + Audio.DevPreviewProbe());
+            yield return new WaitForSecondsRealtime(0.55f);
+            Debug.Log("[LumenLeap] rangeQA audio t3 " + Audio.DevPreviewProbe());
+            yield return new WaitForSecondsRealtime(0.35f);
+            Debug.Log("[LumenLeap] rangeQA audio t4 " + Audio.DevPreviewProbe());
+            Audio.StopPreview();
+            Debug.Log("[LumenLeap] rangeQA complete");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Application.Quit();
         }
 
         /// <summary>--coverqa=&lt;dir&gt;: verify square-cropped legacy display and 1:1 PNG writing from the current cover.</summary>

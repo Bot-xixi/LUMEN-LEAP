@@ -14,6 +14,11 @@ namespace LumenLeap
         private AudioSource _sfx;
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         private string _currentPreview = "";
+        private bool _previewSegmentLoop;
+        private float _previewRangeStart;
+        private float _previewRangeEnd;
+        private const float PreviewFadeInSec = 0.45f;
+        private const float PreviewFadeOutSec = 0.65f;
 
         public void Initialize()
         {
@@ -34,7 +39,49 @@ namespace LumenLeap
         {
             var s = SaveSystem.Settings;
             AudioListener.volume = Mathf.Clamp01(s.master);
-            if (_preview != null) _preview.volume = Mathf.Clamp01(s.music) * 0.52f;
+            if (_preview != null) ApplyPreviewEnvelope();
+        }
+
+        private void ApplyPreviewEnvelope()
+        {
+            if (_preview == null) return;
+            float baseVol = Mathf.Clamp01(SaveSystem.Settings.music) * 0.52f;
+            float env = 1f;
+            if (_previewSegmentLoop && _previewRangeEnd > _previewRangeStart + 0.001f && _preview.clip != null)
+            {
+                float t = _preview.time;
+                float len = _previewRangeEnd - _previewRangeStart;
+                float fadeIn = Mathf.Min(PreviewFadeInSec, len * 0.30f);
+                float fadeOut = Mathf.Min(PreviewFadeOutSec, len * 0.30f);
+                if (fadeIn > 0.001f) env = Mathf.Min(env, Mathf.Clamp01((t - _previewRangeStart) / fadeIn));
+                if (fadeOut > 0.001f) env = Mathf.Min(env, Mathf.Clamp01((_previewRangeEnd - t) / fadeOut));
+            }
+            _preview.volume = baseVol * Mathf.Clamp01(env);
+        }
+
+        /// <summary>v19: song-select preview loops only the chart's preview range, with fade-in at the start and fade-out at the end.</summary>
+        private void Update()
+        {
+            if (_preview == null || !_previewSegmentLoop || _preview.clip == null) return;
+            if (!_preview.isPlaying)
+            {
+                // manual segment loop: the clip is not looping, so restart exactly at the range start
+                _preview.time = _previewRangeStart;
+                _preview.Play();
+                ApplyPreviewEnvelope();
+                return;
+            }
+            float t = _preview.time;
+            if (t >= _previewRangeEnd - 0.002f || t < _previewRangeStart - 0.05f)
+            {
+                // stop before seeking: setting AudioSource.time while an MP3 source is still playing can be ignored
+                _preview.Stop();
+                _preview.time = _previewRangeStart;
+                _preview.Play();
+                ApplyPreviewEnvelope();
+                return;
+            }
+            ApplyPreviewEnvelope();
         }
 
         public AudioClip Clip(string name)
@@ -103,19 +150,41 @@ namespace LumenLeap
                 return;
             }
             if (!restartIfSame && _currentPreview == chart.audioName && _preview.isPlaying) return;
+            _previewSegmentLoop = false;
             _currentPreview = chart.audioName;
             _preview.Stop();
             _preview.clip = clip;
-            _preview.loop = true;
-            _preview.time = Mathf.Min(clip.length * 0.3f, 8f);
-            _preview.volume = Mathf.Clamp01(SaveSystem.Settings.music) * 0.52f;
+            _preview.loop = false;
+            float spb = chart.SecondsPerBeat;
+            float off = Mathf.Clamp(chart.musicOffsetMs, -2000f, 2000f) * 0.001f;
+            float start = chart.previewStartBeat * spb + off;
+            float end = chart.previewEndBeat * spb + off;
+            if (end <= start + 0.02f) { start = 0f; end = clip.length; }
+            start = Mathf.Clamp(start, 0f, Mathf.Max(0f, clip.length - 0.05f));
+            end = Mathf.Clamp(end, start + 0.05f, clip.length);
+            _previewRangeStart = start;
+            _previewRangeEnd = end;
+            _previewSegmentLoop = true;
+            _preview.time = start;
+            _preview.volume = 0f;
             _preview.Play();
+            ApplyPreviewEnvelope();
         }
 
         public void StopPreview()
         {
+            _previewSegmentLoop = false;
             if (_preview != null) _preview.Stop();
             _currentPreview = "";
+        }
+
+        /// <summary>Dev-QA: inspect the song-select preview range / envelope state.</summary>
+        public string DevPreviewProbe()
+        {
+            if (_preview == null) return "none";
+            return "playing=" + _preview.isPlaying + " time=" + _preview.time.ToString("0.000") + " vol=" + _preview.volume.ToString("0.000") +
+                   " range=" + _previewRangeStart.ToString("0.000") + ".." + _previewRangeEnd.ToString("0.000") + " segLoop=" + _previewSegmentLoop +
+                   " clip=" + (_preview.clip != null ? _preview.clip.name : "null");
         }
 
         public void PlaySfx(string name, float volume = 1f)

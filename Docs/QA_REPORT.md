@@ -798,6 +798,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - ChartEditor.ImportCover: validate png/jpg; dest = CustomAssetDir/<safe id>_cover.png; WriteSquareCover(src,dest,512); ArtLib.Forget(dest); ArtLib.Spr(dest); status says center-cropped 1:1 size. 
 - QA new flag --coverqa=<dir> logs: legacy jacket currently C:/.../custom-1222-184217_cover.png texture=680x633 spriteRect=633x633; WriteSquareCover ok=True bytes=520547 texture=512x512 spriteRect=512x512. Screenshot `unity_v18_cover/coverqa_01_songselect_legacy_cropped.png` shows cover fills gold frame and thumbnail square. Selftest83/83 build errors0 warnings4.
 
+### 8.24 反馈追加 19：制谱器预览时段 + 选曲界面循环与淡入淡出（v19）
+
+- GameModels: ChartData previewStartBeat=0, previewEndBeat=0; NormalizePreviewRange() clamps start to [0,length-step], end to (start,length], invalid→length; EnsureDefaults calls it. ChangeBpm calls it after possible length scaling; ImportSongRoutine若原预览覆盖整曲(oldLength)随导入新歌长度延长，否则保用户自定义范围。
+- ChartEditor: fields _previewStartInput/_previewEndInput in left bottom replacing KeyCheat line: "预览段 [start] – [end] 拍 [全曲]". RefreshPreviewSettingsUI fills chart values. OnPreviewStartBeatEdited / OnPreviewEndBeatEdited parse invariant decimal, round 2, reject invalid, normalize, dirty, status shows beat+audio seconds incl offset. ResetPreviewRange sets0..length. DevPreviewProbe now includes range=.
+- AudioManager: fields _previewSegmentLoop,_previewRangeStart/End, constants fadeIn .45s fadeOut .65s; ApplyPreviewEnvelope volume=music*.52 * min(fadeInRamp,fadeOutRamp) with ramp min(const,30%segment). Update manual loop: if !playing→time=start Play; if t>=end-.002 or t<start-.05 → Stop;time=start;Play (bug fix: setting time while playing MP3 didn't seek → stopped first). PlayPreview computes seconds from beats+musicOffset, clamps, sets loop=false,time=start,volume=0,Play,ApplyEnvelope. StopPreview segmentLoop=false. Added DevPreviewProbe.
+- QA --rangeqa=<dir>: chart20..24 → editor after Inputs21.5..26, invalidInput & invalidEndLeStart rejected same range; audio t0 time9.439 vol.062, t1 10.015 vol.437, t2 10.868 vol.296, t3 9.546 vol.166 (looped), t4 9.908 vol.437. range9.375..11.250 clip song_normal bpm128. screenshots unity_v19_range 2 kept; selftest83/83; build errors0.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

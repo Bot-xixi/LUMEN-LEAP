@@ -247,6 +247,26 @@
 
 ---
 
+## v19 新功能：制谱器设置选曲预览时段；选曲界面只循环该段并淡入淡出
+
+- 新数据：`ChartData.previewStartBeat / previewEndBeat`（单位：拍，左闭右开）。`EnsureDefaults` 调用 `NormalizePreviewRange()`：
+  旧谱/新谱没设过时自动归一为 **0 – lengthBeats（整曲）**；输入越界或 end≤start 会自动修正；改 BPM 后也会 clamp。
+- 制谱器左下「试听参数」底部新增 **「预览段 [开始] – [结束] 拍 [全曲]」**：
+  - 两个输入框可直接输小数拍（最多两位），改完状态栏会同时显示对应**音频秒数**（已计入音乐偏移）；
+  - 「全曲」一键恢复 0–lengthBeats；
+  - 非法输入（非数字、负数、开始≥结束、结束>总拍）会拒绝并还原；
+  - 修改只影响选曲界面的预览，不影响游戏内试听/正式游玩；随谱面保存和 `.llchart` 导出/导入。
+- 选曲界面（AudioManager.PlayPreview）：
+  - 将拍范围转成音频秒：`startSec = previewStartBeat*SecondsPerBeat + musicOffsetMs/1000`，end 同理，clamp 到音频长度；
+  - 关闭 AudioSource 自带整段循环，改为手动只循环 `[startSec,endSec)`：到结束点先 Stop→seek →Play 回起点，不会整首歌乱播；
+  - 循环淡入/淡出：音量包络 `min(fadeIn: (t−start)/min(0.45s, 30%段长), fadeOut: (end−t)/min(0.65s, 30%段长))`，乘到基础音量上；每次重新进入起点都会重新淡入。
+- 实测（`Logs/player_v19_rangeqa.log`，对 lumen-leap-low 克隆，BPM128，区间20–24拍）：
+  - 编辑器输入21.5→26 → `range=21.5..26`；输入非法abc、结束4（≤start）都被拒绝保持21.5..26；
+  - 音频换算 range=9.375..11.250s（20*.46875=9.375）。`t0 time=9.439 vol=0.062`（淡入初期）→ `t1 time=10.015 vol=0.437`（满音量）→ `t2 time=10.868 vol=0.296`（接近结束淡出）→ `t3 time=9.546 vol=0.166`（已经回环到起点附近，重新淡入）→ `t4 time=9.908 vol=0.437`（满音量）。
+  - 截图 `Screenshots/unity_v19_range/rangeqa_01_editor_range.png` / `rangeqa_02_editor_inputs.png`；`SelfTest PASS 83/83`，构建 errors=0。
+
+---
+
 ## v18 修复：导入曲绘自动中心裁剪为 1:1，方形曲绘框完整铺满
 
 - 原因：`ImportCover` 过去只把原图原样复制到 CustomAssets，保留原宽高比；`ArtLib.Spr(path)` 又按整张原图创建 Sprite，

@@ -318,6 +318,13 @@
 - QA `--coverqa=<dir>` + CoverQARoutine: logs legacy 680x633→sprite633x633, writes qa_cover_square.png 512x512 (520547 bytes), screenshot kept only `Screenshots/unity_v18_cover/coverqa_01_songselect_legacy_cropped.png`. selftest83/83. 
 - No user data overwritten by QA; user reimports will overwrite only their own destination cover png via UI. 
 
+## 追加改动 19（v19 · 预览时段/循环淡入淡出）
+
+- ChartData.previewStartBeat/previewEndBeat + NormalizePreviewRange; EnsureDefaults/ChangeBpm/ImportSongRoutine/ChartEditor inputs; AudioManager manual range loop & envelope & DevPreviewProbe; GameApp `--rangeqa` RangeQARoutine.
+- Default is full song [0,lengthBeats] when unspecified; ChartData stored in JSON and included in portable packages. Preview conversion includes musicOffsetMs.
+- Fade in=min(.45s,30%len), fade out=min(.65s,30%len), base volume music*.52.
+- QA log player_v19_rangeqa.log confirms editor values, invalid rejection, loop reset to start and volumes 0.062→0.437→0.296→0.166→0.437; selftest83/83; screenshots unity_v19_range 2.
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
