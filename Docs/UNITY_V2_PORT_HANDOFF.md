@@ -260,6 +260,16 @@
   Screens `Screenshots/unity_v11_avatar/`; log `Logs/player_v11_swingshots.log`.
 - Did NOT adopt DeepFish3D 3D model; repo/model only inspected outside git (workspace/_deepfish_ref/dafeiyu.glb), no current 2D/3D source removed. Can revert avatar file from git if effect judged poor.
 
+## 追加改动 12（v12 · 编辑器上下滚动方向）
+
+- `ChartEditorController.EditorScroll` step flipped (+3 on wheel up -> later/top); ScrollUp button ScrollRows(4), ScrollDown(-4); PageUp(+visible), PageDown(-visible).
+  ToStartRow(0) / ToEndRow(MaxViewStart) unchanged.
+- `EnsurePlayheadInView` now edge-follow for editing: if row > viewStart+visibleRows-1 -> viewStart=row-(visibleRows-1); else if row<viewStart -> viewStart=row; else return (blue line moves one row).
+  Preview fixed-line SetPreviewScroll unchanged. Added `DevScrollProbe()` returning viewStart/topRow/playRow/lineY/beat.
+- New dev `--scrollshots=<dir>` + `ScrollShotsRoutine`: opens editor, wheel up/down via EditorScroll, 15× NextBeat button clicks (captures at 1,5,13,14,15).
+  Logs `player_v12_scrollshots.log`: initial lineY806→next1 744→next5 496→next13 0 (viewStart0 topRow13) →next14 viewStart1 topRow14→next15 viewStart2; wheelUp viewStart3 topRow16; wheelDown0 topRow13.
+  Screens `Screenshots/unity_v12_scroll/`. Selftest79; build errors0.
+
 ## 完成内容（对应上一版交接的 9 项）
 
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；

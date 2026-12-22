@@ -706,6 +706,19 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - **模型**：DeepFish3D 的 GLB 已做可行性调查（18MB、glb/skins/10动画/手骨 hand_l/hand_r），但未引入/未替换当前 2D 资源，避免无谓增包与风格风险；
   用户给的3D仓库源码和在用2D资源都未删除。此次只修2D绑定。`SelfTest 79/79`（最终 build 后复跑），warnings=4。
 
+### 8.17 反馈追加 12：制谱工坊上下滚动方向符合下落式（v12）
+
+- 翻转后的映射：top=更晚拍（row 大），bottom=更早拍（row 小）。发现翻转时只改了绘制/定位，滚动方向仍沿用旧映射：
+  `EditorScroll`（wheel up 应为更晚/更高行）由 step=-3 改 `delta>0?3:-3`；`ScrollUp` 调 `ScrollRows(4)`、`ScrollDown` 调 `-4`；
+  `PageUp` → `ScrollRows(+visibleRows)`、`PageDown` → `-visibleRows`。`ToStartRow(0)` 与 `ToEndRow(MaxViewStart)` 不变（0=下面是首拍、max=上面末拍）。
+- 另修编辑态 `EnsurePlayheadInView`：v7 曾为试听平滑改成每步 `viewStart=row-1`，导致 ↑ 时蓝线钉在底部、只有网格滚。
+  现在非试听编辑态改为逐行移动线：行超过屏幕顶（row>viewStart+visibleRows-1）→ 设 viewStart=row-(visibleRows-1)（行变顶行）；
+  行<viewStart → viewStart=row（行变底行）；否则只移动蓝线。试听的 `SetPreviewScroll` 固定线逻辑保持不变。
+- 验证：新增 `--scrollshots` 自动打开编辑器并滚，`Logs/player_v12_scrollshots.log`：
+  initial viewStart=0 topRow=13 playRow=0 lineY=806 → wheelUp viewStart=3 topRow=16（更晚）→ wheelDown viewStart=0 topRow=13
+  → next1 playRow1 lineY744 → next5 lineY496 → next13 lineY0 viewStart0 topRow13 → next14 viewStart1 topRow14 lineY0 → next15 viewStart2 topRow15。
+  即 ↑ 时蓝线先逐行上升，顶行到边后网格跟随向上滚一行。截图 `Screenshots/unity_v12_scroll/`；`SelfTest 79/79`；构建 errors=0。
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

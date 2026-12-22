@@ -47,6 +47,7 @@ namespace LumenLeap
         private string _devV8ShotsDir;
         private string _devSettingsShotsDir;
         private string _devSwingShotsDir;
+        private string _devScrollShotsDir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private int _devShotIndex;
@@ -150,6 +151,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v8shots=")) { _devV8ShotsDir = a.Substring("--v8shots=".Length).Trim('"'); }
                 else if (a.StartsWith("--settingsshots=")) { _devSettingsShotsDir = a.Substring("--settingsshots=".Length).Trim('"'); }
                 else if (a.StartsWith("--swingshots=")) { _devSwingShotsDir = a.Substring("--swingshots=".Length).Trim('"'); }
+                else if (a.StartsWith("--scrollshots=")) { _devScrollShotsDir = a.Substring("--scrollshots=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--diag") DevDiag = true;
@@ -184,6 +186,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devSwingShotsDir);
                 _devShotsDir = _devSwingShotsDir;
                 StartCoroutine(SwingShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devScrollShotsDir))
+            {
+                Directory.CreateDirectory(_devScrollShotsDir);
+                _devShotsDir = _devScrollShotsDir;
+                StartCoroutine(ScrollShotsRoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -1235,6 +1243,43 @@ namespace LumenLeap
             yield return Capture("v7_11_gameplay");
             Debug.Log("[LumenLeap] v7 auto shots complete state=" + State);
             yield return new WaitForSecondsRealtime(0.6f);
+            Application.Quit();
+        }
+
+        /// <summary>--scrollshots=&lt;dir&gt;: verify the falling-layout editor scroll directions (wheel + arrow-step line movement).</summary>
+        private IEnumerator ScrollShotsRoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            OpenEditorForSelected();
+            yield return new WaitForSecondsRealtime(0.7f);
+            Debug.Log("[LumenLeap] scrollProbe initial " + _editor.DevScrollProbe());
+            yield return Capture("scroll_00_initial");
+            _editor.EditorScroll(1f); // wheel up -> later beats (higher rows)
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] scrollProbe wheelUp " + _editor.DevScrollProbe());
+            yield return Capture("scroll_01_wheel_up_later");
+            _editor.EditorScroll(-1f); // wheel down -> earlier beats
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] scrollProbe wheelDown " + _editor.DevScrollProbe());
+            yield return Capture("scroll_02_wheel_down_earlier");
+            for (int i = 1; i <= 15; i++)
+            {
+                var nb = GameObject.Find("NextBeat");
+                if (nb != null)
+                {
+                    var b = nb.GetComponent<UnityEngine.UI.Button>();
+                    if (b != null) b.onClick.Invoke();
+                }
+                yield return new WaitForSecondsRealtime(0.06f);
+                if (i == 1 || i == 5 || i == 13 || i == 14 || i == 15)
+                {
+                    Debug.Log("[LumenLeap] scrollProbe next" + i + " " + _editor.DevScrollProbe());
+                    yield return Capture("scroll_next_" + i.ToString("00"));
+                }
+            }
+            Debug.Log("[LumenLeap] scroll shots complete");
+            yield return new WaitForSecondsRealtime(0.3f);
             Application.Quit();
         }
 

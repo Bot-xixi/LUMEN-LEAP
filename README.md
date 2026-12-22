@@ -247,6 +247,22 @@
 
 ---
 
+## v12 修复：制谱工坊上下滚动方向与下落式一致
+
+- 翻转后时间轴是「上=更晚拍、下=更早拍」，但滚轮/按钮仍沿用翻转前的映射：
+  已修正 `EditorScroll`（滚轮上→+3 行 → 更晚/上方；滚轮下→-3 行 → 更早/下方）；
+  「▲ 上移 4 行」「▼ 下移 4 行」与 PageUp/PageDown 同步翻转（上/PageUp=更晚，下/PageDown=更早）。
+  「首拍」仍到 Row0（底部），「末拍」仍到 MaxViewStart（顶部）；方向与下落式一致。
+- 编辑态（非试听）的 `EnsurePlayheadInView` 改回**逐行光标移动**：↑ 让蓝色播放线从底部一行一行向上移动
+  （lineY 806→744→496→0），到顶行 13 后才让网格跟随向上滚一行；↓ 同理向下。不会再每按一次箭头都把播放线钉回底部。
+  试听仍用 `SetPreviewScroll` 的固定蓝线 + 匀速平滑滚动（v9 逻辑未动）。
+- 验证：`--scrollshots` 自动打开编辑器并滚动，`Logs/player_v12_scrollshots.log`：
+  `initial viewStart=0 topRow=13 playRow=0 lineY=806` → `wheelUp viewStart=3 topRow=16`（更晚拍）→ `wheelDown viewStart=0 topRow=13`
+  → `next1 lineY=744 playRow=1` → `next5 lineY=496` → `next13 lineY=0 viewStart=0 topRow=13` → `next14 viewStart=1 topRow=14 lineY=0` → `next15 viewStart=2`。
+  截图 `Screenshots/unity_v12_scroll/`。`SelfTest 79/79`，构建 errors=0。
+
+---
+
 ## 立即运行（Unity v2）
 
 - 双击根目录的 **`鲸跃光轨.lnk`** 或 **`LumenLeap.lnk`**（两个快捷方式现在都指向 Unity v2 播放器）。

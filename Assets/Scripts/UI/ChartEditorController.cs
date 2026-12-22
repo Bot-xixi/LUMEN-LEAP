@@ -267,8 +267,8 @@ namespace LumenLeap
             UiKit.Separator(_leftPanel, 18, 366, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
 
             Lbl(_leftPanel, "SecScroll", "滚 动 视 图", 20, 380, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            Btn(_leftPanel, "ScrollUp", "▲ 上移 4 行", 20, 412, 134, 42, () => ScrollRows(-4), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "ScrollDown", "▼ 下移 4 行", 166, 412, 134, 42, () => ScrollRows(4), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "ScrollUp", "▲ 上移 4 行", 20, 412, 134, 42, () => ScrollRows(4), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "ScrollDown", "▼ 下移 4 行", 166, 412, 134, 42, () => ScrollRows(-4), BtnStyle.Secondary, 20);
             Btn(_leftPanel, "ToStartRow", "⏮ 首 拍", 20, 462, 134, 38, () => SetViewRow(0), BtnStyle.Ghost, 20);
             Btn(_leftPanel, "ToEndRow", "末 拍 ⏭", 166, 462, 134, 38, () => SetViewRow(MaxViewStart), BtnStyle.Ghost, 20);
             Btn(_leftPanel, "ZoomOut", "− 缩小网格", 20, 510, 134, 42, () => ChangeZoom(-1), BtnStyle.Secondary, 20);
@@ -756,7 +756,8 @@ namespace LumenLeap
         {
             if (Mathf.Abs(delta) < 0.01f) return;
             StopPreview(false, false);
-            int step = delta > 0 ? -3 : 3;
+            // falling layout: wheel up reveals LATER beats (higher on screen); wheel down goes back toward earlier beats
+            int step = delta > 0 ? 3 : -3;
             SetViewRow(_viewRowStart + step);
         }
 
@@ -1266,13 +1267,14 @@ namespace LumenLeap
         private void EnsurePlayheadInView()
         {
             int row = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
-            // falling layout: follow the play row one step from the bottom, so rows slide down as time advances
-            int desired = Mathf.Clamp(row - 1, 0, MaxViewStart);
-            if (desired != _viewRowStart)
-            {
-                _viewRowStart = desired;
-                RedrawGrid();
-            }
+            // Editing (not preview): arrow steps move the blue line ONE ROW on screen until it reaches an edge;
+            // only then the grid follows by one row. (Preview uses SetPreviewScroll and keeps the blue line fixed.)
+            int last = _viewRowStart + _visibleRows - 1;
+            if (row > last) _viewRowStart = row - (_visibleRows - 1);
+            else if (row < _viewRowStart) _viewRowStart = row;
+            else return;
+            _viewRowStart = Mathf.Clamp(_viewRowStart, 0, MaxViewStart);
+            RedrawGrid();
         }
 
         private void UpdatePlayheadVisual()
@@ -1455,6 +1457,15 @@ namespace LumenLeap
                    " frac=" + _previewFrac.ToString("0.000") + " gridY=" + gridY.ToString("0.0") + " previewing=" + _previewing;
         }
 
+        /// <summary>Dev-QA: report view range / playhead row so falling-direction scrolling can be verified from the log.</summary>
+        public string DevScrollProbe()
+        {
+            int row = Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f);
+            float lineY = _playheadLine != null && _playheadLine.gameObject.activeSelf ? -_playheadLine.anchoredPosition.y : -999f;
+            return "viewStart=" + _viewRowStart + " topRow=" + (_viewRowStart + _visibleRows - 1) + " playRow=" + row +
+                   " lineY=" + lineY.ToString("0.0") + " beat=" + _playheadBeat.ToString("0.0");
+        }
+
         private void StartPreview()
         {
             if (_previewing) return;
@@ -1598,8 +1609,8 @@ namespace LumenLeap
             if (ctrl && Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
             if (Input.GetKeyDown(KeyCode.Space)) { TogglePreview(); return; }
             if (Input.GetKeyDown(KeyCode.F5)) { StartTestPlay(); return; }
-            if (Input.GetKeyDown(KeyCode.PageUp)) { ScrollRows(-_visibleRows); return; }
-            if (Input.GetKeyDown(KeyCode.PageDown)) { ScrollRows(_visibleRows); return; }
+            if (Input.GetKeyDown(KeyCode.PageUp)) { ScrollRows(_visibleRows); return; }
+            if (Input.GetKeyDown(KeyCode.PageDown)) { ScrollRows(-_visibleRows); return; }
             if (Input.GetKeyDown(KeyCode.UpArrow)) { NudgePlayhead(_chart.rowStepBeats); return; }
             if (Input.GetKeyDown(KeyCode.DownArrow)) { NudgePlayhead(-_chart.rowStepBeats); return; }
             // number keys select brushes quickly (1-9)
