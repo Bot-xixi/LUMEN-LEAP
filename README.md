@@ -613,18 +613,18 @@
 
 ## 立即运行（Unity v2）
 
-- **从 GitHub clone 后直接可玩**：把 [`Build/鲸跃光轨-v2-Windows-x64.zip`](Build/鲸跃光轨-v2-Windows-x64.zip) 解压到任意文件夹
-  （zip 内是 `Windows\LumenLeap.exe` 与 `使用说明.txt`），然后双击 **`Windows\LumenLeap.exe`**。
-  这是完整便携包（Windows x64），不需要 Unity 编辑器即可游玩。
+- **源码仓库不跟踪便携压缩包**：43MB 的 `Build/鲸跃光轨-v2-Windows-x64.zip` 只保留在本地，已从 Git 索引移除并由 `.gitignore` 忽略；
+  clone 后请用 Unity 2022.3.56f1c1 跑 `BuildWindows.bat` 重建（产物在 `Build\Windows\LumenLeap.exe`）。
+  需要分发的完整便携包可单独放到 GitHub Releases，而不是每次提交进仓库。
 - 本地开发目录里，可直接双击根目录的 **`鲸跃光轨.lnk`** / **`LumenLeap.lnk`**，或运行 **`Build\Windows\LumenLeap.exe`**。
-  （未压缩的 `Build/Windows/` 仍被 `.gitignore` 忽略，只有可搬运的 zip 与说明随 git 发布。）
+  （`Build/Windows/` 与本地 zip 都被 `.gitignore` 忽略；只有 `Build/使用说明.txt` 随仓库更新。）
 - 只保留 Unity v2 这一套版本：早期用于对照行为的 `Preview/` 浏览器版、`StartPreview.bat` 与 `.window_profile` 已删除。
 
 | 项目 | 状态 |
 |---|---|
 | Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
 | Unity 版本 | ✅ 本机 **Unity 2022.3.56f1c1**，`BuildWindows.bat` 重建成功（`Logs/build.log`: `Build result: Succeeded \| errors=0`） |
-| 可执行文件 | ✅ clone 后解压 `Build\鲸跃光轨-v2-Windows-x64.zip` → `Windows\LumenLeap.exe` 即可游玩（未压缩的 `Build/Windows` 仍只在本地） |
+| 可执行文件 | ✅ 本地 `BuildWindows.bat` 重建出 `Build\Windows\LumenLeap.exe`；便携 zip 不入 Git，可单独从 Releases 分发 |
 | 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `79/79`；真实鼠标键盘操作验收（见「验证摘要」） |
 | 制谱工坊 | ✅ 动态 5–11 列网格、左右扩列、普通笔刷、蓝/红长条笔刷、试听、F5 试玩、保存/导出 |
 | 自动化玩法验收 | ✅ Unity 实窗 Autoplay、`--selftest`、真实窗口输入测试（日志见 `Logs/player_v2_*.log`） |
@@ -753,7 +753,7 @@
 │     ├─ Core/  GameModels, SaveSystem, AudioManager, ArtLib
 │     ├─ Game/  GameApp, RunnerGame, PlayerAvatar, MenuStage, FxManager, RunnerViews
 │     └─ UI/    UiKit, GameUi, HudUi, ChartEditorController
-├─ Build/鲸跃光轨-v2-Windows-x64.zip      # ✅ 随 git 发布的完整 Windows x64 便携包（解压后运行 Windows\LumenLeap.exe）
+├─ Build/鲸跃光轨-v2-Windows-x64.zip      # 本地便携包（.gitignore 忽略，不入 Git；可放 Releases）
 ├─ Build/使用说明.txt                   # ✅ 随包玩法/更新说明
 ├─ Build/Windows/LumenLeap.exe          # 本地未压缩构建（被 .gitignore 忽略；BuildWindows.bat 生成）
 ├─ BuildWindows.bat                     # 命令行重建

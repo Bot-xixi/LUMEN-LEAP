@@ -19,13 +19,12 @@
 *.opendb
 *.VC.db
 
-# Unity builds: keep the unpacked local Build/Windows folder ignored,
-# but publish the portable Windows zip so a fresh clone can be played immediately.
+# Unity builds: keep local Build outputs (Windows folder and the 43MB portable zip)
+# out of git. Rebuild with BuildWindows.bat; distribute release archives via Releases.
 [Bb]uild/
 [Bb]uilds/
 !Build/
 Build/*
-!Build/鲸跃光轨-v2-Windows-x64.zip
 !Build/使用说明.txt
 
 # Python / local QA
