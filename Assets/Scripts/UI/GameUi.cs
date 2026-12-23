@@ -15,6 +15,9 @@ namespace LumenLeap
         private int _songPage;
         private int _songSortMode = 0;
         private bool _songSortDesc = false;
+        private bool _songSortMenuOpen;
+        private RectTransform _songSortMenuRoot;
+        private Text _songSortModeLabel, _songSortArrowLabel;
         private float _songScroll = 0f;
         private float _songScrollTarget = 0f;
         private float _songMaxScroll = 0f;
@@ -95,6 +98,7 @@ namespace LumenLeap
         {
             ClearScreen();
             ClearOverlay();
+            _songSortMenuOpen = false;
             _hud.Hide();
             var root = UiKit.Stretch(_screenRoot, "MainMenu");
 
@@ -264,13 +268,86 @@ namespace LumenLeap
         {
             _songSortMode = Mathf.Clamp(mode, 0, 2);
             _songSortDesc = false;
+            _songSortMenuOpen = false;
             ShowSongSelect(SaveSystem.LoadAllCharts(), _app.SelectedChart);
         }
 
         private void ToggleSongSortDir()
         {
             _songSortDesc = !_songSortDesc;
+            _songSortMenuOpen = false;
             ShowSongSelect(SaveSystem.LoadAllCharts(), _app.SelectedChart);
+        }
+
+        public void DevV44SortMenu(bool open)
+        {
+            if (_songSortMenuRoot == null) return;
+            _songSortMenuOpen = open;
+            _songSortMenuRoot.gameObject.SetActive(open);
+            RefreshSongSortControls();
+        }
+        public void DevV44PickSort(int mode) { SetSongSortMode(mode); }
+        public void DevV44ToggleSortDir() { ToggleSongSortDir(); }
+        public string DevV44SortProbe()
+        {
+            return "mode=" + _songSortMode + " desc=" + _songSortDesc + " menu=" + _songSortMenuOpen + " descText=" + SongSortModeName(_songSortMode);
+        }
+
+        private static string SongSortModeName(int mode)
+        {
+            return mode == 1 ? "按难度" : mode == 2 ? "按曲名" : "默认顺序";
+        }
+
+        private void RefreshSongSortControls()
+        {
+            if (_songSortModeLabel != null)
+                _songSortModeLabel.text = "排序依据：" + SongSortModeName(_songSortMode) + (_songSortMenuOpen ? "  ▴" : "  ▾");
+            if (_songSortArrowLabel != null)
+            {
+                string up = _songSortDesc ? "#7E90BA" : "#3EDCFF";
+                string down = _songSortDesc ? "#3EDCFF" : "#7E90BA";
+                _songSortArrowLabel.text = "<color=" + up + ">↑</color>  <color=" + down + ">↓</color>";
+            }
+        }
+
+        private void ToggleSongSortMenu()
+        {
+            if (_songSortMenuRoot == null) return;
+            _songSortMenuOpen = !_songSortMenuOpen;
+            _songSortMenuRoot.gameObject.SetActive(_songSortMenuOpen);
+            RefreshSongSortControls();
+        }
+
+        private void CloseSongSortMenu()
+        {
+            if (!_songSortMenuOpen) return;
+            _songSortMenuOpen = false;
+            if (_songSortMenuRoot != null) _songSortMenuRoot.gameObject.SetActive(false);
+            RefreshSongSortControls();
+        }
+
+        private void BuildSongSortMenu(RectTransform root)
+        {
+            _songSortMenuRoot = UiKit.TL(root, "SortMenuRoot", 0, 0, 1920, 1080);
+            // Click outside the menu (below the header controls) to close it.
+            var dismiss = UiKit.TL(_songSortMenuRoot, "SortDismiss", 0, 80, 1920, 1000);
+            UiKit.AddImage(dismiss, new Color(0f, 0f, 0f, 0.001f), false, true);
+            var db = dismiss.gameObject.AddComponent<Button>();
+            db.transition = Selectable.Transition.None;
+            db.onClick.AddListener(CloseSongSortMenu);
+            var panel = UiKit.TL(_songSortMenuRoot, "SortMenu", 384, 78, 222, 164);
+            UiKit.Round(panel, new Color(0.024f, 0.036f, 0.092f, 0.995f), true);
+            UiKit.AddOutline(panel, new Color(0.24f, 0.60f, 0.86f, 0.95f));
+            string[] labels = { "默认顺序", "按难度", "按曲名" };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                int mode = i;
+                string lbl = (i == _songSortMode ? "✓  " : "       ") + labels[i];
+                UiKit.MakeButton(panel, "SortOption" + i, lbl, 0, 1, 0, 1, 8, -(8 + i * 50), 206, 44,
+                    () => SetSongSortMode(mode), i == _songSortMode ? BtnStyle.Cyan : BtnStyle.Ghost, 18);
+            }
+            _songSortMenuRoot.gameObject.SetActive(_songSortMenuOpen);
+            RefreshSongSortControls();
         }
         private static ChartData DefaultChartForGroup(SongGroupView g)
         {
@@ -300,15 +377,15 @@ namespace LumenLeap
             return fallback;
         }
 
-        /// <summary>v43: stable difficulty colours — Off steel, Low green, High amber, Max hot pink.</summary>
+        /// <summary>v44: stable difficulty colours — Off steel, Low green, High hot pink, Max amber.</summary>
         public static Color DifficultyColor(ChartData chart)
         {
             if (chart == null) return Palette.Cyan;
             string k = ((chart.difficultyKey ?? "") + " " + (chart.difficulty ?? "")).ToLowerInvariant();
             if (k.Contains("off") || k.Contains("关闭") || k.Contains("休闲")) return Palette.H("#93A6CB");
             if (k.Contains("low") || k.Contains("简单") || k.Contains("初")) return Palette.Green;
-            if (k.Contains("high") || k.Contains("困难") || k.Contains("进阶")) return Palette.H("#FFB454");
-            if (k.Contains("max") || k.Contains("极难") || k.Contains("极限")) return Palette.HotPink;
+            if (k.Contains("high") || k.Contains("困难") || k.Contains("进阶")) return Palette.HotPink;
+            if (k.Contains("max") || k.Contains("极难") || k.Contains("极限")) return Palette.H("#FFB454");
             var fallbacks = new[] { Palette.Cyan, Palette.Violet, Palette.Gold, Palette.Green, Palette.Orange, Palette.Pink };
             int hash = 0; for (int i = 0; i < k.Length; i++) hash = (hash * 31 + k[i]) & 0x7fffffff;
             return fallbacks[hash % fallbacks.Length];
@@ -461,19 +538,14 @@ namespace LumenLeap
 
             UiKit.LabelTL(root, "Title", "选择曲目", 62, 22, 320, 72, 56, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.LabelTL(root, "Sub", "S E L E C T   T R A C K   ·   C H O O S E   Y O U R   R I D E", 66, 92, 700, 28, 18, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-            UiKit.LabelTL(root, "Desc", groups.Count + " 首曲目 · " + charts.Count + " 张难度谱面 · 左侧整屏可滚轮滚动 · 选择难度后开始演奏", 66, 130, 820, 26, 19, Palette.Muted);
+            UiKit.LabelTL(root, "Desc", groups.Count + " 首曲目", 66, 130, 820, 26, 19, Palette.Muted);
 
-            // ---- sort controls: right beside the 选择曲目 title ----
-            UiKit.LabelTL(root, "SortLabel", "排序", 384, 30, 66, 40, 21, Palette.Muted, TextAnchor.MiddleLeft);
-            UiKit.MakeButton(root, "SortOrder", "默认顺序", 0, 1, 0, 1, 454, -30, 118, 40, () => SetSongSortMode(0),
-                _songSortMode == 0 ? BtnStyle.Cyan : BtnStyle.Ghost, 18);
-            UiKit.MakeButton(root, "SortDiff", "按难度", 0, 1, 0, 1, 578, -30, 104, 40, () => SetSongSortMode(1),
-                _songSortMode == 1 ? BtnStyle.Cyan : BtnStyle.Ghost, 18);
-            UiKit.MakeButton(root, "SortTitle", "按曲名", 0, 1, 0, 1, 688, -30, 104, 40, () => SetSongSortMode(2),
-                _songSortMode == 2 ? BtnStyle.Cyan : BtnStyle.Ghost, 18);
-            UiKit.MakeButton(root, "SortDir", _songSortDesc ? "降序 ↓" : "升序 ↑", 0, 1, 0, 1, 798, -30, 104, 40, () => ToggleSongSortDir(), BtnStyle.Secondary, 18);
-            UiKit.LabelTL(root, "SortNow", "当前：" + (_songSortMode == 0 ? "默认顺序" : (_songSortMode == 1 ? "按难度值" : "按曲名")) + (_songSortDesc ? " · 降序" : " · 升序"),
-                454, 74, 460, 24, 16, Palette.Dim, TextAnchor.MiddleLeft);
+            // ---- v44: one sort-basis dropdown + one direction toggle (both arrows shown, active one bright)) ----
+            var sortByBtn = UiKit.MakeButton(root, "SortBy", "", 0, 1, 0, 1, 384, -30, 222, 40, ToggleSongSortMenu, BtnStyle.Secondary, 18);
+            _songSortModeLabel = sortByBtn != null && sortByBtn.transform.Find("Label") != null ? sortByBtn.transform.Find("Label").GetComponent<Text>() : null;
+            var sortDirBtn = UiKit.MakeButton(root, "SortDir", "", 0, 1, 0, 1, 616, -30, 94, 40, ToggleSongSortDir, BtnStyle.Secondary, 22);
+            _songSortArrowLabel = sortDirBtn != null && sortDirBtn.transform.Find("Label") != null ? sortDirBtn.transform.Find("Label").GetComponent<Text>() : null;
+            RefreshSongSortControls();
 
             // ---- top "回到顶部" button above the list ----
             UiKit.MakeButton(root, "ScrollToTop", "▲ 回到顶部", 0, 1, 0, 1, 56, -162, 160, 34,
@@ -602,6 +674,7 @@ namespace LumenLeap
                 () => _app.EditSelectedChartFromSongSelect(), BtnStyle.Secondary, 25);
             UiKit.LabelTL(root, "HotkeyHint", "选择曲目 / 难度后可立即开始 · Enter 开始演奏 · Esc 返回", 300, 998, 620, 26, 16, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             _songNotice = UiKit.LabelTL(root, "SongNotice", "", 300, 1030, 680, 26, 16, Palette.Red, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            BuildSongSortMenu(root);
         }
 
         public void SetSongSelectNotice(string message, Color color)

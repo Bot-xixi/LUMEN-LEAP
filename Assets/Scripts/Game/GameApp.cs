@@ -1594,7 +1594,7 @@ namespace LumenLeap
             var charts = SaveSystem.LoadAllCharts();
             var original = SelectedChart;
             string[] ids = { "lumen-leap-off", "neon-warmup-low", "overclock-nebula-high", "lumen-leap" };
-            string[] tags = { "off_steel", "low_green", "high_amber", "max_pink" };
+            string[] tags = { "off_steel", "low_green", "high_pink", "max_amber" };
             for (int i = 0; i < ids.Length; i++)
             {
                 ChartData c = charts.Find(x => x != null && x.id == ids[i]);
@@ -1608,6 +1608,23 @@ namespace LumenLeap
                 Debug.Log("[LumenLeap] v43 diffColor id=" + c.id + " difficulty=" + c.difficulty + " key=" + c.difficultyKey +
                           " rgb=" + dc.r.ToString("0.000") + "," + dc.g.ToString("0.000") + "," + dc.b.ToString("0.000"));
                 yield return Capture("v43_songselect_" + (i + 1) + "_" + tags[i]);
+                if (i == 2)
+                {
+                    Ui.DevV44SortMenu(true);
+                    yield return new WaitForSecondsRealtime(0.25f);
+                    yield return Capture("v44_sort_menu_open");
+                    Ui.DevV44SortMenu(false);
+                    Ui.DevV44PickSort(2);
+                    yield return new WaitForSecondsRealtime(0.4f);
+                    Debug.Log("[LumenLeap] v44 sortTitle " + Ui.DevV44SortProbe());
+                    yield return Capture("v44_sort_by_title");
+                    Ui.DevV44ToggleSortDir();
+                    yield return new WaitForSecondsRealtime(0.4f);
+                    Debug.Log("[LumenLeap] v44 sortTitleDesc " + Ui.DevV44SortProbe());
+                    yield return Capture("v44_sort_by_title_desc");
+                    Ui.DevV44PickSort(0);
+                    yield return new WaitForSecondsRealtime(0.4f);
+                }
             }
             if (original != null)
             {

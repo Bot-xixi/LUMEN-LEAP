@@ -484,4 +484,9 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 ### v43
 - SongSelect declutter: row Counts label removed; SelBpm only BPM + duration; removed SelDiffLabel/SelDiffName (difficulty value kept, moved to left).
 - GameUi.DifficultyColor: Off steel #93A6CB, Low green #58E6B2, High amber #FFB454, Max pink #FF5BAE; deterministic fallback for custom. Used for row/detail frames, stripes, covers, accents, difficulty buttons; unselected rows use same difficulty via PickChartPreservingDifficulty. Does not depend on song colorHex.
-- Result: OutcomeColor(false) bright blue (0.30,0.66,1.00), OutcomeColor(true) Palette.Text white; ResultStatus moved to centre-top (780,40,360x68) with larger font32; accent-driven result elements use new colors. Selftest94/94, v43qa captures color states for four difficulties; screenshots unity_v43_*. 
+- Result: OutcomeColor(false) bright blue (0.30,0.66,1.00), OutcomeColor(true) Palette.Text white; ResultStatus moved to centre-top (780,40,360x68) with larger font32; accent-driven result elements use new colors. Selftest94/94, v43qa captures color states for four difficulties; screenshots unity_v43_*.
+
+### v44
+- DifficultyColor swap: High -> Palette.HotPink (1.0,.357,.682); Max -> #FFB454 (1.0,.706,.329). Off/Low unchanged.
+- SongSelect header: replaced 3 mode buttons + text direction + current-sort hint with SortBy dropdown + SortDir rich-text ↑↓ button. SortBy opens SortMenuRoot with dismiss layer and three option buttons (默认顺序/按难度/按曲名, ✓ current); clicking option calls SetSongSortMode, closing by rebuild. SortDir toggles direction, active arrow cyan (#3EDCFF), inactive #7E90BA still visible. Desc line only groups.Count + " 首曲目". DevV44SortMenu/PickSort/ToggleSortDir/Probe QA hooks.
+- QA: player_v44_colors.log: rgb high pink/max amber confirmed; UI sort mode title and desc tests via V43QARoutine; screenshots unity_v44_colors includes menu_open, sort_by_title, sort_by_title_desc; selftest94/94; build errors0 warnings0 size153.7MB.

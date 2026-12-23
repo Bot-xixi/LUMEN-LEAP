@@ -957,6 +957,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Results: OutcomeColor(false)=bright blue (0.30,0.66,1.00), OutcomeColor(true)=Palette.Text white. ResultStatus moved from 1556,40 to 780,40 360x68 font32 (centre top); accent global styling uses new blue/white; subline neutral. Ranking remains score-based. v38qa screens show Complete blue centre and Failed white centre.
 - QA: player_v43_selftest.log 94/94; player_v43_songselect.log, player_v43_result.log, player_v43_colors.log; screenshots unity_v43_songselect/result/colors. Build errors0 warnings0 size153.7MB.
 
+### 8.48 v44：High/Max 换色；排序改为下拉 + 方向图标；描述只留曲目数
+
+- DifficultyColor: High now HotPink (1.000,0.357,0.682), Max now amber #FFB454 (1.000,0.706,0.329); Off/Low unchanged. v43qa diffColor log confirm.
+- SongSelect: ShowSongSelect clears sort-menu state; header now has SortBy dropdown text + SortDir rich-text arrow button (both ↑↓ visible, active cyan). Removed old SortOrder/SortDiff/SortTitle/SortNow controls. BuildSongSortMenu creates SortMenuRoot: dismiss layer, rounded panel, 3 options (default/difficulty/title) with ✓. SetSongSortMode/ToggleSongSortDir rebuild and close menu. SortDesc arrow active switches.
+- Desc label now only "N 首曲目". QA screenshot v44_sort_menu_open shows expanded three options; no layout collision with song list; selftest94/94; build errors0 warnings0 size153.7MB.
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。
