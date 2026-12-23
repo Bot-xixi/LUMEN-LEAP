@@ -14,6 +14,7 @@
   - `Assets/Resources/DeepFish3D/tex_*.jpg|png`：从同一 GLB 提取的 9 张基础贴图（CC0），用于 Unity 内置渲染管线的自定义 unlit 材质。
   - `Assets/Resources/DeepFish3D/tex_winter_{sweater,skirt,hat,bag,shoes}.jpg`：上游 `assets/winter-parts.js` 内嵌的 5 张冬装贴图（CC0，原为 WebP，转为 JPG）。
   - `Assets/Resources/Art/fish_winter_portrait.png`：由用户提供的冬装三视图参考图裁切（v49 重裁为 590×590→512×512，四周留安全边距），用作皮肤卡片缩略图。
+  - `Assets/Resources/Art/fish_winter_idle_0.png`：由同一用户冬装三视图前视抠底得到的 512×512 透明菜单立绘（v50；`Tools/prepare_winter_menu_sprite.py` 生成，`Tools/Reference/winter_girl_three_views.jpg` 为存档原图）。
   - 图2 的蓝金冰晶双刃和蓝焰弯月斩击为本项目按参考用 Unity 程序化实现的原创几何/着色（`Sword3D.cs`、`WinterSlashFx.cs`、`WinterSlash.shader`），不是上游素材。
   - `Assets/Resources/Shaders/DeepFishAvatar.shader`：本项目自写的无光照贴图着色器。
   - 运行时导入依赖 Unity glTFast 6.6.0（Apache-2.0，由 Unity Technologies 维护）。

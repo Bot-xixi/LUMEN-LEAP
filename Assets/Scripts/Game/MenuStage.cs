@@ -221,5 +221,7 @@ namespace LumenLeap
         {
             if (_arrowMat != null) Destroy(_arrowMat);
         }
+
+        public string DevV50ShowcaseProbe() { return _avatar != null ? _avatar.DevV50ShowcaseProbe() : "no-avatar"; }
     }
 }

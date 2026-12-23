@@ -8,7 +8,7 @@ namespace LumenLeap
     /// The chibi blue-haired whale girl runner (cut out from the user's
     /// three-view sheet). Gameplay shows her REAR view because the camera runs
     /// behind her; the main menu uses a front-facing showcase idle pose.
-    /// Equipped with a short cyan left saber and red right saber.
+    /// Anatomical left is always blue and anatomical right is always red; the front showcase mirrors their screen sides.
     /// </summary>
     public class PlayerAvatar : MonoBehaviour
     {
@@ -24,6 +24,10 @@ namespace LumenLeap
         public const float HandOffsetXBackRight = 0.76f;
         public const float HandOffsetYBack = -0.82f;  // same local grip; BackBodyDrop already moves the whole root
         public const float BackBodyDrop = -0.104f;    // 20 sprite px in world units
+        // v50: front-facing winter sprite hands (character's left blue is screen-right, right red is screen-left).
+        public const float WinterFrontBlueX = 0.846f;
+        public const float WinterFrontRedX = -0.922f;
+        public const float WinterFrontHandY = -1.230f;
         /// <summary>True only for the menu stage: front-facing portrait showcase, never runs backwards.</summary>
         public bool FrontShowcase = false;
         /// <summary>0 freezes the pose clock (static countdown scene); 1 is the normal animation rate.</summary>
@@ -65,6 +69,7 @@ namespace LumenLeap
         private float _sway;
         private string _lastBodySprite = "";
         private bool _loggedFallback;
+        private bool _winterLook;
         public bool IsAttacking => _atkL >= 0f || _atkR >= 0f;
 
         public static PlayerAvatar Create(Transform parent, string name = "Avatar")
@@ -77,7 +82,8 @@ namespace LumenLeap
         private void Awake()
         {
             _body = gameObject.AddComponent<SpriteRenderer>();
-            _body.sprite = ArtLib.Spr("fish_idle_0");
+            _winterLook = GameApp.Instance != null && GameApp.Instance.SkinId == "whale_winter";
+            _body.sprite = ArtLib.Spr(_winterLook ? "fish_winter_idle_0" : "fish_idle_0");
             _body.sortingOrder = 20;
             transform.localPosition = Vector3.zero;
 
@@ -126,7 +132,9 @@ namespace LumenLeap
             float s = Mathf.Lerp(0.52f, 0.98f, Mathf.SmoothStep(0f, 1f, u));
             arc.transform.localScale = new Vector3(s, s, 1f);
             arc.transform.localPosition = new Vector3(0f, 0.05f, 0f);
-            arc.transform.localRotation = Quaternion.Euler(0f, 0f, left ? Mathf.Lerp(-62f, 28f, u) : Mathf.Lerp(62f, -28f, u));
+            float sweepL = Mathf.Lerp(-62f, 28f, u), sweepR = Mathf.Lerp(62f, -28f, u);
+            if (FrontShowcase) { sweepL = -sweepL; sweepR = -sweepR; }
+            arc.transform.localRotation = Quaternion.Euler(0f, 0f, left ? sweepL : sweepR);
         }
 
         private SpriteRenderer MakeBlade(string name, string tex, Vector3 pos, int order, out TrailRenderer trail, Color trailColor,
@@ -245,7 +253,7 @@ namespace LumenLeap
             _slashArcTimeR = -1f;
             if (_slashArcL != null) _slashArcL.gameObject.SetActive(false);
             if (_slashArcR != null) _slashArcR.gameObject.SetActive(false);
-            ApplyAngles(FrontShowcase ? RestLeft : BackRest, FrontShowcase ? RestRight : -BackRest);
+            ApplyAngles(FrontShowcase ? -RestLeft : BackRest, FrontShowcase ? -RestRight : -BackRest);
             if (_trailL != null) { _trailL.emitting = false; _trailL.Clear(); }
             if (_trailR != null) { _trailR.emitting = false; _trailR.Clear(); }
             if (_swordL != null) _swordL.ResetSlash();
@@ -293,6 +301,8 @@ namespace LumenLeap
         private void Update()
         {
             float dt = Time.deltaTime * AnimSpeed;
+            bool winterNow = GameApp.Instance != null && GameApp.Instance.SkinId == "whale_winter";
+            if (winterNow != _winterLook) { _winterLook = winterNow; _lastBodySprite = ""; }
             bool want3D = !FrontShowcase;
             if (want3D) EnsureModel3D();
             // If the GLB cannot be loaded or instantiated, keep the rear-view 2D gameplay sprite as a visible fallback.
@@ -324,8 +334,9 @@ namespace LumenLeap
                 UpdateSlashArc(ref _slashArcTimeR, _slashArcR, false, dt);
             }
 
-            float restL = FrontShowcase ? RestLeft : BackRest;
-            float restR = FrontShowcase ? RestRight : -BackRest;
+            // v50: anatomical left (blue) is screen-left in the rear runner view and screen-right in the front showcase.
+            float restL = FrontShowcase ? -RestLeft : BackRest;
+            float restR = FrontShowcase ? -RestRight : -BackRest;
             float leftAngle = restL + Mathf.Sin(_animTime * 2.2f) * 2.2f;
             float rightAngle = restR - Mathf.Sin(_animTime * 2.2f + 0.8f) * 2.2f;
             if (_mode == AvatarMode.Jump) { leftAngle = 34f; rightAngle = -34f; }
@@ -336,14 +347,14 @@ namespace LumenLeap
                 float u = Mathf.Clamp01(_atkL / AttackDuration);
                 float p = u < 0.38f ? Mathf.SmoothStep(0f, 1f, u / 0.38f) : 1f - Mathf.SmoothStep(0f, 1f, (u - 0.38f) / 0.62f);
                 // back view: swing outward (towards the audience) so the blade is not hidden behind the body at the peak
-                leftAngle = Mathf.Lerp(restL, FrontShowcase ? SwingLeft : BackSwing, p);
+                leftAngle = Mathf.Lerp(restL, FrontShowcase ? -SwingLeft : BackSwing, p);
                 pulseL = p;
             }
             if (_atkR >= 0f)
             {
                 float u = Mathf.Clamp01(_atkR / AttackDuration);
                 float p = u < 0.38f ? Mathf.SmoothStep(0f, 1f, u / 0.38f) : 1f - Mathf.SmoothStep(0f, 1f, (u - 0.38f) / 0.62f);
-                rightAngle = Mathf.Lerp(restR, FrontShowcase ? SwingRight : -BackSwing, p);
+                rightAngle = Mathf.Lerp(restR, FrontShowcase ? -SwingRight : -BackSwing, p);
                 pulseR = p;
             }
             ApplyAngles(leftAngle, rightAngle);
@@ -351,27 +362,28 @@ namespace LumenLeap
             // 朝 +Z 前方送出时的透视压缩：在 2D Sprite 上用 Y 向缩短（X 不变）近似。
             if (_bladeL != null) _bladeL.transform.localScale = new Vector3(BladeScale, BladeScale * Mathf.Lerp(1f, 0.62f, pulseL), 1f);
             if (_bladeR != null) _bladeR.transform.localScale = new Vector3(BladeScale, BladeScale * Mathf.Lerp(1f, 0.62f, pulseR), 1f);
-            float handY = FrontShowcase ? HandOffsetY : HandOffsetYBack;
-            float handXL = FrontShowcase ? HandOffsetXLeft : HandOffsetXBackLeft;
-            float handXR = FrontShowcase ? HandOffsetXRight : HandOffsetXBackRight;
-            if (_bladeL != null) _bladeL.transform.localPosition = new Vector3(-handXL, handY, 0f);
-            if (_bladeR != null) _bladeR.transform.localPosition = new Vector3(handXR, handY, 0f);
+            bool winterFront = FrontShowcase && _winterLook;
+            float handY = FrontShowcase ? (winterFront ? WinterFrontHandY : HandOffsetY) : HandOffsetYBack;
+            float blueX = FrontShowcase ? (winterFront ? WinterFrontBlueX : HandOffsetXRight) : -HandOffsetXBackLeft;
+            float redX = FrontShowcase ? (winterFront ? WinterFrontRedX : -HandOffsetXLeft) : HandOffsetXBackRight;
+            if (_bladeL != null) _bladeL.transform.localPosition = new Vector3(blueX, handY, 0f);
+            if (_bladeR != null) _bladeR.transform.localPosition = new Vector3(redX, handY, 0f);
 
             // sprite + procedural bounce
             float bob = 0f;
             string prefix = FrontShowcase ? "fish_" : "fish_back_";
-            if (_atkL >= 0f && _atkL < 0.17f)
+            if (!winterFront && _atkL >= 0f && _atkL < 0.17f)
             {
                 SetBodySprite(prefix + "swing_blue");
             }
-            else if (_atkR >= 0f && _atkR < 0.17f)
+            else if (!winterFront && _atkR >= 0f && _atkR < 0.17f)
             {
                 SetBodySprite(prefix + "swing_red");
             }
             else if (FrontShowcase)
             {
                 // Menu display pose: faces the player and idles (no running towards camera).
-                SetBodySprite(_animTime % 4.1f > 3.92f ? "fish_idle_1" : "fish_idle_0");
+                SetBodySprite(winterFront ? "fish_winter_idle_0" : (_animTime % 4.1f > 3.92f ? "fish_idle_1" : "fish_idle_0"));
                 bob = Mathf.Sin(_animTime * 2.2f) * 0.028f;
             }
             else
@@ -482,14 +494,14 @@ namespace LumenLeap
             }
             if (_swordL != null) return;
             _swordWinterStyle = winter;
-            Color leftTint = winter ? new Color(0.38f, 0.82f, 1f) : new Color(0.30f, 0.90f, 1f);
-            Color rightTint = winter ? new Color(0.25f, 0.60f, 1f) : new Color(1f, 0.28f, 0.42f);
+            Color leftTint = winter ? new Color(0.22f, 0.68f, 1f) : new Color(0.30f, 0.90f, 1f);
+            Color rightTint = winter ? new Color(1f, 0.26f, 0.36f) : new Color(1f, 0.28f, 0.42f);
             _swordL = Sword3D.Create(transform, "BladeBlue3D", leftTint, winter);
             _swordR = Sword3D.Create(transform, "BladeRed3D", rightTint, winter);
             if (winter)
             {
-                _winterSlashL = WinterSlashFx.Create(transform, "WinterSlashBlue", true);
-                _winterSlashR = WinterSlashFx.Create(transform, "WinterSlashRed", false);
+                _winterSlashL = WinterSlashFx.Create(transform, "WinterSlashBlue", true, false);
+                _winterSlashR = WinterSlashFx.Create(transform, "WinterSlashRed", false, true);
             }
             if (_atkL >= 0f) _swordL.BeginSlash();
             if (_atkR >= 0f) _swordR.BeginSlash();
@@ -568,10 +580,20 @@ namespace LumenLeap
                    " winterOutfit=" + (_model3d != null && _model3d.WinterOutfit) +
                    " winterParts=" + (_model3d != null ? _model3d.WinterPartCount : -1) +
                    " swordWinter=" + (_swordL != null && _swordL.IsWinterStyle) +
+                   " tints=" + (_swordL != null ? ColorUtility.ToHtmlStringRGB(_swordL.Tint) : "?") + "/" + (_swordR != null ? ColorUtility.ToHtmlStringRGB(_swordR.Tint) : "?") +
                    " slashFx=" + (_winterSlashL != null) + "/" + (_winterSlashR != null) +
-                   " slashActive=" + (_winterSlashL != null && _winterSlashL.Active) + "/" + (_winterSlashR != null && _winterSlashR.Active);
+                   " slashActive=" + (_winterSlashL != null && _winterSlashL.Active) + "/" + (_winterSlashR != null && _winterSlashR.Active) +
+                   " slashWarm=" + (_winterSlashL != null && _winterSlashL.Warm) + "/" + (_winterSlashR != null && _winterSlashR.Warm);
         }
         public string DevV48WinterBounds() { return _model3d != null ? _model3d.DevWinterMeshProbe() : "no-model"; }
+        public string DevV50ShowcaseProbe()
+        {
+            return "front=" + FrontShowcase + " winterLook=" + _winterLook + " sprite=" + (_body != null && _body.sprite != null ? _body.sprite.name : "null") +
+                   " blue=" + (_bladeL != null ? _bladeL.transform.localPosition.x.ToString("0.000") + "," + _bladeL.transform.localPosition.y.ToString("0.000") : "null") +
+                   " red=" + (_bladeR != null ? _bladeR.transform.localPosition.x.ToString("0.000") + "," + _bladeR.transform.localPosition.y.ToString("0.000") : "null") +
+                   " rotB=" + (_bladeL != null ? _bladeL.transform.localEulerAngles.z.ToString("0.0") : "?") +
+                   " rotR=" + (_bladeR != null ? _bladeR.transform.localEulerAngles.z.ToString("0.0") : "?");
+        }
 
         private void OnDestroy()
         {

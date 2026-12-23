@@ -14,14 +14,17 @@ namespace LumenLeap
         private MeshRenderer _renderer;
         private float _t = -1f;
         private bool _left;
+        private bool _warm;
         public bool Active => _t >= 0f;
+        public bool Warm => _warm;
 
-        public static WinterSlashFx Create(Transform parent, string name, bool left)
+        public static WinterSlashFx Create(Transform parent, string name, bool left, bool warm = false)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var fx = go.AddComponent<WinterSlashFx>();
             fx._left = left;
+            fx._warm = warm;
             fx.Build();
             return fx;
         }
@@ -92,16 +95,20 @@ namespace LumenLeap
             float sign = _left ? 1f : -1f;
             // Outer ink stroke
             AddRibbon(verts, cols, uvs, tris, sign, 1.36f, 0.185f, 128f, 226f, 34,
-                new Color(0.03f, 0.12f, 0.66f, 0.92f), new Color(0.07f, 0.34f, 1f, 0.92f), 0.075f, 1.1f);
+                _warm ? new Color(0.66f, 0.05f, 0.16f, 0.92f) : new Color(0.03f, 0.12f, 0.66f, 0.92f),
+                _warm ? new Color(1f, 0.24f, 0.34f, 0.92f) : new Color(0.07f, 0.34f, 1f, 0.92f), 0.075f, 1.1f);
             // Main crescent — deep blue at the outer rim fading to bright cyan at the cutting edge
             AddRibbon(verts, cols, uvs, tris, sign, 1.14f, 0.43f, 115f, 236f, 40,
-                new Color(0.07f, 0.36f, 1f, 0.96f), new Color(0.40f, 0.84f, 1f, 0.98f), 0.10f, 2.6f);
+                _warm ? new Color(0.86f, 0.09f, 0.20f, 0.96f) : new Color(0.07f, 0.36f, 1f, 0.96f),
+                _warm ? new Color(1f, 0.54f, 0.56f, 0.98f) : new Color(0.40f, 0.84f, 1f, 0.98f), 0.10f, 2.6f);
             // Thin white-cyan inner highlight
             AddRibbon(verts, cols, uvs, tris, sign, 0.965f, 0.10f, 126f, 218f, 30,
-                new Color(0.28f, 0.74f, 1f, 0.96f), new Color(0.93f, 0.99f, 1f, 0.98f), 0.045f, 4.4f);
+                _warm ? new Color(1f, 0.42f, 0.48f, 0.96f) : new Color(0.28f, 0.74f, 1f, 0.96f),
+                _warm ? new Color(1f, 0.95f, 0.90f, 0.98f) : new Color(0.93f, 0.99f, 1f, 0.98f), 0.045f, 4.4f);
             // Detached slash flecks on the outer rim
             AddRibbon(verts, cols, uvs, tris, sign, 1.55f, 0.055f, 144f, 190f, 12,
-                new Color(0.08f, 0.38f, 1f, 0.78f), new Color(0.33f, 0.8f, 1f, 0.85f), 0.10f, 8.7f);
+                _warm ? new Color(0.88f, 0.15f, 0.26f, 0.78f) : new Color(0.08f, 0.38f, 1f, 0.78f),
+                _warm ? new Color(1f, 0.58f, 0.58f, 0.85f) : new Color(0.33f, 0.8f, 1f, 0.85f), 0.10f, 8.7f);
             var m = new Mesh { name = "WinterSlashCrescent_" + (_left ? "L" : "R") };
             m.SetVertices(verts); m.SetColors(cols); m.SetUVs(0, uvs); m.SetTriangles(tris, 0);
             m.RecalculateBounds();

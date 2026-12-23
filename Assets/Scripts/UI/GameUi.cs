@@ -148,7 +148,7 @@ namespace LumenLeap
             UiKit.AddImage(dotB, Palette.Cyan, false, false, ArtLib.Circle);
             var dotR = UiKit.Center(heroTag, "dotR", -150, 0, 14, 14);
             UiKit.AddImage(dotR, Palette.Red, false, false, ArtLib.Circle);
-            UiKit.LabelAt(heroTag, "TagText", "鲸鱼娘 · 点击更换皮肤 ▸", 0.5f, 0.5f, 0.5f, 0.5f, 8, 0, 350, 44, 21, Palette.Text, TextAnchor.MiddleCenter);
+            UiKit.LabelAt(heroTag, "TagText", HeroSkinLabel() + "  点击更换皮肤 ▸", 0.5f, 0.5f, 0.5f, 0.5f, 8, 0, 350, 44, 21, Palette.Text, TextAnchor.MiddleCenter);
             var heroBtn = heroTag.gameObject.AddComponent<Button>();
             heroBtn.targetGraphic = heroBg;
             heroBtn.transition = Selectable.Transition.None;
@@ -1428,8 +1428,22 @@ namespace LumenLeap
             UiKit.LabelTL(panel, "ModeFoot2", "教程内容：左右移动 → 地形变化（飞走 / 下沉 / 左右平移）→ 跳板 → 蓝音符 → 红音符 → 红蓝双押 → 长条 → 综合段 → 结语", 70, 780, 1160, 30, 19, Palette.Dim);
             UiKit.LabelTL(panel, "ModeFoot3", "教程结束后会回到结算页；可以随时按 Esc 暂停/退出，音乐不会因为字幕而停下。", 70, 816, 1160, 30, 19, Palette.Dim);
         }
-        // Character skin picker (only one skin for now, but fully interactive)
+        // Character skin picker: original navy maid and winter whale-girl
         // ==================================================================
+
+        private string HeroSkinLabel()
+        {
+            return _app != null && _app.SkinId == "whale_winter" ? "冬装鲸鱼娘" : "鲸鱼娘";
+        }
+
+        /// <summary>v50: EquipSkin updates the menu caption live even while the skin picker is still open.</summary>
+        public void RefreshHeroSkinLabel()
+        {
+            var go = GameObject.Find("TagText");
+            if (go == null) return;
+            var txt = go.GetComponent<Text>();
+            if (txt != null) txt.text = HeroSkinLabel() + "  点击更换皮肤 ▸";
+        }
 
         public void ShowSkinPicker()
         {
@@ -1453,7 +1467,7 @@ namespace LumenLeap
             string[] descs =
             {
                 "蓝发鲸鱼娘 + 女仆裙基础造型。\n左手蓝刃、右手红刃，配鲸鱼发饰与尾巴。",
-                "毛绒鲸鱼帽、浅蓝围巾与奶白冬装外套。\n3D 光剑换成蓝金冰晶双刃，挥砍带蓝焰弯月斩击特效。"
+                "毛绒鲸鱼帽、浅蓝围巾与奶白冬装外套。\n3D 光剑换成一蓝一红冰晶双刃，挥砍带冰蓝/焰红弯月斩击。"
             };
             for (int i = 0; i < ids.Length; i++)
             {
@@ -1475,7 +1489,7 @@ namespace LumenLeap
                 UiKit.MakeButton(card, "SkinEquip" + i, equipped ? "当前使用中 ✓" : "装备此皮肤", 0, 1, 0, 1, 102, -438, 296, 54,
                     () => { _app.EquipSkin(skinId); ShowSkinPicker(); }, equipped ? BtnStyle.Cyan : BtnStyle.Primary, 23);
             }
-            UiKit.LabelTL(panel, "SkinTip", "已拥有 2 套皮肤 · 点击卡片或下方按钮装备；进入谱面后的 3D 模型按所选皮肤显示。", 64, 674, 760, 32, 18, Palette.Muted);
+            UiKit.LabelTL(panel, "SkinTip", "已拥有 2 套皮肤，点击卡片或下方按钮装备；菜单形象和谱面 3D 会一起切换。", 64, 674, 760, 32, 18, Palette.Muted);
             UiKit.MakeButton(panel, "SkinDone", "完成", 0, 1, 0, 1, 884, -660, 208, 62, () => _app.CloseOverlay(), BtnStyle.Primary, 24);
         }
         public string DevV48SkinProbe()
@@ -1483,6 +1497,14 @@ namespace LumenLeap
             return "skin=" + (_app != null ? _app.SkinId : "?") + " card0=" + (GameObject.Find("SkinCard0") != null) +
                    " card1=" + (GameObject.Find("SkinCard1") != null) +
                    " winterEquip=" + (GameObject.Find("SkinEquip1") != null ? GameObject.Find("SkinEquip1").GetComponentInChildren<Text>().text : "missing");
+        }
+
+        public string DevV50HeroTag()
+        {
+            var go = GameObject.Find("TagText");
+            if (go == null) return "missing";
+            var txt = go.GetComponent<Text>();
+            return txt != null ? txt.text : "no-text";
         }
 
         /// <summary>Small toast strip at the bottom of the screen (used by the chart editor).</summary>

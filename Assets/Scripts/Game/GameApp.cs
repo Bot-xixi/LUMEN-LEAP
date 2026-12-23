@@ -847,6 +847,7 @@ namespace LumenLeap
         {
             PlayerPrefs.SetString("ll_skin", string.IsNullOrEmpty(id) ? "whale_default" : id);
             PlayerPrefs.Save();
+            if (Ui != null) Ui.RefreshHeroSkinLabel();
             if (DevDiag) Debug.Log("[LumenLeap] equipSkin " + SkinId);
         }
 
@@ -1710,7 +1711,9 @@ namespace LumenLeap
             if (State != AppState.Menu) yield break;
             string oldSkin = SkinId;
             EquipSkin("whale_default");
-            yield return new WaitForSecondsRealtime(0.2f);
+            yield return new WaitForSecondsRealtime(0.35f);
+            Debug.Log("[LumenLeap] v50 menuDefault " + (_stage != null ? _stage.DevV50ShowcaseProbe() : "no-stage") + " tag=" + Ui.DevV50HeroTag());
+            yield return Capture("v50_01_menu_default");
             OpenSkinPicker();
             yield return new WaitForSecondsRealtime(0.35f);
             Debug.Log("[LumenLeap] v48 skinPickerStart " + Ui.DevV48SkinProbe());
@@ -1729,6 +1732,8 @@ namespace LumenLeap
             yield return Capture("winter_01_skin_picker");
             CloseOverlay();
             yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] v50 menuWinter " + (_stage != null ? _stage.DevV50ShowcaseProbe() : "no-stage") + " tag=" + Ui.DevV50HeroTag());
+            yield return Capture("v50_02_menu_winter");
             var chart = SaveSystem.GetChart("lumen-leap-low").Clone();
             StartGame(chart, true, 0f, true);
             float waited = 0f;

@@ -511,3 +511,9 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 
 ### v49
 - Winter skin card portrait re-cropped from the user concept sheet as 590x590 -> 512x512 with padding (ink bbox x15..491 y22..511), all of the whale hat / pom-poms / bows now inside the rounded frame. Card titles no longer include the middle-dot separator: `冬装鲸鱼娘` / `初始造型 蓝发鲸鱼娘`. QA screenshots unity_v49_winter, player_v49_winterqa.log, selftest94/94, build0/0.
+
+### v50
+- Equipped winter now refreshes the 2D menu immediately: new transparent `fish_winter_idle_0.png` (from user three-view via Tools/prepare_winter_menu_sprite.py), PlayerAvatar `_winterLook` selects it in FrontShowcase, skips default swing frames, EquipSkin updates TagText via Ui.RefreshHeroSkinLabel. Menu stays 2D based on v33 convention. Label no middle dot.
+- Front showcase handedness fixed for both skins: `_bladeL` blue is anatomical left (screen right in front, screen left from rear). Front rest/swing/2D slash arcs mirrored; default front blue +.760 red -.780; winter blue +.846 y-1.230 red -.922. Rear gameplay unchanged.
+- Winter Sword3D: left #38ADFF right #FF425C; warm right aura/gems/ridge/trail and WinterSlashFx warm palette; max halfwidth .150→.072, thickness .050→.025; raised ridge mesh + 12 leaf-shaped shards + guard jewels/rim; trail start .45/time .29. BuildWinter is no longer double-blue.
+- QA unity_v50_winter incl menu default/winter + cropped; player_v50_winterqa.log: menu probes positions/sprite/tag, tints=38ADFF/FF425C, slashWarm=False/True, parts7, slash active; build0/0 size174.4MB; selftest94/94. Default deepfish regression under temporary playerpref default passes & whale_winter restored.

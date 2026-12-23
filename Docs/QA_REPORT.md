@@ -996,6 +996,15 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - `GameUi.ShowSkinPicker`: titles 改为 `初始造型 蓝发鲸鱼娘` / `冬装鲸鱼娘`（无中点）。
 - 复测：`Screenshots/unity_v49_winter/winter_01_skin_picker.png` 头像内缩不再碰边，冬装选中态正确；`Logs/player_v49_winterqa.log` ClickedWinter/Default roundtrip、winterParts=7、winterOutfit True、swordWinter True、slash active，无 NaN/Exception；`SelfTest PASS 94/94`；Build errors0 warnings0 size173.4MB。旧皮肤状态在 QA 结束后恢复（当前用户偏好 whale_winter 未改）。
 
+### 8.54 v50：冬装换皮同步主页、前视左右手纠正、冬季双刃一蓝一红且收窄细化
+
+- 用户反馈：换冬装后主页立绘/右下角名字未变；冬装两柄都是蓝；3D 游玩左蓝右红正确但主页 2D 前视红蓝拿反；冬装剑太粗不够细。定位：`PlayerAvatar.FrontShowcase` 固定用 `fish_idle_0/1` 与 `swing_*`，`EquipSkin` 只改 prefs+label 原为静态；2D 正面把 `_bladeL` 放在屏幕左（但正面角色左手在屏幕右）；v48 BuildWinter 调用右手也传冰蓝且半宽 .15。
+- **2D 主页冬装**：从 `Tools/Reference/winter_girl_three_views.jpg`（用户图）只取前视 x<590，边界亮度≤20 连通抠黑+纯黑孔透明，再缩为 322×512 贴到 512² 透明画布的 (95,0) → `Assets/Resources/Art/fish_winter_idle_0.png`；bbox (102,12)-(408,486) 与原 `fish_idle_0` 的 (98,12)-(429,486) 同高同轴。`Tools/prepare_winter_menu_sprite.py` 存复现。
+- `PlayerAvatar`: `_winterLook` 每帧取 `GameApp.SkinId`，换肤时清 `_lastBodySprite`；`Awake` 按当前皮肤初始化 sprite；FrontShowcase+冬装时用 `fish_winter_idle_0` 并跳过原默认 `swing_blue/red` 2D 帧；`EquipSkin` → `Ui.RefreshHeroSkinLabel()`（GameObject.Find TagText→Text.text）+ `ShowMainMenu` 初值用 `HeroSkinLabel()`。底标签无间隔点：`冬装鲸鱼娘  点击更换皮肤 ▸` / `鲸鱼娘  点击更换皮肤 ▸`。皮肤面板提示也改成会一起切换。
+- **正面左右手**：`_bladeL`=角色左=蓝色。背面后视：`x=-0.78` 蓝 / `+0.76` 红（未改）。正面 2D：交换屏幕侧，蓝 `+0.760`、红 `-0.780`（手测 `blue=0.760,-0.820 red=-0.780,-0.820 rotB=334 rotR=24.8`）；正面 rest 改为 `-RestLeft/-RestRight`、挥砍目标为 `-SwingLeft/-SwingRight`、`UpdateSlashArc` 在 FrontShowcase 对旋转取反；`ResetPose` 同。冬装图实测手位 map：蓝 `+0.846,-1.230`，红 `-0.922,-1.230`（与精灵图指尖对齐）。
+- **冬装双刃颜色/比例**：`EnsureSwords3D` winter left tint #38ADFF、right tint #FF425C；`Sword3D.BuildWinter` 依据 warm 计算 accent/`_gemMat`/`_halo`/拖尾渐变，右手为红宝石红晕，右手 `WinterSlashFx(warm:true)` 的四层弯月换暖红（`Warm=False/True`）。刀身采样 13 段，最大半宽 .072（旧 .150），最大半厚 .025（旧 .050）；细分：实心凸起 Ridge mesh（同曲线×0.58 宽、×1.30 厚）、叶形 `WinterShardMesh` 边缘 10 枚/刀根 2 枚、GuardWingTip 宝石、EmitterRim 晶条、GuardJewel 双层宝石、握柄 wrap 与 3 对冰菱；拖尾 startWidth .45、time .29，headLight color per tint。
+- QA：`Screenshots/unity_v50_winter` v50_01_menu_default / v50_02_menu_winter / crop_default_menu / crop_winter_menu / winter_02_gameplay_run / crop_winter_gameplay_idle / winter_03..07 + crop_winter_slash_blue/red；`Logs/player_v50_winterqa.log` 上述字串，modelReady True、winterOutfit True、winterParts7、swordWinterTrue、slashFxTrue/True、左蓝斩及右红斩 active；无异常。build errors0 warnings0 size174.4MB；`player_v50_selftest.log` PASS94/94。默认皮肤临时切回后 `--deepfishqa` exit0（`outfit=whale_default`、模型/跑姿正常），立即恢复用户选择 `whale_winter`（注册表已核验 restored=whale_winter）。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

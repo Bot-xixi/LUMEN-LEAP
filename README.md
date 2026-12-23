@@ -5,8 +5,33 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v49（2026-12-23）**
-> 下文的 v4–v48 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v49 章节和文末当前说明为准。
+> **当前版本：v50（2026-12-23）**
+> 下文的 v4–v49 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v50 章节和文末当前说明为准。
+
+## v50 冬装切换同步主页形象；前视持刃左右纠正；冬装双刃左蓝右红并收窄细化
+
+- **换皮立即刷新主页**：修复 v48/v49 只在谱面 3D 生效的问题。新增透明 512px 前视立绘
+  `Assets/Resources/Art/fish_winter_idle_0.png`（从用户冬装三视图前视抠出黑底，按原 2D 立绘同高摆正；
+  `Tools/prepare_winter_menu_sprite.py` 可复现，原图在 `Tools/Reference/winter_girl_three_views.jpg`）。
+  `PlayerAvatar` 在 `FrontShowcase` 下按当前 `SkinId` 切换 `fish_winter_idle_0` / 原 `fish_idle_0`，支持在皮肤面板中
+  点卡片后主页立绘立即变化；`EquipSkin` 也会立即刷新右下角名字（`冬装鲸鱼娘  点击更换皮肤 ▸` / `鲸鱼娘  点击更换皮肤 ▸`）。
+  主菜单仍保持 2D 立绘，不切回 3D 封面。
+- **主页持刃左右修正**：游玩 3D 的蓝刃绑定 `HandLeft`、红刃绑定 `HandRight`，一直正确；错误出在 2D 前视立绘：
+  前视时角色自己的左手在屏幕右侧，之前却把蓝刃放在屏幕左侧。现在 `_bladeL`（蓝）在正面时放屏幕右、`_bladeR`（红）
+  放屏幕左，并镜像待机/挥砍角度与 2D 弧光；背面游玩视角维持屏幕左蓝右红。默认与冬装两套前视立绘均已验证。
+- **冬装双刃一蓝一红**：左刀冰蓝 `#38ADFF`、右刀焰红 `#FF425C`；右手器的刃芯/宝石/护手内嵌宝石/柄上菱纹/光晕/拖尾与
+  弯月斩击全部换成暖红，蓝色手的斩击维持冰蓝。手部绑定不变：左手蓝、右手红。
+- **收窄 + 细化**：冬季刀身最宽半宽 `0.150→0.072`、厚度 `.050→.025`（约原来一半），更接近原轻剑的利落比例与参考长剑；
+  新增凸起晶脊亮线、真正的尖叶形冰凌网格（边缘 10 枚 + 刀根 2 枚，替换原方块）、护手翼尖宝石、中央双层宝石与金色扣环、
+  护手顶缘晶条、更细的三道缠柄冰菱；拖尾 `startWidth 0.63→0.45`、`time .32→.29`。护手仍为金色花瓣造型。
+- **QA**：`Screenshots/unity_v50_winter/`：
+  `v50_01_menu_default.png`（默认前视：蓝在画面右=角色左，红在画面左=角色右）、`v50_02_menu_winter.png`
+  （换成冬装后主页立绘和右下角「冬装鲸鱼娘  点击更换皮肤 ▸」均改变）、`crop_winter_menu.png`、`crop_default_menu.png`、
+  `winter_02_gameplay_run.png`、`crop_winter_gameplay_idle.png`、`winter_03..07` 斩击帧与局部图。
+  `Logs/player_v50_winterqa.log`：menuDefault blue=0.760/red=-0.780，menuWinter sprite=fish_winter_idle_0
+  blue=0.846/red=-0.922，tag 正确；`tints=38ADFF/FF425C`、`slashWarm=False/True`；7 冬装部件/模型/左手蓝斩/右手红斩均 active，
+  无异常。构建 **errors=0 warnings=0，size=174.4MB**；`SelfTest PASS 94/94`；默认皮肤临时回归 `--deepfishqa` exit0，
+  回归后已恢复用户当前选中的 `whale_winter`。`player_v50_deepfish_default.log` 记录 `outfit=whale_default`。
 
 ## v49 冬装皮肤卡片：头像完整收进圆角框，去掉标题里的间隔点
 
@@ -29,8 +54,7 @@
   `Assets/Resources/DeepFish3D/tex_winter_*.jpg`。构建脚本 `Tools/add_winter_outfit_glb.py`；来源与许可见
   `Docs/DeepFish3D_NOTICE.md`。皮肤卡片缩略图由用户提供的冬装三视图裁切为 `fish_winter_portrait.png`。
 - **图2 武器**：参考图是设定图、没有可直接导入的模型/贴图，因此按图在 Unity 里程序化做出冬季专属双刃：
-  弧线收尖的冰晶弯刃、金色花形护手 + 中央蓝宝石、藏蓝缠柄 + 冰蓝菱纹、金穗、沿刃冰棱；左手偏浅冰蓝、右手偏宝蓝，
-  两柄都带蓝白刃光与冰蓝渐变 Trail。默认皮肤仍是原蓝/红两柄等宽光剑，图2 武器只在冬装时替换。
+  弧线收尖的冰晶弯刃、金色花形护手、藏蓝缠柄、金穗、沿刃冰棱。v48 初版为两柄浅冰蓝；v50 按反馈改为**左蓝右红**、收窄并增加脊线/冰棱/宝石细节，红色手的刃光与斩击同步为焰红。默认皮肤仍是原蓝/红两柄等宽光剑，图2 武器只在冬装时替换。
 - **左上角挥砍特效**：新增 `WinterSlashFx`（`Assets/Scripts/Game/WinterSlashFx.cs`）与 `WinterSlash.shader`：
   每只手触发斩击时生成四层叠加的弯月笔触网格（深蓝外墨、蓝青主月、青白高光、分离冰屑），顶点色渐变 +
   `ZTest Always` 叠加发光，在 0.30s 内放大、旋转并淡出；左右手朝向镜像，蓝/红键都会触发。
