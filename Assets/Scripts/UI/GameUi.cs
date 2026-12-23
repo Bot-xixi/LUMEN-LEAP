@@ -388,7 +388,7 @@ namespace LumenLeap
             if (k.Contains("high") || k.Contains("困难") || k.Contains("进阶")) return Palette.HotPink;
             if (k.Contains("max") || k.Contains("极难") || k.Contains("极限")) return Palette.H("#FFB454");
             // Custom difficulty names get their own deterministic palette, disjoint from the four built-in families.
-            var fallbacks = new[] { Palette.Cyan, Palette.Violet, Palette.Blue, Palette.H("#C6E35C"), Palette.H("#FF8B5E"), Palette.Pink };
+            var fallbacks = new[] { Palette.Cyan, Palette.Violet, Palette.Blue, Palette.H("#C6E35C"), Palette.H("#FF8B5E"), Palette.H("#E6EEFF") };
             int hash = 0; for (int i = 0; i < k.Length; i++) hash = (hash * 31 + k[i]) & 0x7fffffff;
             return fallbacks[hash % fallbacks.Length];
         }
@@ -670,21 +670,26 @@ namespace LumenLeap
                 var dc = curGroup.charts[di];
                 bool dsel = dc.id == selected.id;
                 Color da = DifficultyColor(dc);
-                Color dfill = dsel ? new Color(da.r * 0.26f, da.g * 0.26f, da.b * 0.26f, 0.98f) : new Color(0.065f, 0.092f, 0.19f, 0.96f);
-                Color dborder = dsel ? da : new Color(da.r * 0.68f, da.g * 0.68f, da.b * 0.68f, 0.80f);
+                // v47: solid difficulty-coloured buttons. The selected one is a touch brighter with a pale rim and bold label.
+                Color dfill = Color.Lerp(da, Color.white, dsel ? 0.08f : 0f); dfill.a = 1f;
+                Color dborder = dsel ? Color.Lerp(da, Color.white, 0.68f) : new Color(Mathf.Min(1f, da.r * 1.08f), Mathf.Min(1f, da.g * 1.08f), Mathf.Min(1f, da.b * 1.08f), 1f);
+                Color dtext = new Color(0.035f, 0.055f, 0.115f, 1f);
                 int drow = di / diffCols, dcol = di % diffCols;
                 string dlabel = diffTwoRows ? dc.difficulty + "\n" + dc.difficultyValue.ToString("0.0")
                                              : dc.difficulty + "  ·  " + dc.difficultyValue.ToString("0.0");
                 var diffBtn = UiKit.MakeButtonCustom(root, "DiffBtn" + di, dlabel, 0, 1, 0, 1,
                     dbx + dcol * (diffWidth + 12f), -(dby + drow * 68f), diffWidth, 62f, () => _app.SelectChart(dc),
-                    dfill, dborder, dsel ? Palette.Text : da, diffTwoRows ? 18 : 23);
-                if (diffTwoRows && diffBtn != null)
+                    dfill, dborder, dtext, diffTwoRows ? 18 : 23);
+                if (diffBtn != null)
                 {
                     var dt = diffBtn.GetComponentInChildren<Text>();
-                    if (dt != null) { dt.resizeTextForBestFit = true; dt.resizeTextMinSize = 11; dt.resizeTextMaxSize = 18; dt.lineSpacing = 0.95f; }
+                    if (dt != null)
+                    {
+                        if (dsel) dt.fontStyle = FontStyle.Bold;
+                        if (diffTwoRows) { dt.resizeTextForBestFit = true; dt.resizeTextMinSize = 11; dt.resizeTextMaxSize = 18; dt.lineSpacing = 0.95f; }
+                    }
                 }
             }
-            if (!diffTwoRows) UiKit.LabelTL(root, "DiffHint", "每个难度有独立谱面与最佳成绩；切换难度会立刻试听对应 BPM 的曲目。", 946f, 680f, 900f, 28f, 18f, Palette.Dim);
 
             // ---- bottom corners ----
             UiKit.MakeButton(root, "BackMenu", "‹  返回主菜单", 0, 0, 0, 0, 60, 32, 240, 64,

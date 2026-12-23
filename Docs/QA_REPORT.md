@@ -975,6 +975,11 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Layout: song-select difficulty chips and right difficulty buttons now auto-wrap with best-fit text (5+ difficulties no overflow); new custom palette excludes built-in family colours. Prompt hint moved below Cancel; footer/hint overlap fixed.
 - QA player_v46_qa.log: prompt open True state SongSelect editor False; form default 新难度/7.5; duplicate High rejected stays SongSelect count13; valid QA 新难度 222333 value9.8 created id lumen-leap-qa-222333, state ChartEditor fromSelect True, count13→14 file exists; original High remains6.5; BackButton returns SongSelect selected new sameNew True; QA removes temp file cleaned True finalCount13. v22shots regression logs editPrompt -> editor -> songselect sameId True. Selftest94/94, build errors0 warnings0 size153.7MB. Screenshots unity_v46 + unity_v46_regression.
 
+### 8.51 v47：难度按钮实心难度色、移除下方提示小字
+
+- SongSelect DiffBtn fill = DifficultyColor (solid, alpha1), selected fill lerped 8% toward white + pale border + bold text; unselected fill full difficulty color with slightly bright border; label text dark navy #09101D. Removed conditional DiffHint label entirely. Wrap layout for 5+ difficulties preserved.
+- QA screenshots unity_v47_colors (High selected shows solid steel/green/pink/amber buttons, no caption); build errors0 warnings0 size153.7MB; selftest94/94.
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。
