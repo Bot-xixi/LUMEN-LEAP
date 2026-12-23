@@ -56,6 +56,7 @@ namespace LumenLeap
         private string _devCoverQADir;
         private string _devRangeQADir;
         private string _devV22ShotsDir;
+        private string _devJudgeQADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -170,6 +171,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--coverqa=")) { _devCoverQADir = a.Substring("--coverqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--rangeqa=")) { _devRangeQADir = a.Substring("--rangeqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v22shots=")) { _devV22ShotsDir = a.Substring("--v22shots=".Length).Trim('"'); }
+                else if (a.StartsWith("--judgeqa=")) { _devJudgeQADir = a.Substring("--judgeqa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -241,6 +243,12 @@ namespace LumenLeap
                 Directory.CreateDirectory(_devV22ShotsDir);
                 _devShotsDir = _devV22ShotsDir;
                 StartCoroutine(V22ShotsRoutine());
+            }
+            else if (!string.IsNullOrEmpty(_devJudgeQADir))
+            {
+                Directory.CreateDirectory(_devJudgeQADir);
+                _devShotsDir = _devJudgeQADir;
+                StartCoroutine(JudgeQARoutine());
             }
             else if (!string.IsNullOrEmpty(_devShotsDir))
             {
@@ -1451,6 +1459,37 @@ namespace LumenLeap
             f.text = value;
             f.onEndEdit.Invoke(value);
             return true;
+        }
+
+        /// <summary>--judgeqa=&lt;dir&gt;: cycle the judgement popup words and verify no subtitle remains.</summary>
+        private IEnumerator JudgeQARoutine()
+        {
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            StartGame(SaveSystem.GetChart("lumen-leap-low").Clone(), true, 0f, false);
+            yield return new WaitForSecondsRealtime(0.12f);
+            Ui.Hud.ShowJudgement(Judgement.Miss, 0);
+            yield return new WaitForSecondsRealtime(0.06f);
+            Debug.Log("[LumenLeap] judgeQA miss " + Ui.Hud.DevJudgementProbe());
+            yield return Capture("v32_01_miss_word_only");
+            Ui.Hud.ShowJudgement(Judgement.Perfect, 12);
+            yield return new WaitForSecondsRealtime(0.035f);
+            Debug.Log("[LumenLeap] judgeQA perfect " + Ui.Hud.DevJudgementProbe());
+            Ui.Hud.ShowJudgement(Judgement.Great, 12);
+            yield return new WaitForSecondsRealtime(0.035f);
+            Debug.Log("[LumenLeap] judgeQA great " + Ui.Hud.DevJudgementProbe());
+            Ui.Hud.ShowJudgement(Judgement.Good, 12);
+            yield return new WaitForSecondsRealtime(0.035f);
+            Debug.Log("[LumenLeap] judgeQA good " + Ui.Hud.DevJudgementProbe());
+            Ui.Hud.ShowJudgement(Judgement.Bad, 0);
+            yield return new WaitForSecondsRealtime(0.035f);
+            Debug.Log("[LumenLeap] judgeQA bad " + Ui.Hud.DevJudgementProbe());
+            Ui.Hud.ShowHold();
+            yield return new WaitForSecondsRealtime(0.035f);
+            Debug.Log("[LumenLeap] judgeQA hold " + Ui.Hud.DevJudgementProbe());
+            Debug.Log("[LumenLeap] judgeQA complete");
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
         }
 
         /// <summary>--v22shots=&lt;dir&gt;: verify main-menu theme routing, removed HowTo button, card jacket, and direct "编辑该谱面" round-trip.</summary>

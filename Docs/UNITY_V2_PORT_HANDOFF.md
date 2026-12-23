@@ -376,6 +376,10 @@
 
 - GameUi main menu: widths 520 centered x408; heights Play96 / Tutorial76 / Lab76 / Settings72 / Quit62; fonts 35/29/29/28/24; vertical tops unchanged. UiButtonFx hoverScale flag false on all 5 menu buttons. QA log size/center; screenshot unity_v31_menu_large; selftest83/83.
 
+## 追加改动 32（v32 · 判定弹字去副标题）
+
+- HudUi: removed _judgePoints and ApplyJudgementWord subtitle params; ShowJudgement(Great/Perfect/Good/Bad/Miss) and ShowHold display only the word, centered y=0. DevJudgementProbe + GameApp `--judgeqa` routine verifies all; screenshot unity_v32_judge; selftest83/83 errors0 warnings4.
+
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
    超过 1+1/3 列宽拒绝；错色 `V2Demote` 降一级）；`RegisterJudgement` 统一计分（BAD 入 `_bad`、combo=0、acc=0 权重）；
    `ComputeV2Score = round(50000*maxCombo/total + 950000*acc)`，上限 1,000,000；HUD 每次判定重算。

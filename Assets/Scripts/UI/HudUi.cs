@@ -8,7 +8,7 @@ namespace LumenLeap
     public class HudUi
     {
         private RectTransform _root, _scoreRt, _comboRt, _judgeRt, _countRt, _progFill, _progressBg;
-        private Text _title, _meta, _score, _comboNum, _comboLabel, _acc, _time, _counts, _judgeText, _judgePoints, _countText;
+        private Text _title, _meta, _score, _comboNum, _comboLabel, _acc, _time, _counts, _judgeText, _countText;
         private Image _missFlash, _progFillImg, _progressBgImg, _progressOutline;
         private RectTransform _tutRt;
         private Text _tutStep, _tutText;
@@ -89,9 +89,8 @@ namespace LumenLeap
 
             // ---------- big judgement pop ----------
             _judgeRt = UiKit.Center(_root, "Judgement", 0, 6, 900, 160);
-            _judgeText = UiKit.LabelAt(_judgeRt, "Word", "PERFECT", 0.5f, 0.5f, 0.5f, 0.5f, 0, 20, 900, 100, 74, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            _judgeText = UiKit.LabelAt(_judgeRt, "Word", "PERFECT", 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 900, 100, 74, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
             UiKit.AddShadow(_judgeText, new Color(0, 0, 0, 0.65f), 0, -4);
-            _judgePoints = UiKit.LabelAt(_judgeRt, "Points", "", 0.5f, 0.5f, 0.5f, 0.5f, 0, -44, 700, 38, 26, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
             var jg = _judgeRt.gameObject.AddComponent<CanvasGroup>();
             jg.alpha = 0f;
 
@@ -255,41 +254,46 @@ namespace LumenLeap
             }
         }
 
-        private void ApplyJudgementWord(string text, Color color, int size, string sub, Color subColor)
+        private void ApplyJudgementWord(string text, Color color, int size)
         {
             _judgeT = 0f;
             _judgeText.text = text;
             _judgeText.color = color;
             _judgeText.fontSize = size;
-            _judgePoints.text = sub;
-            _judgePoints.color = subColor;
         }
 
         public void ShowJudgement(Judgement j, int combo)
         {
-            Color subNormal = new Color(0.965f, 0.98f, 1f);
-            Color subDim = new Color(0.75f, 0.8f, 0.92f);
             switch (j)
             {
                 case Judgement.Perfect:
-                    ApplyJudgementWord("PERFECT", Palette.Gold, 78, "100%  ·  COMBO " + combo, subNormal); break;
+                    ApplyJudgementWord("PERFECT", Palette.Gold, 78); break;
                 case Judgement.Great:
-                    ApplyJudgementWord("GREAT", Palette.Cyan, 74, "80%  ·  COMBO " + combo, subNormal); break;
+                    ApplyJudgementWord("GREAT", Palette.Cyan, 74); break;
                 case Judgement.Good:
-                    ApplyJudgementWord("GOOD", new Color(0.867f, 0.906f, 1f), 68, "65%  ·  COMBO " + combo, subNormal); break;
+                    ApplyJudgementWord("GOOD", new Color(0.867f, 0.906f, 1f), 68); break;
                 case Judgement.Bad:
-                    ApplyJudgementWord("BAD", new Color(1f, 0.72f, 0.42f), 68, "0%  ·  连击中断", subDim);
+                    ApplyJudgementWord("BAD", new Color(1f, 0.72f, 0.42f), 68);
                     _missT = 0f; break;
                 default:
-                    ApplyJudgementWord("MISS", new Color(1f, 0.43f, 0.53f), 68, "连击中断 · 继续向前", subDim);
+                    ApplyJudgementWord("MISS", new Color(1f, 0.43f, 0.53f), 68);
                     _missT = 0f; break;
             }
+        }
+
+        /// <summary>Dev-QA: verify the big judgement word has no subtitle child anymore.</summary>
+        public string DevJudgementProbe()
+        {
+            if (_judgeText == null || _judgeRt == null) return "null";
+            return "word=" + _judgeText.text + " subLabel=" + (_judgeRt.Find("Points") != null) +
+                   " wordY=" + _judgeText.rectTransform.anchoredPosition.y.ToString("0.0") + " rgb=" +
+                   Mathf.RoundToInt(_judgeText.color.r * 255f) + "," + Mathf.RoundToInt(_judgeText.color.g * 255f) + "," + Mathf.RoundToInt(_judgeText.color.b * 255f);
         }
 
         /// <summary>Shown when a HOLD starts (the actual judgement is deferred to the tail).</summary>
         public void ShowHold()
         {
-            ApplyJudgementWord("HOLD", Palette.Cyan, 68, "长按保持 · 不要松手或移开", new Color(0.965f, 0.98f, 1f));
+            ApplyJudgementWord("HOLD", Palette.Cyan, 68);
         }
 
         public void ShowCountdown(string label)

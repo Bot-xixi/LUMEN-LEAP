@@ -247,6 +247,18 @@
 
 ---
 
+## v32 判定弹字：只显示主词，删掉所有副标题
+
+- `HudUi` 的判定弹字原本在 `Word`（PERFECT/GREAT/GOOD/BAD/MISS/HOLD）下方还有一行 `Points` 副标题：
+  `100% · COMBO n` / `80% · COMBO n` / `65% · COMBO n` / `0% · 连击中断` / `连击中断 · 继续向前` / `长按保持 · 不要松手或移开`。
+  这些全部删掉——`ApplyJudgementWord(text,color,size)` 只设置主词，`Points` 文本对象整个移除；`ShowJudgement` 和 `ShowHold` 所有分支都不再传副标题。
+- 主词原先 y=20（给下方副标题留空间），现在下移到 y=0，在 160px 高的判定区里真正居中；主词字号、颜色、缩放弹出/淡出动画、底部的判定计数行都保持不变。
+- QA `Logs/player_v32_judgeqa.log`：`MISS word=MISS subLabel=False wordY=0.0`；`PERFECT/GREAT/GOOD/BAD/HOLD` 同样 `subLabel=False wordY=0.0`，
+  颜色分别仍是原 Palette；`Screenshots/unity_v32_judge/v32_01_miss_word_only.png` 可见只有居中 MISS，没有「连击中断 · 继续向前」。
+  `SelfTest PASS 83/83`，构建 errors=0 warnings=4。
+
+---
+
 ## v31 主菜单：按键放大，仍以标题中线（x=408）对齐；修正悬停放大的错位
 
 - **放大按钮**（仍以 wordmark 中心 x=408 对称）：宽 428→**520**（x148..668，左右边缘完全一致），高各 +10：

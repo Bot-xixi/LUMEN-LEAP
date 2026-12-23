@@ -872,6 +872,11 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - GameUi ShowMainMenu widths 520 for Play/Settings/Quit (x148..668, center408), Tutorial/Lab 252 each x148/416 gap16; heights96/76/76/72/62; font35/29/29/28/24. y positions unchanged560/662/744/822; bottom now884 giving balanced top/bottom whitespace. UiButtonFx.hoverScale new bool; set false on all five buttons so hover only brightens, not scales. 
 - QA player_v31_qa.log: v31 mainButton lines: Play/Settings/Quit size520x96/72/62 centerX326.4 (design408 at0.8 scale), Tutorial/Lab252x76 centers219.2/433.6 pair center326.4, all hoverScale=False. Screenshot unity_v31_menu_large. selftest83/83 errors0warnings4.
 
+### 8.38 反馈追加 32：判定弹字只保留主词（v32）
+
+- HudUi: remove `_judgePoints` creation/field and sub argument from ApplyJudgementWord(text,color,size). ShowJudgement all cases pass only word; ShowHold also word only. Word anchored y20→0 to center single line. Judgement counters bottom-right remain.
+- QA new --judgeqa: after StartGame test chart, show Miss then Perfect/Great/Good/Bad/Hold; log all: word correct, subLabel=False, wordY=0.0 colors same. Screenshot unity_v32_judge/v32_01_miss_word_only.png shows MISS alone centered (no 连击中断 line). selftest83/83 errors0warnings4.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与
