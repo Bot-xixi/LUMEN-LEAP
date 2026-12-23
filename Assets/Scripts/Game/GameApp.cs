@@ -1570,6 +1570,15 @@ namespace LumenLeap
             DevSetInput("PreviewEndInput", "999"); // invalid: beyond duration, should reject too
             yield return new WaitForSecondsRealtime(0.15f);
             Debug.Log("[LumenLeap] rangeQA invalidBeyondDuration " + _editor.DevPreviewProbe());
+            Debug.Log("[LumenLeap] rangeQA selectionBefore " + _editor.DevSelectionProbe());
+            bool dragSelected = _editor.DevDragSelectForQA(100, 3, 106, 5, true); // inject a same-frame click; drag-end guard must swallow it
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] rangeQA dragSelect=" + dragSelected + " " + _editor.DevSelectionProbe());
+            yield return Capture("rangeqa_08_drag_selection");
+            _editor.DevClickCellForQA(103, 4, true); // right-click inside the selection => batch clear via the real EditorClick branch
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] rangeQA selectionAfterDelete " + _editor.DevSelectionProbe());
+            yield return Capture("rangeqa_09_after_batch_delete");
 
             var ac = SaveSystem.GetChart("lumen-leap-low").Clone();
             ac.previewStartSec = 9f; ac.previewEndSec = 11f; ac.musicOffsetMs = 10f; // offset must NOT shift a seconds-based range

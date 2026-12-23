@@ -364,6 +364,10 @@
 
 - ChartEditorController: removed ExtendLeft/ExtendRight buttons + `_extendLeftText/_extendRightText`; removed StatsBox/Stats/_infoStats; imports directly left panel y250; compacted sections up52. GridWidth1070; new ProgressRail x1086/y56/w20/h868 with Fill+Knob; UpdateProgressVisual hooked in UpdatePositionInfo; EditorProgressInput IPointerDown/IDrag → AcceptProgressPointer → JumpToBeat row snap. GameApp RangeQA logs layoutRemoved + DevProgressClickForQA(.25/.80). Screenshots unity_v28_progress; selftest83/83 errors0 warnings4.
 
+## 追加改动 29（v29 · 拖动框选砖格）
+
+- EditorGridInput IBeginDrag/IDrag/IEndDrag → EditorDragBegin/Update/End in controller; gold selection rect overlay; selection state rows/lane bounds, cleared on load/undo/preview/Esc; Delete/Backspace and right-click inside selection batch clear (single undo); click guards both drag-active and drag-end frame. QA v29 log selection 7x3=21 cells, injected clicks suppressed, right-click batch deleted 1 note (56→55) undo1; screenshots unity_v29_dragselect; selftest83/83.
+
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
    超过 1+1/3 列宽拒绝；错色 `V2Demote` 降一级）；`RegisterJudgement` 统一计分（BAD 入 `_bad`、combo=0、acc=0 权重）；
    `ComputeV2Score = round(50000*maxCombo/total + 950000*acc)`，上限 1,000,000；HUD 每次判定重算。

@@ -855,6 +855,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - GridWidth 1094→1070; new ProgressRail x1086 y56 w20 h868 with bottom-up Fill + gold Knob; UpdatePositionInfo calls UpdateProgressVisual; EditorProgressInput handles pointer down/drag → AcceptProgressPointer uses RectTransformUtility → normalized y (bottom0 top last beat) → round to rowStep → JumpToBeat. 
 - QA log: layoutRemoved ExtendLeft/Right/StatsBox/Stats all True, imports true; progressClick25 → beat34.00, pos第34拍 00:15.94; progressClick80 → beat108.50, pos第109拍 00:50.86. Screenshots unity_v28_progress incl progressbar_25/80; selftest83/83 errors0 warnings4.
 
+### 8.35 反馈追加 29：鼠标拖动框选砖格 + 批量清除（v29）
+
+- EditorGridInput implements IBeginDrag/IDrag/IEndDrag; controller fields _selectionRect/_hasCellSelection/_dragSelecting/start+minmax row/lane/_suppressGridClickFrame. Overlay gold translucent rounded rect under hover/playhead, updated in RedrawGrid and on drag; selection cleared on LoadChart/Undo/StartPreview/Esc.
+- EditorClick guards `_dragSelecting || Time.frameCount==_suppressGridClickFrame`; left click clears selection before normal single-cell action; right-click inside selection calls DeleteSelectedCells (new: one PushUndo loops selected cells calling RemoveNotesInCell/RemovePadAt/ClearSlideAt/RemoveHoldsCoveringCell → AfterChartEdited; no changes→PopUndoIfUnchanged). Delete/Backspace also calls it. Esc clears selection instead of back-to-menu when selection exists. Status announces R×C count/range and actions.
+- QA v29: selectionBefore has=False notes56; DevDragSelectForQA(100,3→106,5, simulateReleaseClick) => dragSelect=True has=True rows100..106 lanes4..6 count21 rect344.7,-60 268.7x724 notes56; simulated both click orderings suppressed. Real EditorClick(103,4,Right) → afterDelete has=False notes55 undo1. Screenshot rangeqa_08_drag_selection.png shows gold rectangle around 21 cells. selftest83/83 errors0 warnings4.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

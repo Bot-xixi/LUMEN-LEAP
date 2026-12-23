@@ -68,6 +68,11 @@ namespace LumenLeap
         // ---- UI refs ----
         private RectTransform _root, _gridPanel, _gridContent, _gridVisuals, _playheadLine, _hoverRect, _leftPanel, _rightPanel;
         private RectTransform _progressRail, _progressFill, _progressKnob;
+        private RectTransform _selectionRect;
+        private bool _hasCellSelection, _dragSelecting, _dragStartValid;
+        private int _dragStartRow = -1, _dragStartLane = -1;
+        private int _selMinRow, _selMaxRow, _selMinLane, _selMaxLane;
+        private int _suppressGridClickFrame = -1;
         private RectTransform _laneHeaderRoot;
         private EditorGridInput _gridInput;
         private InputField _titleField, _artistField;
@@ -359,6 +364,10 @@ namespace LumenLeap
             _gridInput.rect = _gridContent;
 
             _gridVisuals = UiKit.Stretch(_gridContent, "GridVisuals");
+            _selectionRect = UiKit.TL(_gridContent, "DragSelection", RulerWidth, 0, 10, 10);
+            UiKit.Round(_selectionRect, new Color(1f, 0.83f, 0.32f, 0.16f), false);
+            UiKit.AddOutline(_selectionRect, new Color(1f, 0.83f, 0.32f, 0.95f));
+            _selectionRect.gameObject.SetActive(false);
             _hoverRect = UiKit.TL(_gridContent, "HoverCell", 0, 0, 10, 10);
             UiKit.Round(_hoverRect, new Color(0.3f, 0.86f, 1f, 0.10f), false);
             UiKit.AddOutline(_hoverRect, new Color(0.34f, 0.9f, 1f, 0.8f));
@@ -1250,6 +1259,7 @@ namespace LumenLeap
             var vline = UiKit.TL(_gridVisuals, "RulerLine", RulerWidth - 1, 0, 2, gridH);
             UiKit.AddImage(vline, new Color(0.34f, 0.5f, 0.88f, 0.55f), false, false);
 
+            UpdateSelectionVisual();
             if (_hoverRect != null) { _hoverRect.SetAsLastSibling(); _hoverRect.gameObject.SetActive(false); }
             if (_playheadLine != null) _playheadLine.SetAsLastSibling();
             if (_gridVisuals != null) _gridVisuals.anchoredPosition = new Vector2(0f, _previewing ? -_previewFrac * _rowHeight : 0f);
@@ -1284,6 +1294,11 @@ namespace LumenLeap
         {
             int row, lane, vr;
             if (_hoverRect == null) return;
+            if (_dragSelecting)
+            {
+                _hoverRect.gameObject.SetActive(false);
+                return;
+            }
             if (!LocateCell(local, out row, out lane, out vr) || _previewing)
             {
                 _hoverRect.gameObject.SetActive(false);
@@ -1300,6 +1315,92 @@ namespace LumenLeap
             if (_hoverRect != null) _hoverRect.gameObject.SetActive(false);
         }
 
+        // ---- v29: left-drag rectangle selection over grid cells ----
+
+        public void EditorPointerDown(Vector2 local, PointerEventData.InputButton button)
+        {
+            _dragStartValid = false; _dragStartRow = -1; _dragStartLane = -1;
+            if (!_active || _previewing || button != PointerEventData.InputButton.Left) return;
+            int row, lane, vr;
+            if (LocateCell(local, out row, out lane, out vr))
+            {
+                _dragStartValid = true; _dragStartRow = row; _dragStartLane = lane;
+            }
+        }
+
+        private void ClearCellSelection()
+        {
+            _hasCellSelection = false;
+            _dragSelecting = false;
+            _dragStartValid = false;
+            _dragStartRow = _dragStartLane = -1;
+            _selMinRow = _selMaxRow = _selMinLane = _selMaxLane = 0;
+            if (_selectionRect != null) _selectionRect.gameObject.SetActive(false);
+        }
+
+        private void UpdateSelectionVisual()
+        {
+            if (_selectionRect == null) return;
+            if (!_hasCellSelection || _previewing) { _selectionRect.gameObject.SetActive(false); return; }
+            int topVisible = _viewRowStart + _visibleRows - 1;
+            int r0 = Mathf.Max(_selMinRow, _viewRowStart);
+            int r1 = Mathf.Min(_selMaxRow, topVisible);
+            if (r0 > r1) { _selectionRect.gameObject.SetActive(false); return; }
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
+            int vrTop = _visibleRows - 1 - (r1 - _viewRowStart);
+            int vrBottom = _visibleRows - 1 - (r0 - _viewRowStart);
+            float top = vrTop * _rowHeight + _previewFrac * _rowHeight + 2f;
+            float bottom = (vrBottom + 1) * _rowHeight + _previewFrac * _rowHeight - 2f;
+            _selectionRect.anchoredPosition = new Vector2(RulerWidth + _selMinLane * colW + 2f, -top);
+            _selectionRect.sizeDelta = new Vector2((_selMaxLane - _selMinLane + 1) * colW - 4f, Mathf.Max(2f, bottom - top));
+            _selectionRect.gameObject.SetActive(true);
+        }
+
+        private void UpdateDragSelection(Vector2 local)
+        {
+            int row, lane, vr;
+            if (!LocateCell(local, out row, out lane, out vr)) return;
+            _selMinRow = Mathf.Min(_dragStartRow, row); _selMaxRow = Mathf.Max(_dragStartRow, row);
+            _selMinLane = Mathf.Min(_dragStartLane, lane); _selMaxLane = Mathf.Max(_dragStartLane, lane);
+            if (_hoverRect != null) _hoverRect.gameObject.SetActive(false);
+            UpdateSelectionVisual();
+        }
+
+        public void EditorDragBegin(Vector2 local, PointerEventData.InputButton button)
+        {
+            if (!_active || _previewing || button != PointerEventData.InputButton.Left || !_dragStartValid) return;
+            if (_holdAnchorActive) { ClearHoldAnchor(); RedrawGrid(); }
+            _dragSelecting = true;
+            _hasCellSelection = true;
+            _selMinRow = _selMaxRow = _dragStartRow;
+            _selMinLane = _selMaxLane = _dragStartLane;
+            UpdateDragSelection(local);
+        }
+
+        public void EditorDragUpdate(Vector2 local)
+        {
+            if (!_dragSelecting) return;
+            UpdateDragSelection(local);
+        }
+
+        public void EditorDragEnd(Vector2 local, PointerEventData.InputButton button)
+        {
+            if (!_dragSelecting) return;
+            UpdateDragSelection(local);
+            _dragSelecting = false;
+            _dragStartValid = false;
+            _suppressGridClickFrame = Time.frameCount;
+            if (_hasCellSelection)
+            {
+                int rows = _selMaxRow - _selMinRow + 1;
+                int cols = _selMaxLane - _selMinLane + 1;
+                SetStatus("已框选 " + rows + " × " + cols + " = " + (rows * cols) +
+                          " 格（拍 " + _chart.BeatOfRow(_selMinRow).ToString("0.0") + "–" + _chart.BeatOfRow(_selMaxRow).ToString("0.0") +
+                          "，轨道 " + (_selMinLane + 1) + "–" + (_selMaxLane + 1) +
+                          "）。按 Delete / Backspace 或右键选区批量清除；Esc 取消选择。", Palette.Gold);
+            }
+        }
+
         public void EditorScroll(float delta)
         {
             if (Mathf.Abs(delta) < 0.01f) return;
@@ -1311,12 +1412,27 @@ namespace LumenLeap
 
         public void EditorClick(Vector2 local, PointerEventData.InputButton button)
         {
+            // The pointer-up click from a drag-select gesture must never paint the cell.
+            if (_dragSelecting || Time.frameCount == _suppressGridClickFrame) return;
             if (_previewing) StopPreview(false, false);
             int row, lane, vr;
-            if (!LocateCell(local, out row, out lane, out vr)) return;
+            if (!LocateCell(local, out row, out lane, out vr))
+            {
+                if (button == PointerEventData.InputButton.Left && _hasCellSelection) ClearCellSelection();
+                return;
+            }
             float clickedBeat = _chart.BeatOfRow(row); // clicking edits that row; the blue line never jumps to it
             if (button == PointerEventData.InputButton.Right)
             {
+                if (_hasCellSelection)
+                {
+                    if (row >= _selMinRow && row <= _selMaxRow && lane >= _selMinLane && lane <= _selMaxLane)
+                    {
+                        DeleteSelectedCells();
+                        return;
+                    }
+                    ClearCellSelection();
+                }
                 if (_holdAnchorActive)
                 {
                     ClearHoldAnchor();
@@ -1343,11 +1459,44 @@ namespace LumenLeap
                 return;
             }
             if (button != PointerEventData.InputButton.Left) return;
+            if (_hasCellSelection) ClearCellSelection();
             if (_tool == 4 && TrySelectPadAt(row, lane)) return;
             if (_tool == 11 && TrySelectSlideAt(row, lane)) return;
             if (_tool == 9 || _tool == 10) { HandleHoldClick(row, lane); UpdatePlayheadVisual(); return; }
             ApplyToolAt(row, lane);
             UpdatePlayheadVisual();
+        }
+
+        /// <summary>v29: one undoable operation that clears notes/pads/slides/holds covered by the drag selection.</summary>
+        private void DeleteSelectedCells()
+        {
+            if (!_hasCellSelection) return;
+            int rows = _selMaxRow - _selMinRow + 1;
+            int cols = _selMaxLane - _selMinLane + 1;
+            int r0 = _selMinRow, r1 = _selMaxRow, l0 = _selMinLane, l1 = _selMaxLane;
+            PushUndo();
+            bool changed = false;
+            for (int r = r0; r <= r1; r++)
+            {
+                for (int l = l0; l <= l1; l++)
+                {
+                    changed |= RemoveNotesInCell(r, l);
+                    changed |= RemovePadAt(r, l);
+                    changed |= ClearSlideAt(r, l);
+                    changed |= RemoveHoldsCoveringCell(r, l);
+                }
+            }
+            if (changed)
+            {
+                ClearCellSelection();
+                _isDirty = true;
+                AfterChartEdited("已批量清除选区（" + rows + " × " + cols + " = " + (rows * cols) + " 格）内的光块、跳板、长条或平移砖。", Palette.Muted);
+            }
+            else
+            {
+                PopUndoIfUnchanged();
+                SetStatus("选区里没有可清除的光块、跳板、长条或平移砖。", Palette.Dim);
+            }
         }
 
         /// <summary>v16: with the pad brush, left-clicking an existing pad selects it for individual airtime editing.</summary>
@@ -1381,6 +1530,7 @@ namespace LumenLeap
 
         private void Undo()
         {
+            ClearCellSelection();
             if (_undo.Count == 0)
             {
                 SetStatus("没有可撤销的操作。", Palette.Dim);
@@ -1851,6 +2001,7 @@ namespace LumenLeap
 
         private void LoadChartIntoEditor(ChartData chart, bool builtIn, string status)
         {
+            ClearCellSelection();
             _chart = chart;
             _chart.EnsureDefaults();
             _chart.isBuiltIn = builtIn;
@@ -2240,6 +2391,51 @@ namespace LumenLeap
             return true;
         }
 
+        /// <summary>v29: drive the same pointer-down/begin-drag/drag/end-drag methods the grid input uses.</summary>
+        public bool DevDragSelectForQA(int rowA, int laneA, int rowB, int laneB, bool simulateReleaseClick = false)
+        {
+            if (_chart == null || rowA < 0 || rowB < 0 || rowA >= _chart.RowCount || rowB >= _chart.RowCount ||
+                laneA < 0 || laneB < 0 || laneA >= EditorLaneCount || laneB >= EditorLaneCount) return false;
+            _playheadBeat = Mathf.Clamp(_chart.BeatOfRow(rowA), 0f, MaxPlayheadBeat);
+            SnapScrollToPlayhead();
+            RedrawGrid();
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
+            int vrA = _viewRowStart + (_visibleRows - 1) - rowA;
+            int vrB = _viewRowStart + (_visibleRows - 1) - rowB;
+            if (vrA < 0 || vrA >= _visibleRows || vrB < 0 || vrB >= _visibleRows) return false;
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
+            Vector2 a = new Vector2(RulerWidth + (laneA + 0.5f) * colW, -(vrA * _rowHeight + _previewFrac * _rowHeight + _rowHeight * 0.5f));
+            Vector2 b = new Vector2(RulerWidth + (laneB + 0.5f) * colW, -(vrB * _rowHeight + _previewFrac * _rowHeight + _rowHeight * 0.5f));
+            EditorPointerDown(a, PointerEventData.InputButton.Left);
+            EditorDragBegin(a, PointerEventData.InputButton.Left);
+            EditorDragUpdate(a);
+            EditorDragUpdate(b);
+            if (simulateReleaseClick) EditorClick(b, PointerEventData.InputButton.Left); // click-before-EndDrag ordering guard
+            EditorDragEnd(b, PointerEventData.InputButton.Left);
+            if (simulateReleaseClick) EditorClick(b, PointerEventData.InputButton.Left); // must be suppressed by drag-end frame guard
+            return _hasCellSelection;
+        }
+
+        public string DevSelectionProbe()
+        {
+            return "has=" + _hasCellSelection + " dragging=" + _dragSelecting +
+                   " rows=" + (_hasCellSelection ? _selMinRow + ".." + _selMaxRow : "-") +
+                   " lanes=" + (_hasCellSelection ? (_selMinLane + 1) + ".." + (_selMaxLane + 1) : "-") +
+                   " count=" + (_hasCellSelection ? (_selMaxRow - _selMinRow + 1) * (_selMaxLane - _selMinLane + 1) : 0) +
+                   " rect=" + (_selectionRect != null && _selectionRect.gameObject.activeSelf
+                       ? _selectionRect.anchoredPosition.x.ToString("0.0") + "," + _selectionRect.anchoredPosition.y.ToString("0.0") + " " +
+                         _selectionRect.sizeDelta.x.ToString("0.0") + "x" + _selectionRect.sizeDelta.y.ToString("0.0")
+                       : "off") +
+                   " notes=" + (_chart.notes != null ? _chart.notes.Length : 0) +
+                   " holds=" + (_chart.holds != null ? _chart.holds.Length : 0) +
+                   " pads=" + (_chart.pads != null ? _chart.pads.Length : 0) +
+                   " slides=" + (_chart.slides != null ? _chart.slides.Length : 0) +
+                   " undo=" + _undo.Count;
+        }
+
+        public void DevDeleteSelectionForQA() { DeleteSelectedCells(); }
+
         public string DevSlideProbe()
         {
             var s = SelectedSlide();
@@ -2272,6 +2468,7 @@ namespace LumenLeap
         private void StartPreview()
         {
             if (_previewing) return;
+            ClearCellSelection();
             float spb = _chart.SecondsPerBeat;
             float startBeat = Mathf.Clamp(Mathf.Round(_playheadBeat / _chart.rowStepBeats) * _chart.rowStepBeats, 0f, Mathf.Max(0f, _chart.lengthBeats - _chart.rowStepBeats));
             _playheadBeat = startBeat;
@@ -2412,6 +2609,11 @@ namespace LumenLeap
                 {
                     if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
                 }
+                else if (_hasCellSelection)
+                {
+                    ClearCellSelection();
+                    SetStatus("已取消框选。", Palette.Muted);
+                }
                 else
                 {
                     BackToMenu();
@@ -2420,6 +2622,7 @@ namespace LumenLeap
             }
             if (ctrl && Input.GetKeyDown(KeyCode.S)) { SaveChart(false); return; }
             if (typing) return;
+            if (_hasCellSelection && (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace))) { DeleteSelectedCells(); return; }
             if (ctrl && Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
             if (Input.GetKeyDown(KeyCode.Space)) { TogglePreview(); return; }
             if (Input.GetKeyDown(KeyCode.F5)) { StartTestPlay(); return; }
@@ -2446,7 +2649,8 @@ namespace LumenLeap
     }
 
     /// <summary>Pointer bridge for the editor grid (clicks, hover and mouse wheel).</summary>
-    public class EditorGridInput : MonoBehaviour, IPointerClickHandler, IPointerMoveHandler, IPointerExitHandler, IScrollHandler, IPointerDownHandler
+    public class EditorGridInput : MonoBehaviour, IPointerClickHandler, IPointerMoveHandler, IPointerExitHandler, IScrollHandler, IPointerDownHandler,
+        IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         public ChartEditorController controller;
         public RectTransform rect;
@@ -2483,7 +2687,27 @@ namespace LumenLeap
         public void OnPointerDown(PointerEventData e)
         {
             // Move the hover highlight immediately even if the pointer enters and clicks in the same frame.
-            if (controller != null) controller.EditorPointerMove(ToLocal(e));
+            if (controller != null)
+            {
+                var local = ToLocal(e);
+                controller.EditorPointerDown(local, e.button);
+                controller.EditorPointerMove(local);
+            }
+        }
+
+        public void OnBeginDrag(PointerEventData e)
+        {
+            if (controller != null) controller.EditorDragBegin(ToLocal(e), e.button);
+        }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if (controller != null) controller.EditorDragUpdate(ToLocal(e));
+        }
+
+        public void OnEndDrag(PointerEventData e)
+        {
+            if (controller != null) controller.EditorDragEnd(ToLocal(e), e.button);
         }
     }
 

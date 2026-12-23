@@ -247,6 +247,24 @@
 
 ---
 
+## v29 制谱器：鼠标左键拖动框选多个砖格；可批量清除
+
+- **拖动框选**：在网格某格按下左键并拖到另一格 → 进入矩形框选（金色半透明蒙层 + 金框），覆盖起点格到当前格的连续行×列；
+  选区从画布视图独立保存，随手滚动/缩放/跳拍会重绘位置（被视口裁切的部分不显示，拖出当前可见行时限制在可见范围）。
+  `EditorGridInput` 新增 `IBeginDragHandler/IDragHandler/IEndDragHandler`；`OnPointerDown` 记起点格，`OnBeginDrag` 才开始框选（普通单击不会误触）。
+  拖动阈值由 Unity EventSystem 判定，单次点击仍是原笔刷/原有操作；`EditorClick` 同时用 `_dragSelecting`（点击先于 EndDrag 的顺序）和 `_suppressGridClickFrame`（EndDrag 先于点击的顺序）吞掉拖拽释放产生的误点击。
+- **选区可做什么**：
+  - **Delete / Backspace**，或**右键点选区内任意一格** → 用一个 Undo 事务批量清除矩形内的光块、跳板、长条、平移砖（`DeleteSelectedCells` 对每格调 RemoveNotesInCell/RemovePadAt/ClearSlideAt/RemoveHoldsCoveringCell，一次 `PushUndo`）；无东西可清时撤销栈回滚并提示。
+  - 左键点格子（选区内外）会先取消选区并按当前笔刷正常操作；`Esc` 先取消选区（不退出编辑器）；开始试听/撤销/切换谱面也会清选区；滚轮/缩放/跳拍保持选区并更新蒙层。
+  - 状态栏会报 `已框选 R × C = N 格（拍 X–Y，轨道 A–B）。按 Delete / Backspace 或右键选区批量清除；Esc 取消选择。`
+- QA `Logs/player_v29_rangeqa.log`：框选前 `has=False notes=56`；模拟真实 pointer 顺序 `EditorPointerDown→EditorDragBegin→EditorDragUpdate→EditorDragEnd` 从 row100 lane4 拖到 row106 lane6 →
+  `dragSelect=True has=True rows=100..106 lanes=4..6 count=21 rect=344.7,-60.0 268.7x724.0 notes=56`（注入的拖拽期/同帧 click 均被吞，未误加光块）；
+  再走真实 `EditorClick(...,Right)` 右键选区内 → `has=False notes=55 undo=1`（只删掉该区唯一光块，原56→55，一次 Undo）。
+- 截图 `Screenshots/unity_v29_dragselect/rangeqa_08_drag_selection.png`（金色区域框选 7×3=21格）、`rangeqa_09_after_batch_delete.png`。
+  `SelfTest PASS 83/83`，构建 errors=0 warnings=4。
+
+---
+
 ## v28 制谱器：删掉 左扩/右扩 与统计框；右侧新增可点击跳转的纵向进度条
 
 - **顶栏去掉 `ExtendLeft` / `ExtendRight`（左扩 N/3 / 右扩 N/3）两个按钮**；点外侧格子仍会自动扩轨，`ExtendSide` 保留。
