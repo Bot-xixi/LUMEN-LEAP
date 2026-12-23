@@ -5,8 +5,26 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v50（2026-12-23）**
-> 下文的 v4–v49 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v50 章节和文末当前说明为准。
+> **当前版本：v51（2026-12-23）**
+> 下文的 v4–v50 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v51 章节和文末当前说明为准。
+
+## v51 主界面冬装武器同步 + 皮肤卡片不再越框
+
+- **主界面冬装专属 2D 武器**：v50 主页虽然换了冬装立绘、左右手也纠正了，但手上仍是默认的白刃光剑。v51 新增
+  `winter_blade_blue.png` / `winter_blade_red.png`（128×640，`Tools/generate_winter_menu_blades.py` 程序化绘制）：
+  与 3D 冬天剑同语言的弧刃冰晶、明亮晶脊、边缘冰焰长条、金色花形护手、彩色宝石、藏蓝缠柄、金环与彩色流苏。
+  装备/切换冬装时 `PlayerAvatar.ApplyMenuBladeSprites` 立即同时更换主页左蓝/右红两柄 SpriteRenderer、Glow 贴图和拖尾端点；
+  切回默认立即恢复原 `blade_blue` / `blade_red`。主页仍是 2D 立绘。
+- **卡片贴图不再超越方框**：v49 只缩了肖像内容，但方形图片 RectTransform 仍铺满 330×330，而九宫格描边实际画在其内侧
+  约 4 个屏幕像素，所以黑底仍从橙框外露。v51 把肖像拆为 `SkinPortraitFrame`（330×330，只画圆角框）和其子级
+  `SkinPortrait`（内缩 12：306×306，圆角16），实际像素暗底 bbox 从旧 x844..1107 变为 x854..1097，完整落在可见橙框
+  x848..1103 内部。默认/冬装两张卡片一并应用；同时把 v50 变长的冬装说明收短为两行，不再压到按钮。
+- **QA**：`Screenshots/unity_v51_winter/`：`v50_01_menu_default.png`、`v50_02_menu_winter.png`、`crop_winter_menu.png`、
+  `crop_default_menu.png`（冬装主页可辨蓝/红金饰冰剑，正面仍为角色左手蓝、右手红）、`winter_01_skin_picker.png`、
+  `crop_winter_skin_card.png`（圆角黑底完全内缩、两行说明与按钮不重叠）。`Logs/player_v51_winterqa.log`：
+  `menuAfterClickedWinter ... sprite=fish_winter_idle_0 ... blueArt=winter_blade_blue redArt=winter_blade_red tag=冬装鲸鱼娘`，
+  `menuAfterClickedDefault ... fish_idle_0 ... blade_blue/blade_red ... 鲸鱼娘`，以及原位坐标、`tints=38ADFF/FF425C`、
+  `slashWarm=False/True`；构建 **errors=0 warnings=0，size=175.1MB**；`SelfTest PASS 94/94`。
 
 ## v50 冬装切换同步主页形象；前视持刃左右纠正；冬装双刃左蓝右红并收窄细化
 

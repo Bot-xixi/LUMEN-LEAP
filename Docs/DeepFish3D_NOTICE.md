@@ -20,3 +20,4 @@
   - 运行时导入依赖 Unity glTFast 6.6.0（Apache-2.0，由 Unity Technologies 维护）。
 - 原项目不包含在本仓库的音频、配音、表情图集、第三方舞蹈、视频等均未引入。
 - 模型「大肥鱼」by 不想待在银河系。
+  - `Assets/Resources/Art/winter_blade_blue.png` / `winter_blade_red.png`（v51）：本项目用 `Tools/generate_winter_menu_blades.py` 原创绘制的冬装 2D 菜单剑贴图，不属于上游仓库。

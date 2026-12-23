@@ -1721,10 +1721,12 @@ namespace LumenLeap
             if (winterCard != null) winterCard.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             yield return new WaitForSecondsRealtime(0.25f);
             Debug.Log("[LumenLeap] v48 skinPickerClickedWinter " + Ui.DevV48SkinProbe());
+            Debug.Log("[LumenLeap] v50 menuAfterClickedWinter " + (_stage != null ? _stage.DevV50ShowcaseProbe() : "no-stage") + " tag=" + Ui.DevV50HeroTag());
             var defaultCard = GameObject.Find("SkinCard0");
             if (defaultCard != null) defaultCard.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             yield return new WaitForSecondsRealtime(0.25f);
             Debug.Log("[LumenLeap] v48 skinPickerClickedDefault " + Ui.DevV48SkinProbe());
+            Debug.Log("[LumenLeap] v50 menuAfterClickedDefault " + (_stage != null ? _stage.DevV50ShowcaseProbe() : "no-stage") + " tag=" + Ui.DevV50HeroTag());
             winterCard = GameObject.Find("SkinCard1");
             if (winterCard != null) winterCard.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
             yield return new WaitForSecondsRealtime(0.25f);

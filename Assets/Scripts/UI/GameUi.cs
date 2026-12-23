@@ -1467,7 +1467,7 @@ namespace LumenLeap
             string[] descs =
             {
                 "蓝发鲸鱼娘 + 女仆裙基础造型。\n左手蓝刃、右手红刃，配鲸鱼发饰与尾巴。",
-                "毛绒鲸鱼帽、浅蓝围巾与奶白冬装外套。\n3D 光剑换成一蓝一红冰晶双刃，挥砍带冰蓝/焰红弯月斩击。"
+                "毛绒鲸鱼帽、浅蓝围巾与奶白冬装外套。\n一蓝一红冰晶双刃，挥砍带同色弯月斩击。"
             };
             for (int i = 0; i < ids.Length; i++)
             {
@@ -1481,9 +1481,12 @@ namespace LumenLeap
                 cardBtn.targetGraphic = bg; cardBtn.transition = Selectable.Transition.None;
                 cardBtn.onClick.AddListener(() => { _app.EquipSkin(skinId); ShowSkinPicker(); });
                 var fx = card.gameObject.AddComponent<UiButtonFx>(); fx.Bind(cardBtn, bg, new Color(0.043f, 0.064f, 0.15f, 0.96f));
-                var portrait = UiKit.TL(card, "SkinPortrait" + i, 85, 14, 330, 330);
-                var pImg = UiKit.AddRoundedCover(portrait, ArtLib.Spr(portraits[i]), 18f);
-                UiKit.AddOutline(portrait, equipped ? accent : new Color(0.28f, 0.42f, 0.7f, 0.7f));
+                var portraitFrame = UiKit.TL(card, "SkinPortraitFrame" + i, 85, 14, 330, 330);
+                // The nine-slice outline is painted a few pixels inside its rect. Keep the artwork itself inset so its
+                // rounded background can never peek past the visible frame (v51 fixes the v49 report).
+                var portrait = UiKit.TL(portraitFrame, "SkinPortrait" + i, 12, 12, 306, 306);
+                UiKit.AddRoundedCover(portrait, ArtLib.Spr(portraits[i]), 16f);
+                UiKit.AddOutline(portraitFrame, equipped ? accent : new Color(0.28f, 0.42f, 0.7f, 0.7f));
                 UiKit.LabelTL(card, "SkinName" + i, titles[i], 20, 344, 460, 42, i == 0 ? 28 : 31, equipped ? accent : Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
                 UiKit.LabelTL(card, "SkinDesc" + i, descs[i], 26, 386, 448, 64, 18, new Color(0.82f, 0.87f, 0.97f), TextAnchor.UpperCenter, FontStyle.Normal, true);
                 UiKit.MakeButton(card, "SkinEquip" + i, equipped ? "当前使用中 ✓" : "装备此皮肤", 0, 1, 0, 1, 102, -438, 296, 54,

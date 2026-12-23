@@ -57,6 +57,7 @@ namespace LumenLeap
         private SpriteRenderer _glowL, _glowR;
         private Material _glowMatL, _glowMatR;
         private Sprite _bladeSpriteL, _bladeSpriteR;
+        private Sprite _winterBladeSpriteL, _winterBladeSpriteR;
         private SpriteRenderer _slashArcL, _slashArcR;
         private float _slashArcTimeL = -1f, _slashArcTimeR = -1f;
         private TrailRenderer _trailL, _trailR;
@@ -89,6 +90,7 @@ namespace LumenLeap
 
             _bladeL = MakeBlade("BladeBlue", "blade_blue", new Vector3(-HandOffsetXLeft, HandOffsetY, 0f), 24, out _trailL, new Color(0.35f, 0.90f, 1f, 1f), out _glowL, out _glowMatL, out _bladeSpriteL);
             _bladeR = MakeBlade("BladeRed", "blade_red", new Vector3(HandOffsetXRight, HandOffsetY, 0f), 25, out _trailR, new Color(1f, 0.32f, 0.44f, 1f), out _glowR, out _glowMatR, out _bladeSpriteR);
+            ApplyMenuBladeSprites(_winterLook);
             _slashArcL = MakeSlashArc("SlashArcBlue", "slash_arc", 22);
             _slashArcR = MakeSlashArc("SlashArcRed", "slash_arc", 23);
             ApplyAngles(RestLeft, RestRight);
@@ -152,6 +154,7 @@ namespace LumenLeap
             if (texture != null)
             {
                 ownedSprite = Sprite.Create(texture, new Rect(0f, texture.height * 0.11f, texture.width, texture.height * 0.89f), new Vector2(0.5f, 0f), 100f, 0, SpriteMeshType.FullRect);
+                ownedSprite.name = tex;
                 sr.sprite = ownedSprite;
             }
             else
@@ -298,11 +301,37 @@ namespace LumenLeap
             _body.sprite = ArtLib.Spr(name);
         }
 
+        /// <summary>v51: the 2D menu weapons follow the skin too. Winter sprites are drawn with a curved crystal blade,
+        /// raised ridge, crystal tongues and a gold flower guard in anatomical-left blue / right red. The old menu blade
+        /// textures are restored when switching back to the default skin.</summary>
+        private void ApplyMenuBladeSprites(bool winter)
+        {
+            if (_bladeL == null || _bladeR == null) return;
+            var texL = ArtLib.Tex(winter ? "winter_blade_blue" : "blade_blue");
+            var texR = ArtLib.Tex(winter ? "winter_blade_red" : "blade_red");
+            if (winter)
+            {
+                if (_winterBladeSpriteL == null && texL != null)
+                { _winterBladeSpriteL = Sprite.Create(texL, new Rect(0f, 0f, texL.width, texL.height), new Vector2(0.5f, 50f / 640f), 100f, 0, SpriteMeshType.FullRect); _winterBladeSpriteL.name = "winter_blade_blue"; }
+                if (_winterBladeSpriteR == null && texR != null)
+                { _winterBladeSpriteR = Sprite.Create(texR, new Rect(0f, 0f, texR.width, texR.height), new Vector2(0.5f, 50f / 640f), 100f, 0, SpriteMeshType.FullRect); _winterBladeSpriteR.name = "winter_blade_red"; }
+            }
+            bool useWinter = winter && _winterBladeSpriteL != null && _winterBladeSpriteR != null;
+            _bladeL.sprite = useWinter ? _winterBladeSpriteL : _bladeSpriteL;
+            _bladeR.sprite = useWinter ? _winterBladeSpriteR : _bladeSpriteR;
+            if (_glowL != null) _glowL.sprite = _bladeL.sprite;
+            if (_glowR != null) _glowR.sprite = _bladeR.sprite;
+            if (_glowMatL != null) _glowMatL.mainTexture = useWinter ? texL : ArtLib.Tex("blade_blue");
+            if (_glowMatR != null) _glowMatR.mainTexture = useWinter ? texR : ArtLib.Tex("blade_red");
+            if (_trailL != null) _trailL.transform.localPosition = new Vector3(0f, useWinter ? 5.68f : 5.72f, 0f);
+            if (_trailR != null) _trailR.transform.localPosition = new Vector3(0f, useWinter ? 5.68f : 5.72f, 0f);
+        }
+
         private void Update()
         {
             float dt = Time.deltaTime * AnimSpeed;
             bool winterNow = GameApp.Instance != null && GameApp.Instance.SkinId == "whale_winter";
-            if (winterNow != _winterLook) { _winterLook = winterNow; _lastBodySprite = ""; }
+            if (winterNow != _winterLook) { _winterLook = winterNow; _lastBodySprite = ""; ApplyMenuBladeSprites(_winterLook); }
             bool want3D = !FrontShowcase;
             if (want3D) EnsureModel3D();
             // If the GLB cannot be loaded or instantiated, keep the rear-view 2D gameplay sprite as a visible fallback.
@@ -591,6 +620,8 @@ namespace LumenLeap
             return "front=" + FrontShowcase + " winterLook=" + _winterLook + " sprite=" + (_body != null && _body.sprite != null ? _body.sprite.name : "null") +
                    " blue=" + (_bladeL != null ? _bladeL.transform.localPosition.x.ToString("0.000") + "," + _bladeL.transform.localPosition.y.ToString("0.000") : "null") +
                    " red=" + (_bladeR != null ? _bladeR.transform.localPosition.x.ToString("0.000") + "," + _bladeR.transform.localPosition.y.ToString("0.000") : "null") +
+                   " blueArt=" + (_bladeL != null && _bladeL.sprite != null ? _bladeL.sprite.name : "null") +
+                   " redArt=" + (_bladeR != null && _bladeR.sprite != null ? _bladeR.sprite.name : "null") +
                    " rotB=" + (_bladeL != null ? _bladeL.transform.localEulerAngles.z.ToString("0.0") : "?") +
                    " rotR=" + (_bladeR != null ? _bladeR.transform.localEulerAngles.z.ToString("0.0") : "?");
         }
@@ -601,6 +632,8 @@ namespace LumenLeap
             if (_glowMatR != null) Destroy(_glowMatR);
             if (_bladeSpriteL != null) Destroy(_bladeSpriteL);
             if (_bladeSpriteR != null) Destroy(_bladeSpriteR);
+            if (_winterBladeSpriteL != null) Destroy(_winterBladeSpriteL);
+            if (_winterBladeSpriteR != null) Destroy(_winterBladeSpriteR);
         }
     }
 }
