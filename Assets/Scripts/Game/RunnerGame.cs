@@ -1537,6 +1537,8 @@ namespace LumenLeap
         public bool UsingMetronome => _usingMetronome;
 
         /// <summary>Dev-QA v34: sample a tile's runtime transform after a custom tile effect is applied.</summary>
+        public string DevV36AvatarProbe() { return _avatar != null ? _avatar.DevV36Probe() : "no-avatar"; }
+
         public string DevV34TileProbe(int row, int lane)
         {
             TileView tv;

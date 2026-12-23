@@ -247,6 +247,33 @@
 
 ---
 
+## v36 3D 光剑本体 + 挥砍动画；程序奔跑循环；封面 2D / 谱面全程 3D
+
+- **3D 光剑**：原来贴在手上的仍是 2D 精灵。现在新增 `Sword3D.cs` 和 `Resources/Shaders/Blade3D.shader`，
+  程序生成真正的 3D 剑身网格（菱形截面、6 段收束、真正的厚度/棱面法线）、护手、握柄、柄尾、发光体；
+  外层是加色光晕，尖端带 3D TrailRenderer。蓝/红两把剑的握柄仍逐帧跟随 `hand_l` / `hand_r` 手骨。
+  主菜单封面只显示原来的 2D 立绘和 2D 光剑，不再创建/显示 3D。
+- **挥砍动画**：新的 0.30s 三段式程序动画（以蓝刃为例，红刃镜像）：收力后摆（到 +67°）→ 快速斜劈跨过身体（目标 −66°，
+  同时绕 X 前倾 22° 做透视缩短）→ 回弹并回到 −32° 持剑位。攻击期间沿相机射线把 3D 剑整体前移 1.45 世界单位
+  （屏幕投影仍贴手，深度在模型前）并按距离缩放补偿透视；光核提亮、剑身轻微放大、TrailRenderer 在挥扫阶段拖尾。
+  旧 2D SlashArc 精灵在谱面内停用；HUD/判定不变。
+- **专属奔跑动画**：`DeepFish3DModel.ApplyProceduralPose` 在 Legacy Animation 求值后的 LateUpdate 里叠加：
+  左/右大腿绕模型侧向轴 ±35° 交替摆动，膝盖随前摆/收腿屈曲（8° + 56°），脚掌反向补偿，左右手臂做 −34°/+34° 反向摆臂，
+  脊柱前倾 7°；`RunPhaseSpeed=12.5`，并同步 PlayerAvatar 的跑步弹跳频率。Idle/Jump/Fall 仍用原 clip，离开 Run 时恢复
+  腿部 rest localRotation；倒计时 `AnimSpeed=0` 时相位也停住。
+- **2D 闪烁修复**：`GameApp.Start` 先 `DeepFish3DModel.Prewarm()`，共享 GltfImport 在后台只加载一次；
+  进入谱面时复用它做实例化。`PlayerAvatar` Awake 创建模型，但 `DeepFish3DModel.Start` 对 FrontShowcase 直接返回
+  （封面只显示 2D）。gameplay 第一帧起就把 `_body.enabled=false`、旧 2D 剑/旧 SlashArc 隐藏；即使模型尚未就绪也不回退贴图。
+  QA 第一帧：`body2D=False modelReady=False sword=False`；约 0.12s 后 `body2D=False modelReady=True sword=True`
+  （中间只空一小段模型加载，不再出现 2D 贴图）；封面仍是 2D。
+- **QA** `Logs/player_v36_deepfishqa.log`：`DeepFish3D prewarm ready`；第一帧/首轮奔跑日志见上；
+  奔跑四帧 `thighL` 交替 `34.8/339.2/343.3/325.5°`，`thighR` 相反；`Logs/player_v36_swings.log`：
+  `slashBlueA rot59.2 → slashBlueB 66.9 → slashBlueC 321.1 trail=True`；`deepfishqa complete state=Playing runner=True`。
+  截图 `Screenshots/unity_v36_3d`（含 `run_cycle_sheet.png`）、`Screenshots/unity_v36_swings`（含 `slash_sequence_sheet.png`）、
+  `Screenshots/unity_v36_v22`。`SelfTest PASS 83/83`，构建 errors=0 warnings=4、size=153.5MB。
+
+---
+
 ## v35 光剑真正握到 3D 手上；HOLD 开始不再弹「HOLD」
 
 - **原因**：v33 把主角换成 3D 后只换了身体，`BladeBlue/BladeRed` 仍是原来那套写死的 2D 手部偏移，

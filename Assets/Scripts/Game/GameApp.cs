@@ -129,6 +129,7 @@ namespace LumenLeap
                 RunSelfTest();
                 return;
             }
+            DeepFish3DModel.Prewarm(); // shared GLB import; gameplay instantiates it synchronously without a 2D flash
             if (!string.IsNullOrEmpty(_devDeepFishQADir)) { EnterMenu(); StartCoroutine(DeepFishPlayQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV34QADir)) { EnterMenu(); StartCoroutine(V34QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
@@ -1556,13 +1557,23 @@ namespace LumenLeap
             yield return new WaitForSecondsRealtime(0.8f);
             yield return Capture("deepfishqa_02_songselect");
             StartGame(SaveSystem.GetChart("lumen-leap-low").Clone(), true, 0f, true);
-            yield return new WaitForSecondsRealtime(3.4f);
+            yield return null;
+            Debug.Log("[LumenLeap] v36 firstFrame " + (Runner != null ? Runner.DevV36AvatarProbe() : "no-runner"));
+            yield return Capture("deepfishqa_03a_first_frame");
+            yield return new WaitForSecondsRealtime(0.12f);
+            Debug.Log("[LumenLeap] v36 firstRun " + (Runner != null ? Runner.DevV36AvatarProbe() : "no-runner"));
+            yield return Capture("deepfishqa_03b_first_run");
+            yield return new WaitForSecondsRealtime(3.1f);
             yield return Capture("deepfishqa_03_countdown");
+            Debug.Log("[LumenLeap] v36 pose03 " + Runner.DevV36AvatarProbe());
             yield return new WaitForSecondsRealtime(1.0f);
+            Debug.Log("[LumenLeap] v36 pose04 " + Runner.DevV36AvatarProbe());
             yield return Capture("deepfishqa_04_gameplay_hold");
             yield return new WaitForSecondsRealtime(0.9f);
+            Debug.Log("[LumenLeap] v36 pose05 " + Runner.DevV36AvatarProbe());
             yield return Capture("deepfishqa_05_gameplay_run");
             yield return new WaitForSecondsRealtime(0.7f);
+            Debug.Log("[LumenLeap] v36 pose06 " + Runner.DevV36AvatarProbe());
             yield return Capture("deepfishqa_06_gameplay_run2");
             Debug.Log("[LumenLeap] deepfishqa complete state=" + State + " runner=" + (Runner != null));
             yield return new WaitForSecondsRealtime(0.2f);
@@ -2058,16 +2069,32 @@ namespace LumenLeap
             yield return new WaitForSecondsRealtime(4.85f); // 4s countdown + a few frames of gameplay
             yield return Capture("avatar_gameplay_idle");
             Runner.DevTriggerSlash(0);
-            yield return new WaitForSecondsRealtime(0.07f);
+            yield return new WaitForSecondsRealtime(0.04f);
+            Debug.Log("[LumenLeap] v36 slashBlueA " + Runner.DevV36AvatarProbe());
             yield return Capture("avatar_swing_blue_a");
-            yield return new WaitForSecondsRealtime(0.08f);
+            yield return new WaitForSecondsRealtime(0.06f);
+            Debug.Log("[LumenLeap] v36 slashBlueB " + Runner.DevV36AvatarProbe());
             yield return Capture("avatar_swing_blue_b");
+            yield return new WaitForSecondsRealtime(0.06f);
+            Debug.Log("[LumenLeap] v36 slashBlueC " + Runner.DevV36AvatarProbe());
+            yield return Capture("avatar_swing_blue_c");
+            yield return new WaitForSecondsRealtime(0.09f);
+            Debug.Log("[LumenLeap] v36 slashBlueD " + Runner.DevV36AvatarProbe());
+            yield return Capture("avatar_swing_blue_d");
             yield return new WaitForSecondsRealtime(0.35f);
             Runner.DevTriggerSlash(1);
-            yield return new WaitForSecondsRealtime(0.07f);
+            yield return new WaitForSecondsRealtime(0.04f);
+            Debug.Log("[LumenLeap] v36 slashRedA " + Runner.DevV36AvatarProbe());
             yield return Capture("avatar_swing_red_a");
-            yield return new WaitForSecondsRealtime(0.08f);
+            yield return new WaitForSecondsRealtime(0.06f);
+            Debug.Log("[LumenLeap] v36 slashRedB " + Runner.DevV36AvatarProbe());
             yield return Capture("avatar_swing_red_b");
+            yield return new WaitForSecondsRealtime(0.06f);
+            Debug.Log("[LumenLeap] v36 slashRedC " + Runner.DevV36AvatarProbe());
+            yield return Capture("avatar_swing_red_c");
+            yield return new WaitForSecondsRealtime(0.09f);
+            Debug.Log("[LumenLeap] v36 slashRedD " + Runner.DevV36AvatarProbe());
+            yield return Capture("avatar_swing_red_d");
             Debug.Log("[LumenLeap] swing shots complete state=" + State + " autoplay=" + (Runner != null && Runner.IsAutoplay));
             yield return new WaitForSecondsRealtime(0.3f);
             Application.Quit();

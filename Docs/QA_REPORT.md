@@ -896,6 +896,14 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Depth fix: glTF model writes depth, so rays to hand bone are moved 1.45 world toward camera (same screen point) and blade localScale *= (dist-1.45)/dist; draws fully in front (not hidden by hair/dress). SlashArc sprites pushed front similarly; trail/glow inherit blade depth. QA log shows handAttach with correct bones both modes; swing screenshots show blue slash visible.
 - HudUi.ShowHold now calls ClearJudgement (judgeT=9, alpha=0) instead of ApplyJudgementWord("HOLD"); tail judgement still shown. DevJudgementProbe includes visible; judgeQA hold row: word=BAD visible=False; prior misses/perfect etc visible=True. selftest83/83, errors0 warnings4, v35 deepfishqa/swings logs and screenshots.
 
+### 8.42 反馈追加 36：3D 光剑本体、挥砍动画、专属奔跑动画、封面/谱面视图分离（v36）
+
+- New Sword3D.cs + Resources/Shaders/Blade3D.shader: procedural tapered diamond prism mesh (6 rings, 4-sided section), emissive faceted Blade3D shader, additive halo mesh, cubes for grip/pommel/guard/emitter, TrailRenderer at tip. PlayerAvatar drives both 3D swords from hand_l/hand_r each LateUpdate; no 2D blade sprites in gameplay. Foreground along camera ray from hand 1.45 world with scale compensation; 3D thickness/rotation preserved.
+- Slash: AttackDuration0.23→0.30 (visual only; judge windows untouched). absolute in-plane rest angle with sway → windup(rest±35°) → diagonal sweep to ∓66° with pitch 22°*drive → overshoot/recovery; glow boost, slight scale, TrailRenderer 0.27s wide0.50..0.80 emitting u.12..0.80. Old SlashArc sprites skipped/disabled in gameplay.
+- Run: DeepFish3DModel.ApplyProceduralPose after Animation? Actually called from PlayerAvatar.LateUpdate after Animation eval. Thigh ±35° sine around transform.right, knee 8+56*max(0,+/-s), foot -0.42*(thigh+knee), arms counter ±34°, spine 7°, RunPhaseSpeed12.5 synced with PlayerAvatar bob. Restores thighs/legs from stored rest locals on leaving Run; idle clip not animate legs so restore essential. QA pose logs show alternating thighL/R and foot z offsets.
+- Loading/skin split: GameApp.Start calls Prewarm shared GltfImport once; DeepFish3DModel instances reuse it (await InstantiateMainSceneAsync; sync .Result deadlocked and was removed). PlayerAvatar Awake creates model; Start skips when owner.FrontShowcase (cover 2D); gameplay Update sets body.enabled=false and hides legacy 2D blade/arcs from first frame. QA firstFrame body2D=False modelReady=False sword=False → firstRun .12s body2D=False modelReady=True sword=True. Menu screenshot still old 2D.
+- QA logs player_v36_deepfishqa.log/swings.log; screenshots unity_v36_3d/unity_v36_swings/unity_v36_v22 incl sheets; selftest83/83 errors0 warnings4 size153.5MB.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

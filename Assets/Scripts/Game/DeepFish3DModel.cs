@@ -1,13 +1,14 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using UnityEngine;
 using GLTFast;
 
 namespace LumenLeap
 {
     /// <summary>
-    /// v33: DeepFish3D rigged avatar (CC0 character + base-6 CC0 clips only). Loads the bundled GLB asynchronously
-    /// and supplies the legacy Animation component. PlayerAvatar keeps its 2D sprites as a fallback until Ready.
+    /// DeepFish3D rigged avatar (CC0 character + base-6 CC0 clips only). v36 preloads the shared GltfImport once,
+    /// adds a procedural run-cycle overlay, and the 2D sprite is used only for the main-menu cover (gameplay is 3D-only).
     /// </summary>
     public class DeepFish3DModel : MonoBehaviour
     {
@@ -22,6 +23,38 @@ namespace LumenLeap
         private bool _yawSet;
         private bool _front;
         private float _lastSpeed = float.NaN;
+        private static GltfImport s_SharedGltf;
+        private static Task<bool> s_LoadTask;
+        public const float RunPhaseSpeed = 12.5f;
+        private Transform _armL, _armR, _forearmL, _forearmR, _thighL, _thighR, _legL, _legR, _footL, _footR, _spine;
+        private Quaternion _thighLRest, _thighRRest, _legLRest, _legRRest, _footLRest, _footRRest;
+        private bool _runPoseApplied;
+
+        /// <summary>Load the GLB once at app start so gameplay can instantiate the 3D avatar synchronously without a 2D flash.</summary>
+        public static void Prewarm()
+        {
+            if (s_LoadTask == null) s_LoadTask = LoadSharedAsync();
+        }
+
+        private static async Task<bool> LoadSharedAsync()
+        {
+            try
+            {
+                string path = Path.Combine(Application.streamingAssetsPath, "DeepFish3D", "dafeiyu_cc0.glb");
+                var gltf = new GltfImport();
+                var settings = new ImportSettings { AnimationMethod = AnimationMethod.Legacy };
+                bool ok = await gltf.LoadGltfBinary(File.ReadAllBytes(path), new Uri(path), settings);
+                if (!ok) { Debug.LogWarning("[LumenLeap] DeepFish3D preload failed"); return false; }
+                s_SharedGltf = gltf;
+                Debug.Log("[LumenLeap] DeepFish3D prewarm ready");
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[LumenLeap] DeepFish3D preload exception " + e);
+                return false;
+            }
+        }
 
         // v33: calibrated to the visible alpha bounds of the old 512px sprites (PPU 100, PlayerAvatar root scale 0.52).
         // The front idle visible box is ~2.465 world high; the rear running/idle box is ~2.61 high with the tail drop.
@@ -35,11 +68,12 @@ namespace LumenLeap
         {
             try
             {
-                string path = Path.Combine(Application.streamingAssetsPath, "DeepFish3D", "dafeiyu_cc0.glb");
-                _gltf = new GltfImport();
-                var settings = new ImportSettings { AnimationMethod = AnimationMethod.Legacy };
-                bool ok = await _gltf.LoadGltfBinary(File.ReadAllBytes(path), new Uri(path), settings);
-                if (!ok) { Failed = true; Info = "load=false"; Debug.LogWarning("[LumenLeap] DeepFish3D load failed"); return; }
+                var owner = GetComponentInParent<PlayerAvatar>();
+                if (owner != null && owner.FrontShowcase) { Info = "cover2D"; return; }
+                Prewarm();
+                bool ok = await s_LoadTask;
+                if (!ok || s_SharedGltf == null) { Failed = true; Info = "load=false"; Debug.LogWarning("[LumenLeap] DeepFish3D load failed"); return; }
+                _gltf = s_SharedGltf;
                 var instantiator = new GameObjectInstantiator(_gltf, transform);
                 bool inst = await _gltf.InstantiateMainSceneAsync(instantiator);
                 if (!inst) { Failed = true; Info = "instantiate=false"; Debug.LogWarning("[LumenLeap] DeepFish3D instantiate failed"); return; }
@@ -48,7 +82,24 @@ namespace LumenLeap
                 {
                     if (t.name == "hand_l") HandLeft = t;
                     else if (t.name == "hand_r") HandRight = t;
+                    else if (t.name == "arm_fk_l") _armL = t;
+                    else if (t.name == "arm_fk_r") _armR = t;
+                    else if (t.name == "forearm_fk_l") _forearmL = t;
+                    else if (t.name == "forearm_fk_r") _forearmR = t;
+                    else if (t.name == "thigh_fk_l") _thighL = t;
+                    else if (t.name == "thigh_fk_r") _thighR = t;
+                    else if (t.name == "leg_fk_l") _legL = t;
+                    else if (t.name == "leg_fk_r") _legR = t;
+                    else if (t.name == "foot_l") _footL = t;
+                    else if (t.name == "foot_r") _footR = t;
+                    else if (t.name == "spine_02_x") _spine = t;
                 }
+                if (_thighL != null) _thighLRest = _thighL.localRotation;
+                if (_thighR != null) _thighRRest = _thighR.localRotation;
+                if (_legL != null) _legLRest = _legL.localRotation;
+                if (_legR != null) _legRRest = _legR.localRotation;
+                if (_footL != null) _footLRest = _footL.localRotation;
+                if (_footR != null) _footRRest = _footR.localRotation;
                 // glTFast material generation needs its built-in shaders which are stripped from the player build.
                 // Remap to our own unlit shader with the CC0 textures extracted from the same GLB.
                 await System.Threading.Tasks.Task.Yield();
@@ -58,7 +109,8 @@ namespace LumenLeap
                 transform.localRotation = Quaternion.identity;
                 Ready = true;
                 Info = "load=True inst=True anim=" + (_anim != null) + " mats=" + replaced +
-                       " handL=" + (HandLeft != null) + " handR=" + (HandRight != null);
+                       " handL=" + (HandLeft != null) + " handR=" + (HandRight != null) +
+                       " runBones=" + (_thighL != null && _thighR != null && _legL != null && _legR != null && _armL != null && _armR != null);
                 if (_anim != null) { _anim.Play("idle"); _clip = "idle"; }
                 Debug.Log("[LumenLeap] DeepFish3D ready " + Info);
             }
@@ -132,13 +184,66 @@ namespace LumenLeap
                 _clip = target;
                 _anim.Play(target);
                 _lastSpeed = float.NaN;
+                if (target == "idle")
+                {
+                    // idle does not key the leg chains; clear whatever the previous jump clip left there.
+                    if (_legL != null) _legL.localRotation = _legLRest;
+                    if (_legR != null) _legR.localRotation = _legRRest;
+                    if (_footL != null) _footL.localRotation = _footLRest;
+                    if (_footR != null) _footR.localRotation = _footRRest;
+                }
             }
-            if (!Mathf.Approximately(_lastSpeed, animSpeed))
+            float effectiveSpeed = animSpeed * (mode == AvatarMode.Run && !frontShowcase ? 1.22f : 1f);
+            if (!Mathf.Approximately(_lastSpeed, effectiveSpeed))
             {
-                _lastSpeed = animSpeed;
+                _lastSpeed = effectiveSpeed;
                 var st = _anim[_clip];
-                if (st != null) st.speed = animSpeed;
+                if (st != null) st.speed = effectiveSpeed;
             }
+        }
+
+        /// <summary>v36: procedural run overlay, applied after legacy Animation evaluation. Thighs swing alternately
+        /// around the model's lateral axis (rest-pose * world delta), knees flex on the forward/recovery swing and the
+        /// arms counter-swing opposite the legs. Jump/tilt clips keep their own full-body poses.</summary>
+        public void ApplyProceduralPose(AvatarMode mode, float animTime)
+        {
+            bool run = Ready && !_front && mode == AvatarMode.Run && _thighL != null && _thighR != null && _legL != null && _legR != null;
+            if (!run)
+            {
+                if (_runPoseApplied)
+                {
+                    if (_thighL != null) _thighL.localRotation = _thighLRest;
+                    if (_thighR != null) _thighR.localRotation = _thighRRest;
+                    if (_legL != null && _clip != "jump") _legL.localRotation = _legLRest;
+                    if (_legR != null && _clip != "jump") _legR.localRotation = _legRRest;
+                    if (_footL != null && _clip != "jump") _footL.localRotation = _footLRest;
+                    if (_footR != null && _clip != "jump") _footR.localRotation = _footRRest;
+                    _runPoseApplied = false;
+                }
+                return;
+            }
+            _runPoseApplied = true;
+            Vector3 axis = transform.right;
+            float phase = animTime * RunPhaseSpeed;
+            float s = Mathf.Sin(phase);
+            float thighL = s * 35f;
+            float thighR = -s * 35f;
+            float kneeL = 8f + Mathf.Max(0f, -s) * 56f;
+            float kneeR = 8f + Mathf.Max(0f, s) * 56f;
+            _thighL.localRotation = _thighLRest;
+            _thighR.localRotation = _thighRRest;
+            _thighL.rotation = Quaternion.AngleAxis(thighL, axis) * _thighL.rotation;
+            _thighR.rotation = Quaternion.AngleAxis(thighR, axis) * _thighR.rotation;
+            _legL.localRotation = _legLRest;
+            _legR.localRotation = _legRRest;
+            _legL.rotation = Quaternion.AngleAxis(kneeL, axis) * _legL.rotation;
+            _legR.rotation = Quaternion.AngleAxis(kneeR, axis) * _legR.rotation;
+            if (_footL != null) { _footL.localRotation = _footLRest; _footL.rotation = Quaternion.AngleAxis(-(thighL + kneeL) * 0.42f, axis) * _footL.rotation; }
+            if (_footR != null) { _footR.localRotation = _footRRest; _footR.rotation = Quaternion.AngleAxis(-(thighR + kneeR) * 0.42f, axis) * _footR.rotation; }
+            // The idle clip has already authored the arms this frame; add a counter-swing on top in world space.
+            if (_armL != null) _armL.rotation = Quaternion.AngleAxis(-s * 34f, axis) * _armL.rotation;
+            if (_armR != null) _armR.rotation = Quaternion.AngleAxis(s * 34f, axis) * _armR.rotation;
+            if (_spine != null) _spine.rotation = Quaternion.AngleAxis(7f, axis) * _spine.rotation;
         }
 
         /// <summary>Dev-QA: world-space hand-bone positions for checking that the blades are attached to the model hands.</summary>
@@ -147,6 +252,15 @@ namespace LumenLeap
             if (HandLeft == null || HandRight == null) return "missing hand bones";
             return "L=" + HandLeft.position.x.ToString("0.000") + "," + HandLeft.position.y.ToString("0.000") + "," + HandLeft.position.z.ToString("0.000") +
                    " R=" + HandRight.position.x.ToString("0.000") + "," + HandRight.position.y.ToString("0.000") + "," + HandRight.position.z.ToString("0.000");
+        }
+
+        public string DevRunProbe()
+        {
+            if (_thighL == null || _legL == null || _armL == null) return "noRunBones";
+            return "thighL=" + _thighL.rotation.eulerAngles.x.ToString("0.0") + " thighR=" + _thighR.rotation.eulerAngles.x.ToString("0.0") +
+                   " armL=" + _armL.rotation.eulerAngles.x.ToString("0.0") + " armR=" + _armR.rotation.eulerAngles.x.ToString("0.0") +
+                   " footL=" + _footL.position.x.ToString("0.00") + "," + _footL.position.y.ToString("0.00") + "," + _footL.position.z.ToString("0.00") +
+                   " footR=" + _footR.position.x.ToString("0.00") + "," + _footR.position.y.ToString("0.00") + "," + _footR.position.z.ToString("0.00");
         }
     }
 }

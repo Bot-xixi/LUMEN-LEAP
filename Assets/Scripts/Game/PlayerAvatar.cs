@@ -39,11 +39,12 @@ namespace LumenLeap
         // instead of flinging down/behind the runner.
         private const float SwingLeft = -34f;
         private const float SwingRight = 34f;
-        private const float AttackDuration = 0.23f;
+        private const float AttackDuration = 0.30f;
         private const float SlashArcDuration = 0.28f;
 
         private SpriteRenderer _body;
         private DeepFish3DModel _model3d;
+        private Sword3D _swordL, _swordR;
         private bool _logged3DBounds;
         private bool _loggedHandAttach;
         private SpriteRenderer _bladeL, _bladeR;
@@ -80,8 +81,8 @@ namespace LumenLeap
             _slashArcL = MakeSlashArc("SlashArcBlue", "slash_arc", 22);
             _slashArcR = MakeSlashArc("SlashArcRed", "slash_arc", 23);
             ApplyAngles(RestLeft, RestRight);
-            // v33: use the rigged DeepFish3D model when available; the original sprite stays as a fallback until the
-            // GLB has loaded (and if loading ever fails, the game keeps the old look).
+            // v36: create the 3D model in Awake so its prewarmed instantiation can finish before the first gameplay
+            // frame. DeepFish3DModel.Start skips work for FrontShowcase (the cover stays 2D).
             var modelGo = new GameObject("DeepFish3DModel");
             modelGo.transform.SetParent(transform, false);
             _model3d = modelGo.AddComponent<DeepFish3DModel>();
@@ -235,6 +236,8 @@ namespace LumenLeap
             ApplyAngles(FrontShowcase ? RestLeft : BackRest, FrontShowcase ? RestRight : -BackRest);
             if (_trailL != null) { _trailL.emitting = false; _trailL.Clear(); }
             if (_trailR != null) { _trailR.emitting = false; _trailR.Clear(); }
+            if (_swordL != null) _swordL.ResetSlash();
+            if (_swordR != null) _swordR.ResetSlash();
         }
 
         public void TriggerHand(int color)
@@ -245,12 +248,14 @@ namespace LumenLeap
                 _atkL = 0f;
                 _slashArcTimeL = 0f;
                 if (_trailL != null) { _trailL.Clear(); _trailL.emitting = true; }
+                if (_swordL != null) _swordL.BeginSlash();
             }
             else
             {
                 _atkR = 0f;
                 _slashArcTimeR = 0f;
                 if (_trailR != null) { _trailR.Clear(); _trailR.emitting = true; }
+                if (_swordR != null) _swordR.BeginSlash();
             }
             // a quick lean sells the impact
             _sway = color == 0 ? -0.10f : 0.10f;
@@ -272,6 +277,8 @@ namespace LumenLeap
         private void Update()
         {
             float dt = Time.deltaTime * AnimSpeed;
+            bool use3D = !FrontShowcase;
+            if (use3D) EnsureModel3D();
             _animTime += dt;
             _modeTime += dt;
             _sway = Mathf.Lerp(_sway, 0f, 1f - Mathf.Exp(-dt * 16f));
@@ -286,8 +293,11 @@ namespace LumenLeap
                 _atkR += dt;
                 if (_atkR >= AttackDuration) { _atkR = -1f; if (_trailR != null) _trailR.emitting = false; }
             }
-            UpdateSlashArc(ref _slashArcTimeL, _slashArcL, true, dt);
-            UpdateSlashArc(ref _slashArcTimeR, _slashArcR, false, dt);
+            if (!use3D)
+            {
+                UpdateSlashArc(ref _slashArcTimeL, _slashArcL, true, dt);
+                UpdateSlashArc(ref _slashArcTimeR, _slashArcR, false, dt);
+            }
 
             float restL = FrontShowcase ? RestLeft : BackRest;
             float restR = FrontShowcase ? RestRight : -BackRest;
@@ -351,7 +361,7 @@ namespace LumenLeap
                         break;
                     case AvatarMode.Run:
                         SetBodySprite("fish_back_run_" + (Mathf.FloorToInt(_animTime * 16f) & 7));
-                        bob = Mathf.Abs(Mathf.Sin(_animTime * 17.27f)) * 0.035f;
+                        bob = Mathf.Abs(Mathf.Sin(_animTime * DeepFish3DModel.RunPhaseSpeed)) * 0.045f;
                         break;
                     default:
                         SetBodySprite(_animTime % 4.1f > 3.92f ? "fish_back_idle_1" : "fish_back_idle_0");
@@ -375,12 +385,19 @@ namespace LumenLeap
             _body.transform.localPosition = new Vector3(0f, BodyCenterY + (FrontShowcase ? 0f : BackBodyDrop), 0f);
             _body.transform.localScale = Vector3.one * BodyScale;
 
-            if (_model3d != null)
+            if (use3D)
             {
-                if (_model3d.Ready)
+                // Chart/gameplay pages are 3D-only: never show the old sprite body or cast while the model/preload is
+                // settling. The GLB is prewarmed at app start, and shared-import instantiation is synchronous.
+                if (_body.enabled) _body.enabled = false;
+                if (_bladeL != null && _bladeL.gameObject.activeSelf) _bladeL.gameObject.SetActive(false);
+                if (_bladeR != null && _bladeR.gameObject.activeSelf) _bladeR.gameObject.SetActive(false);
+                if (_slashArcL != null && _slashArcL.gameObject.activeSelf) _slashArcL.gameObject.SetActive(false);
+                if (_slashArcR != null && _slashArcR.gameObject.activeSelf) _slashArcR.gameObject.SetActive(false);
+                if (_model3d != null && _model3d.Ready)
                 {
-                    if (_body.enabled) _body.enabled = false;
-                    _model3d.Sync(_mode, FrontShowcase, AnimSpeed);
+                    _model3d.Sync(_mode, false, AnimSpeed);
+                    EnsureSwords3D();
                     if (!_logged3DBounds)
                     {
                         _logged3DBounds = true;
@@ -390,12 +407,21 @@ namespace LumenLeap
                         {
                             if (first) { mb = mr.bounds; first = false; } else mb.Encapsulate(mr.bounds);
                         }
-                        Debug.Log("[LumenLeap] v33 avatarBounds sprite=" + _body.bounds.size.x.ToString("0.00") + "x" + _body.bounds.size.y.ToString("0.00") +
+                        Debug.Log("[LumenLeap] v36 avatarBounds sprite=" + _body.bounds.size.x.ToString("0.00") + "x" + _body.bounds.size.y.ToString("0.00") +
                                   " spriteCenter=" + _body.bounds.center + " model=" + mb.size.x.ToString("0.00") + "x" + mb.size.y.ToString("0.00") + "x" + mb.size.z.ToString("0.00") +
                                   " modelCenter=" + mb.center + " modelMinY=" + mb.min.y.ToString("0.000") + " modelMaxY=" + mb.max.y.ToString("0.000"));
                     }
                 }
-                else if (_model3d.Failed && !_body.enabled) _body.enabled = true;
+            }
+            else
+            {
+                // Main-menu cover: original 2D illustration and 2D weapon sprites.
+                if (!_body.enabled) _body.enabled = true;
+                if (_bladeL != null && !_bladeL.gameObject.activeSelf) _bladeL.gameObject.SetActive(true);
+                if (_bladeR != null && !_bladeR.gameObject.activeSelf) _bladeR.gameObject.SetActive(true);
+                if (_swordL != null) _swordL.gameObject.SetActive(false);
+                if (_swordR != null) _swordR.gameObject.SetActive(false);
+                if (_model3d != null && _model3d.gameObject.activeSelf) _model3d.gameObject.SetActive(false);
             }
 
             if (_shadow != null)
@@ -410,70 +436,99 @@ namespace LumenLeap
             }
         }
 
+        private void EnsureModel3D()
+        {
+            if (_model3d != null) return;
+            var modelGo = new GameObject("DeepFish3DModel");
+            modelGo.transform.SetParent(transform, false);
+            _model3d = modelGo.AddComponent<DeepFish3DModel>();
+        }
+
+        private void EnsureSwords3D()
+        {
+            if (_swordL != null) return;
+            _swordL = Sword3D.Create(transform, "BladeBlue3D", new Color(0.30f, 0.90f, 1f));
+            _swordR = Sword3D.Create(transform, "BladeRed3D", new Color(1f, 0.28f, 0.42f));
+            if (_atkL >= 0f) _swordL.BeginSlash();
+            if (_atkR >= 0f) _swordR.BeginSlash();
+            Debug.Log("[LumenLeap] v36 sword3D created length=" + Sword3D.BladeLength);
+        }
+
         /// <summary>
-        /// v35: the right/left blade sprites are children of the avatar root so they stay on the gameplay sorting layer.
-        /// After the legacy bone animation evaluates (Update → Animation → LateUpdate), move each blade's bottom grip
-        /// onto the matching DeepFish3D hand bone's world position (converted back into avatar-root space).
+        /// v36: after legacy Animation evaluates, apply the procedural run cycle, then drive both real 3D swords.
+        /// The old 2D sprites are never visible in chart gameplay; the main-menu cover keeps its 2D illustration.
         /// </summary>
         private void LateUpdate()
         {
-            if (_model3d == null || !_model3d.Ready || _model3d.HandLeft == null || _model3d.HandRight == null) return;
-            // FrontShowcase turns the model 180° around Y, which swaps anatomical left/right on screen. Keep the
-            // established blue-blade-on-screen-left / red-on-screen-right layout by swapping the hand targets there.
-            Transform blueHand = FrontShowcase ? _model3d.HandRight : _model3d.HandLeft;
-            Transform redHand = FrontShowcase ? _model3d.HandLeft : _model3d.HandRight;
-            // The 3D avatar now writes depth. Keep the blade sprites on the same screen projection as the hand but a
-            // little closer to the camera, so the grip stays in the palm and the blade is not hidden by the model.
-            Vector3 leftLocal = transform.InverseTransformPoint(blueHand.position);
-            Vector3 rightLocal = transform.InverseTransformPoint(redHand.position);
-            float leftScaled = 1f, rightScaled = 1f;
-            if (_bladeL != null)
-            {
-                _bladeL.transform.position = blueHand.position;
-                leftScaled = PushBladeInFront(_bladeL.transform);
-                _bladeL.transform.localScale *= leftScaled;
-                leftLocal = _bladeL.transform.localPosition;
-            }
-            if (_bladeR != null)
-            {
-                _bladeR.transform.position = redHand.position;
-                rightScaled = PushBladeInFront(_bladeR.transform);
-                _bladeR.transform.localScale *= rightScaled;
-                rightLocal = _bladeR.transform.localPosition;
-            }
-            // Slash arcs are world-space sprites too; put them a little in front of the 3D mesh for the same reason.
-            if (_slashArcL != null && _slashArcL.gameObject.activeSelf)
-            {
-                float sk = PushBladeInFront(_slashArcL.transform);
-                _slashArcL.transform.localScale *= sk;
-            }
-            if (_slashArcR != null && _slashArcR.gameObject.activeSelf)
-            {
-                float sk = PushBladeInFront(_slashArcR.transform);
-                _slashArcR.transform.localScale *= sk;
-            }
+            if (FrontShowcase || _model3d == null || !_model3d.Ready) return;
+            if (_model3d.HandLeft == null || _model3d.HandRight == null) return;
+            _model3d.ApplyProceduralPose(_mode, _animTime);
+            EnsureSwords3D();
+            UpdateSword3D(_swordL, _model3d.HandLeft, true, _atkL);
+            UpdateSword3D(_swordR, _model3d.HandRight, false, _atkR);
             if (!_loggedHandAttach)
             {
                 _loggedHandAttach = true;
-                Debug.Log("[LumenLeap] v35 handAttach blueBone=" + blueHand.name + " blueBladeLocal=" + leftLocal.x.ToString("0.000") + "," + leftLocal.y.ToString("0.000") +
-                          " redBone=" + redHand.name + " redBladeLocal=" + rightLocal.x.ToString("0.000") + "," + rightLocal.y.ToString("0.000") +
-                          " depthScale=" + leftScaled.ToString("0.00") + "/" + rightScaled.ToString("0.00") + " " + _model3d.DevHandsProbe());
+                Debug.Log("[LumenLeap] v36 swordGrips blue=" + _model3d.HandLeft.name + " red=" + _model3d.HandRight.name +
+                          " blueLocal=" + _swordL.transform.localPosition.x.ToString("0.000") + "," + _swordL.transform.localPosition.y.ToString("0.000") +
+                          "," + _swordL.transform.localPosition.z.ToString("0.000") +
+                          " rotation=" + _swordL.transform.localEulerAngles.z.ToString("0.0") + " " + _model3d.DevHandsProbe());
             }
         }
 
-        /// <summary>Move a sprite along the camera ray to the same screen point but nearer; return its perspective size compensation.</summary>
-        private float PushBladeInFront(Transform sprite)
+        private void UpdateSword3D(Sword3D sword, Transform hand, bool left, float atk)
         {
+            if (sword == null || hand == null) return;
+            float rest = left ? BackRest : -BackRest;
+            float sign = left ? 1f : -1f;
+            float angle = rest + Mathf.Sin(_animTime * 2.2f + (left ? 0f : 0.8f)) * (left ? 2.2f : -2.2f);
+            float drive = 0f;
+            bool slashTrail = false;
+            if (atk >= 0f)
+            {
+                float u = Mathf.Clamp01(atk / AttackDuration);
+                float wind = rest + sign * 35f;
+                float target = -sign * 66f;
+                if (u < 0.16f) angle = Mathf.Lerp(rest, wind, Mathf.SmoothStep(0f, 1f, u / 0.16f));
+                else if (u < 0.56f) angle = Mathf.Lerp(wind, target, Mathf.SmoothStep(0f, 1f, (u - 0.16f) / 0.40f));
+                else if (u < 0.70f) angle = target - sign * 5f * Mathf.Sin(Mathf.Clamp01((u - 0.56f) / 0.14f) * Mathf.PI);
+                else angle = Mathf.Lerp(target, rest, Mathf.SmoothStep(0f, 1f, (u - 0.70f) / 0.30f));
+                drive = Mathf.Sin(Mathf.Clamp01((u - 0.08f) / 0.62f) * Mathf.PI);
+                slashTrail = u > 0.12f && u < 0.80f;
+            }
+            // The 3D sword stays a true 3D mesh with 3D thickness/rotation, but its grip is moved along the camera
+            // ray from the hand bone to the same screen point slightly in front of the depth-writing avatar.
+            Vector3 handWorld = hand.position;
+            float depthScale = 1f;
             var app = GameApp.Instance;
             Camera cam = app != null ? app.MainCamera : Camera.main;
-            if (cam == null) return 1f;
-            Vector3 camPos = cam.transform.position;
-            Vector3 ray = sprite.position - camPos;
-            float dist = ray.magnitude;
-            if (dist < 0.2f) return 1f;
-            float k = Mathf.Clamp((dist - 1.45f) / dist, 0.5f, 1f);
-            sprite.localPosition = transform.InverseTransformPoint(camPos + ray * k);
-            return k;
+            if (cam != null)
+            {
+                Vector3 camPos = cam.transform.position;
+                Vector3 ray = handWorld - camPos;
+                float dist = ray.magnitude;
+                if (dist > 0.2f)
+                {
+                    depthScale = Mathf.Clamp((dist - 1.45f) / dist, 0.5f, 1f);
+                    handWorld = camPos + ray * depthScale;
+                }
+            }
+            Vector3 local = transform.InverseTransformPoint(handWorld);
+            local.z += 0.20f * drive; // small forward step in the avatar's local space (+Z is forward / away from chase camera)
+            sword.transform.localPosition = local;
+            sword.transform.localRotation = Quaternion.Euler(22f * drive, 0f, angle);
+            sword.transform.localScale = Vector3.one * ((1f + 0.09f * drive) * depthScale);
+            sword.SetEnergy(drive);
+            sword.SetTrail(slashTrail);
+        }
+
+        public string DevV36Probe()
+        {
+            if (_model3d == null) return "no3D body2D=" + _body.enabled + " sword=" + (_swordL != null);
+            string s = "body2D=" + _body.enabled + " modelReady=" + _model3d.Ready + " sword=" + (_swordL != null) + " " + _model3d.DevRunProbe();
+            if (_swordL != null) s += " blueSwordRot=" + _swordL.transform.localEulerAngles.z.ToString("0.0") + " blueTrail=" + _swordL.TrailEmitting;
+            if (_swordR != null) s += " redSwordRot=" + _swordR.transform.localEulerAngles.z.ToString("0.0") + " redTrail=" + _swordR.TrailEmitting;
+            return s;
         }
     }
 }
