@@ -665,9 +665,12 @@ namespace LumenLeap
         {
             if (_positionInfo == null) return;
             int row = Mathf.Clamp(Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f), 0, Mathf.Max(0, _chart.RowCount - 1));
-            string state = _previewing ? " · 试听中" : "";
-            // v21: compact wording so the line stays inside the 280px-wide left panel
-            _positionInfo.text = "第 " + (row * _chart.rowStepBeats).ToString("0.0") + " 拍 · 行 " + row + state;
+            // v27: only beat number (rounded to integer) and audio time (mm:ss.ff, including music offset).
+            int beatInt = Mathf.FloorToInt(row * _chart.rowStepBeats + 0.5f);
+            float audioSec = Mathf.Max(0f, _playheadBeat * _chart.SecondsPerBeat + _chart.musicOffsetMs * 0.001f);
+            int centis = Mathf.RoundToInt(audioSec * 100f);
+            string clock = (centis / 6000).ToString("00") + ":" + ((centis / 100) % 60).ToString("00") + "." + (centis % 100).ToString("00");
+            _positionInfo.text = "第 " + beatInt + " 拍 · " + clock;
         }
 
         private void SelectTool(int idx, bool announce)
@@ -2127,7 +2130,8 @@ namespace LumenLeap
                    " speed=" + _previewSpeed.ToString("0.00") + " off=" + _chart.musicOffsetMs.ToString("0.0") +
                    " audioTime=" + (_previewAudio != null ? _previewAudio.time.ToString("0.000") : "-") +
                    " previewSec=" + _chart.previewStartSec.ToString("0.00") + ".." + _chart.previewEndSec.ToString("0.00") +
-                   " zoom=" + _zoomIndex + " rowH=" + _rowHeight.ToString("0") + " visibleRows=" + _visibleRows;
+                   " zoom=" + _zoomIndex + " rowH=" + _rowHeight.ToString("0") + " visibleRows=" + _visibleRows +
+                   " pos=\"" + (_positionInfo != null ? _positionInfo.text : "") + "\"";
         }
 
         /// <summary>Dev-QA: report view range / playhead row so falling-direction scrolling can be verified from the log.</summary>

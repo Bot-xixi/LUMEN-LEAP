@@ -845,6 +845,10 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - ChartEditor: unit/label seconds, inputs 74px font13 formatting0.00; OnPreviewStartSecEdited / OnPreviewEndSecEdited validate & round2; reset full=0..PreviewDurationSec; status shows seconds and notes not affected by BPM/music offset. ImportSong/ChangeBpm detect "was full" by seconds and extend end only when full; a custom seconds range remains absolute. AudioManager.PlayPreview uses previewStartSec/EndSec directly (no spb, no musicOffset).
 - QA player_v26_rangeqa.log: chart 9..11 duration63.750; legacy 20..24 beats @128 =>9.375..11.250; editor input9.25/12.5 => previewSec9.25..12.50; invalid abc/4/999 restored; audio with musicOffset10 still range9.000..11.000; volume/time t0 9.085 .083, t1 9.640 .437, t2 10.515 .353, t3 9.085 .083 (loop), t4 9.427 .414. screenshots unity_v26_preview_seconds; selftest83/83 errors0.
 
+### 8.33 反馈追加 27：左下位置显示改为整数拍 + 时间（v27）
+
+- ChartEditor.UpdatePositionInfo: removed row and 试听中; beatInt=floor(row*step+.5), audioSec=max(0,playheadBeat*SecondsPerBeat+musicOffsetMs*.001), centis=round(audioSec*100), text="第 "+beatInt+" 拍 · "+mm:ss.ff. DevPreviewProbe includes pos. QA RangeQARoutine jumps to row49 (beat24.5) and logs pos="第 25 拍 · 00:11.48"; after preview advance beat25.50 logs pos="第 26 拍 · 00:11.95"; audio envelope unchanged. Screenshot unity_v27_beat_time/rangeqa_03_editor_beat_time.png; selftest83/83 errors0.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

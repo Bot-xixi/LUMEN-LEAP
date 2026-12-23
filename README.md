@@ -247,6 +247,16 @@
 
 ---
 
+## v27 界面：当前位置只显示整数拍数 + 音频时间
+
+- `ChartEditorController.UpdatePositionInfo` 不再显示「行 N」和「试听中」；格式改成 **`第 25 拍 · 00:11.48`**。
+- 拍数按当前行拍值四舍五入到整数（`floor(beat + 0.5)`，24.5 → 25）；时间用当前 `playheadBeat * SecondsPerBeat + musicOffsetMs/1000`，
+  按 `mm:ss.ff` 显示（分/秒两位 + 百分秒，含音乐偏移；例如 24.5 拍 @128 BPM = 00:11.48）。
+- QA `Logs/player_v27_rangeqa.log`：半拍位置 `beat=24.50 … pos="第 25 拍 · 00:11.48"`；试听推进后 `pos="第 26 拍 · 00:11.95"`，已无「行」「试听中」/小数拍。
+  秒数预览、循环淡入淡出、selftest 仍通过。截图 `Screenshots/unity_v27_beat_time/rangeqa_03_editor_beat_time.png`；`SelfTest PASS 83/83`，构建 errors=0。
+
+---
+
 ## v26：预览时间段改为音频时间（秒），不再按拍数
 
 - `ChartData` 新增 `previewStartSec / previewEndSec`（音频秒，左闭右开）。生效字段不再使用 `previewStartBeat / previewEndBeat`；旧 beat 字段只留作旧存档迁移读取。

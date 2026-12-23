@@ -1523,12 +1523,13 @@ namespace LumenLeap
             yield return new WaitForSecondsRealtime(0.8f);
             Debug.Log("[LumenLeap] rangeQA editor " + _editor.DevPreviewProbe());
             yield return Capture("rangeqa_01_editor_range");
-            _editor.DevClickCellForQA(106, 0, true); // jump to beat 53 for the 3-digit position line screenshot
+            _editor.DevClickCellForQA(49, 0, true); // 24.5 beat: rounded integer beat + audio clock screenshot
             yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] rangeQA positionHalf " + _editor.DevPreviewProbe());
             DevClickButton("Preview");
             yield return new WaitForSecondsRealtime(0.45f);
-            Debug.Log("[LumenLeap] rangeQA previewAt53 " + _editor.DevPreviewProbe());
-            yield return Capture("rangeqa_03_editor_preview_position");
+            Debug.Log("[LumenLeap] rangeQA previewAt24_5 " + _editor.DevPreviewProbe());
+            yield return Capture("rangeqa_03_editor_beat_time");
             DevClickButton("Preview");
             yield return new WaitForSecondsRealtime(0.15f);
             DevClickButton("ZoomIn");

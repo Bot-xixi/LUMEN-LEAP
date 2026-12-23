@@ -356,6 +356,10 @@
 
 - ChartData previewStartSec/previewEndSec replaces active beat fields; legacy beat fields migration in NormalizePreviewRange; PreviewDurationSec=lengthBeats*60/bpm. ChartEditor seconds inputs (74px font13; unit秒), callbacks renamed; AudioManager uses seconds directly (no BPM, no musicOffset). ChangeBpm/ImportSong full-range detection now seconds-based. QA logs player_v26_rangeqa; screenshots unity_v26_preview_seconds; selftest83/83.
 
+## 追加改动 27（v27 · 位置显示整数拍+时间）
+
+- UpdatePositionInfo: `第 {round(beat)} 拍 · {mm:ss.ff}` (audio time includes music offset; no row/试听中). DevPreviewProbe adds pos. RangeQA now jumps to row49 beat24.5 and logs pos; screenshots unity_v27_beat_time; selftest83/83.
+
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
    超过 1+1/3 列宽拒绝；错色 `V2Demote` 降一级）；`RegisterJudgement` 统一计分（BAD 入 `_bad`、combo=0、acc=0 权重）；
    `ComputeV2Score = round(50000*maxCombo/total + 950000*acc)`，上限 1,000,000；HUD 每次判定重算。
