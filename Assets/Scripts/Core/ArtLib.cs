@@ -53,6 +53,7 @@ namespace LumenLeap
         private static Font _fontBody, _fontTitle, _fontNum;
         private static Shader _glowShader, _faceShader, _skyShader;
         private static Material _skyMat;
+        private static string _stageLookKey = "";
         private static Mesh _cubeMesh, _quadMesh;
 
         public static Texture2D Tex(string name)
@@ -368,6 +369,41 @@ namespace LumenLeap
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = 0.0068f;
             RenderSettings.fogColor = Palette.H("#0B0D28");
+        }
+
+        /// <summary>v40: runtime timeline cues. Brightness scales sky/ambient, background picks a sky tint, tilecolor tints the main tiles.</summary>
+        public static void ApplyStageLook(float brightness, string background, string tileColour)
+        {
+            brightness = Mathf.Clamp(brightness, 0.25f, 2.2f);
+            string key = brightness.ToString("0.000") + "|" + (background ?? "") + "|" + (tileColour ?? "");
+            if (key == _stageLookKey) return;
+            _stageLookKey = key;
+            Color bg = Color.white;
+            if (background == "sunset") bg = new Color(1.35f, 0.76f, 0.62f);
+            else if (background == "ice") bg = new Color(0.68f, 0.96f, 1.30f);
+            else if (background == "void") bg = new Color(0.48f, 0.48f, 0.78f);
+            else if (background == "aurora") bg = new Color(0.66f, 1.22f, 0.94f);
+            var sky = SkyMaterial;
+            sky.SetFloat("_Exposure", brightness);
+            sky.SetColor("_Tint", bg);
+            RenderSettings.ambientLight = new Color(0.25f, 0.28f, 0.48f) * brightness * bg;
+            RenderSettings.fogColor = Palette.H("#0B0D28") * brightness * bg;
+            Color tint = Color.white;
+            if (tileColour == "gold") tint = new Color(1.34f, 1.03f, 0.54f, 1f);
+            else if (tileColour == "cyan") tint = new Color(0.62f, 1.16f, 1.34f, 1f);
+            else if (tileColour == "rose") tint = new Color(1.32f, 0.70f, 0.92f, 1f);
+            else if (tileColour == "violet") tint = new Color(0.90f, 0.74f, 1.34f, 1f);
+            var face = TileFace("S");
+            face.SetColor("_Color", tint);
+            var cube = TileCube("S");
+            var baseCol = Palette.H("#132052");
+            cube.SetColor("_Color", new Color(baseCol.r * tint.r, baseCol.g * tint.g, baseCol.b * tint.b, 1f));
+        }
+
+        public static void ResetStageLook()
+        {
+            _stageLookKey = "";
+            ApplyStageLook(1f, "", "");
         }
 
         // ------------------------------------------------------------------

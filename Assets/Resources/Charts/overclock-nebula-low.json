@@ -2169,5 +2169,70 @@
    "x": -1.0,
    "height": 1.32
   }
+ ],
+ "stageEvents": [
+  {
+   "beat": 1.0,
+   "kind": "brightness",
+   "value": 1.12,
+   "text": "",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 16.0,
+   "kind": "background",
+   "value": 1.0,
+   "text": "ice",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 32.0,
+   "kind": "tilecolor",
+   "value": 1.0,
+   "text": "cyan",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 64.0,
+   "kind": "background",
+   "value": 1.0,
+   "text": "sunset",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 96.0,
+   "kind": "tilecolor",
+   "value": 1.0,
+   "text": "rose",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 120.0,
+   "kind": "background",
+   "value": 1.0,
+   "text": "aurora",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 144.0,
+   "kind": "brightness",
+   "value": 1.45,
+   "text": "",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 156.0,
+   "kind": "tilecolor",
+   "value": 1.0,
+   "text": "gold",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 164.0,
+   "kind": "brightness",
+   "value": 1.15,
+   "text": "",
+   "durationBeats": 0.0
+  }
  ]
 }

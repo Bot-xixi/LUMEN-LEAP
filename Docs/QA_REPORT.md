@@ -927,6 +927,15 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Charts edited: lumen-leap-low / neon-warmup / overclock-nebula-low each get 10 yellows at alternating centre/seam x=±1 (first at8.5..13.5 /48.5..66 /8.5..13.5); noteCount updated. BuildAutoRoute adds yellow targets to nearest lane.
 - QA: player_v39_yellowqa.log centre 10→11 at8.125/x0; seam 11→12 at8.625/x1; toggle12→11; erase11→10; route=True; beat9.102 yellow=10 hit=2 waiting=8 miss0 total68 perfect5; beat14.245 hit10 waiting0 missed0 total68 perfect14 miss0 fallingFalse. deepfishqa pass; selftest89/89; errors0 warnings0 size153.7MB. Screenshots unity_v39 + unity_v39_gameplay.
 
+### 8.45 v40：编辑器效率工具集（多选变换/演出事件/吸附/波形/验证器/批量动效）
+
+- ChartEditorController → partial; new ChartEditorAdvanced.cs + ChartValidator.cs + ChartData.stageEvents/StageEventData. Top bar 高级工具 opens overlay (ToggleAdvancedPanel); Esc closes when open; Ctrl+C/V/M call selection ops. Drag selection now allowed in Notes at any subdivision (entire row×lane rectangle).
+- Selection: CaptureSelection copies notes/yellow/hold/pad/slide/tilefx/stage events; Shift/Repeat/Mirror erase+append; repeat 2 with gap4. QA: copy clip5, paste adds note56→57/yellow10→14; mirror unchanged counts; repeat→59/22; shift unchanged. Batch: source tile click 18/5 adds fx1; drag-selection 15 tiles; copy→15, jitter, reverse→8..9.5, clear→0.
+- Snap modes: grid=8.625, prev=8.5, free=8.685; triplet=SetNoteDivisions6, quintuplet=10. Preview: A-B loop toggle + A/B at playhead, PlayCurrentBar 4-beat loop; metro volume 10% persisted ll_editor_metro_vol; waveform 340x62 generated from AudioClip.GetData with beat lines/accent peaks. StartPreview starts at A when loop on; Update applies ApplyABLoopIfNeeded.
+- Stage events: brightness exposure scales SkyMaterial._Exposure/ambient/fog; background tints aurora/sunset/ice/void; tilecolor tints TileFace/TileCube S via ArtLib.ApplyStageLook; RunnerGame.ApplyStageEvents latest per kind, reset on start/destroy. QA before1.0→brightness1.45→sunset tint(1.35,.76,.62)→tile gold(1.34,1.03,.54). Added events to 3 built-in showcase charts (9/7/9). durationBeats saved/validated but immediate switching only.
+- Validator: out-of-range, duplicate same-colour note same cell, HOLD through void row, pad landing void, dense consecutive chords warnings. Valid low=0/0. Injected copy=errors3 warnings1 with row numbers (dup row17, HOLD row3, out-ofrange, chords rows61–63).
+- QA logs player_v40_advancedqa.log; screenshots/unity_v40; selftest89/89; build errors0 warnings1 size153.7MB.
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

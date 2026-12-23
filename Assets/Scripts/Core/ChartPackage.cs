@@ -235,7 +235,7 @@ namespace LumenLeap
                 TooLong(c.difficultyKey) || TooLong(c.colorHex) || TooLong(c.description)) { error = "文字字段超过 512 字符上限"; return false; }
             if (TooLongPath(c.audioName) || TooLongPath(c.jacket)) { error = "资源路径过长"; return false; }
             if (!ValidPortableReference(c.audioName) || !ValidPortableReference(c.jacket)) { error = "资源引用包含不可移植的本机绝对路径"; return false; }
-            if (Count(c.rows) > MaxRows || Count(c.notes) > MaxNotes || Count(c.yellowNotes) > MaxNotes || Count(c.pads) > MaxPads || Count(c.holds) > MaxHolds ||
+            if (Count(c.rows) > MaxRows || Count(c.notes) > MaxNotes || Count(c.yellowNotes) > MaxNotes || Count(c.stageEvents) > MaxNotes || Count(c.pads) > MaxPads || Count(c.holds) > MaxHolds ||
                 Count(c.slides) > MaxSlides || Count(c.tileEffects) > MaxTileEffects || Count(c.autoRoute) > MaxAutoRoute)
             { error = "谱面数组超过安全数量上限"; return false; }
             double neededRows = Math.Ceiling(c.lengthBeats / c.rowStepBeats) + 12d;
@@ -266,6 +266,14 @@ namespace LumenLeap
                     y.beat < -eps || y.beat > c.lengthBeats + eps || y.x < -ChartData.MaxLanes * ChartData.LaneWidth ||
                     y.x > ChartData.MaxLanes * ChartData.LaneWidth || y.height < 0f || y.height > 20f)
                 { error = "第 " + (i + 1) + " 个黄色音符含无效拍号、横坐标或高度"; return false; }
+            }
+            for (int i = 0; i < c.stageEvents.Length; i++)
+            {
+                var e = c.stageEvents[i];
+                if (e == null || !Finite(e.beat) || !Finite(e.value) || !Finite(e.durationBeats) || e.beat < -eps || e.beat > c.lengthBeats + eps ||
+                    (e.kind != "brightness" && e.kind != "background" && e.kind != "tilecolor") ||
+                    e.value < 0.25f || e.value > 2.2f || e.durationBeats < 0f || e.durationBeats > 64f || TooLong(e.text))
+                { error = "第 " + (i + 1) + " 个演出事件无效"; return false; }
             }
             for (int i = 0; i < c.pads.Length; i++)
             {

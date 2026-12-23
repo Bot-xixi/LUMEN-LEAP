@@ -63,6 +63,7 @@ namespace LumenLeap
         private string _devV37QADir;
         private string _devV38QADir;
         private string _devV39QADir;
+        private string _devV40QADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -139,6 +140,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV40QADir)) { EnterMenu(); StartCoroutine(V40QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
             Directory.CreateDirectory(SaveSystem.CustomAssetsDir); // visible local store for imported audio / cover files
@@ -189,6 +191,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v37qa=")) { _devV37QADir = a.Substring("--v37qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v38qa=")) { _devV38QADir = a.Substring("--v38qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v39qa=")) { _devV39QADir = a.Substring("--v39qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v40qa=")) { _devV40QADir = a.Substring("--v40qa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -1553,6 +1556,96 @@ namespace LumenLeap
             while (Runner != null && Runner.DevV37Holding && total < 2f) { total += Time.unscaledDeltaTime; yield return null; }
             Debug.Log("[LumenLeap] v37 holdDone total=" + total.ToString("0.000") + " " + (Runner != null ? Runner.DevV37HoldProbe() : "no-runner"));
             Debug.Log("[LumenLeap] v37qa complete state=" + State + " runner=" + (Runner != null) + " avatar=" + (Runner != null ? Runner.DevV36AvatarProbe() : "no-runner"));
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
+        /// <summary>--v40qa=&lt;dir&gt;: exercise selection transforms, snap modes, events, validator, waveform and batch tile FX.</summary>
+        private IEnumerator V40QARoutine()
+        {
+            Directory.CreateDirectory(_devV40QADir);
+            _devShotsDir = _devV40QADir;
+            yield return new WaitForSecondsRealtime(1.5f);
+            if (State != AppState.Menu) yield break;
+            var ch = SaveSystem.GetChart("lumen-leap-low").Clone();
+            EnterEditor(ch);
+            yield return new WaitForSecondsRealtime(0.5f);
+            _editor.DevV34Mode(false);
+            _editor.DevV34SelectTool(0);
+            _editor.DevV34NoteDiv(16);
+            yield return null;
+            _editor.DevV40SnapMode(0); float g = _editor.DevV40SnapBeat(17, 5, 0.37f);
+            _editor.DevV40SnapMode(1); float pv = _editor.DevV40SnapBeat(17, 5, 0.37f);
+            _editor.DevV40SnapMode(2); float fr = _editor.DevV40SnapBeat(17, 5, 0.37f);
+            _editor.DevV40SnapMode(0);
+            Debug.Log("[LumenLeap] v40 snap grid=" + g.ToString("0.0000") + " prev=" + pv.ToString("0.0000") + " free=" + fr.ToString("0.0000"));
+            _editor.DevV40OpenAdv(true);
+            yield return new WaitForSecondsRealtime(0.6f);
+            Debug.Log("[LumenLeap] v40 wave " + _editor.DevV40WaveProbe());
+            yield return Capture("v40_advanced_panel");
+            _editor.DevV40Validate();
+            yield return null;
+            var bad = SaveSystem.GetChart("lumen-leap-low").Clone();
+            var badNotes = new List<NoteData>(bad.notes);
+            badNotes.Add(new NoteData { beat = 8f, lane = 5, color = 0, height = 1.32f });
+            badNotes.Add(new NoteData { beat = bad.lengthBeats + 4f, lane = 5, color = 0, height = 1.32f });
+            bad.notes = badNotes.ToArray();
+            bad.holds[0].lane = 0; // no tile on lane 0 in this chart: forced HOLD-through-void
+            var badChords = new List<NoteData>(bad.notes);
+            for (int bi = 0; bi < 5; bi++) { badChords.Add(new NoteData { beat = 30f + bi * 0.25f, lane = 5, color = 0, height = 1.32f }); badChords.Add(new NoteData { beat = 30f + bi * 0.25f, lane = 5, color = 1, height = 1.32f }); }
+            bad.notes = badChords.ToArray();
+            int bve, bvw; string badReport = ChartValidator.Run(bad, out bve, out bvw);
+            Debug.Log("[LumenLeap] v40 validatorBad errors=" + bve + " warnings=" + bvw + " report=" + badReport.Replace("\n", " | "));
+            bool s1 = _editor.DevDragSelectForQA(16, 4, 20, 6);
+            Debug.Log("[LumenLeap] v40 sel copy=" + s1 + " " + _editor.DevV40Probe());
+            _editor.DevV40Copy();
+            _editor.DevV40Paste(40f);
+            Debug.Log("[LumenLeap] v40 paste " + _editor.DevV40Probe());
+            _editor.DevV40Mirror();
+            Debug.Log("[LumenLeap] v40 mirror " + _editor.DevV40Probe());
+            bool s2 = _editor.DevDragSelectForQA(16, 4, 20, 6);
+            Debug.Log("[LumenLeap] v40 sel repeat=" + s2 + " " + _editor.DevV40Probe());
+            _editor.DevV40Repeat(4f, 2);
+            Debug.Log("[LumenLeap] v40 repeat " + _editor.DevV40Probe());
+            _editor.DevV40Shift(2f);
+            Debug.Log("[LumenLeap] v40 shift " + _editor.DevV40Probe());
+            _editor.DevV40EventAt(8f, 0, 1.45f, "");
+            _editor.DevV40EventAt(9f, 1, 1f, "sunset");
+            _editor.DevV40EventAt(10f, 2, 1f, "gold");
+            Debug.Log("[LumenLeap] v40 events " + _editor.DevV40EventProbe());
+            _editor.DevV40Validate();
+            yield return Capture("v40_advanced_events");
+            // batch FX on solid rows; use the real tile-mode click to select a source tile first.
+            _editor.DevV34Mode(true);
+            _editor.DevV34SelectTool(5);
+            bool tclick = _editor.DevClickCellForQA(18, 5);
+            yield return null;
+            Debug.Log("[LumenLeap] v40 tileSource click=" + tclick + " " + _editor.DevV40TileFxProbe());
+            bool s3 = _editor.DevDragSelectForQA(16, 4, 20, 6);
+            Debug.Log("[LumenLeap] v40 tileSel=" + s3 + " " + _editor.DevV40Probe());
+            _editor.DevV40BatchCopy(); Debug.Log("[LumenLeap] v40 batchCopy " + _editor.DevV40TileFxProbe());
+            _editor.DevV40BatchJitter(); Debug.Log("[LumenLeap] v40 batchJitter " + _editor.DevV40TileFxProbe());
+            _editor.DevV40BatchReverse(); Debug.Log("[LumenLeap] v40 batchReverse " + _editor.DevV40TileFxProbe());
+            yield return Capture("v40_batch_fx");
+            _editor.DevV40BatchClear(); Debug.Log("[LumenLeap] v40 batchClear " + _editor.DevV40TileFxProbe());
+            DestroyEditorAndEnterMenu();
+            yield return new WaitForSecondsRealtime(0.3f);
+            var play = SaveSystem.GetChart("lumen-leap-low").Clone();
+            play.stageEvents = new[] {
+                new StageEventData { beat = 8f, kind = "brightness", value = 1.45f },
+                new StageEventData { beat = 9f, kind = "background", text = "sunset" },
+                new StageEventData { beat = 10f, kind = "tilecolor", text = "gold" } };
+            StartGame(play, true, 0f, true);
+            float t = 0f; while (Runner != null && Runner.Beat < 7.9f && t < 12f) { t += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v40 stageBefore exp=" + ArtLib.SkyMaterial.GetFloat("_Exposure").ToString("0.000") + " tint=" + ArtLib.SkyMaterial.GetColor("_Tint"));
+            t = 0f; while (Runner != null && Runner.Beat < 8.12f && t < 4f) { t += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v40 stageBright exp=" + ArtLib.SkyMaterial.GetFloat("_Exposure").ToString("0.000"));
+            t = 0f; while (Runner != null && Runner.Beat < 9.12f && t < 4f) { t += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v40 stageBg tint=" + ArtLib.SkyMaterial.GetColor("_Tint"));
+            t = 0f; while (Runner != null && Runner.Beat < 10.12f && t < 4f) { t += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v40 stageTile face=" + ArtLib.TileFace("S").GetColor("_Color"));
+            yield return Capture("v40_stage_lighting");
+            Debug.Log("[LumenLeap] v40qa complete state=" + State + " runner=" + (Runner != null));
             yield return new WaitForSecondsRealtime(0.2f);
             Application.Quit();
         }

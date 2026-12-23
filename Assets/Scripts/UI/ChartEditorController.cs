@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace LumenLeap
 {
     /// <summary>In-game chart lab: paint notes/pads/tiles on a beat grid, preview with the song or a metronome, and test-play.</summary>
-    public class ChartEditorController : MonoBehaviour
+    public partial class ChartEditorController : MonoBehaviour
     {
         // ---- palette / tools ----
         private static readonly string[] ToolLabels =
@@ -305,6 +305,7 @@ namespace LumenLeap
             Btn(bar, "ExportButton", "导出谱面", 1520, 26, 100, 46, ExportChartPackage, BtnStyle.Cyan, 19);
             Btn(bar, "SaveButton", "保存", 1450, 26, 66, 46, () => SaveChart(false), BtnStyle.Secondary, 21);
             Btn(bar, "UndoButton", "撤销", 1380, 26, 66, 46, Undo, BtnStyle.Secondary, 21);
+            Btn(bar, "AdvancedButton", "高级工具", 1200, 26, 164, 46, ToggleAdvancedPanel, BtnStyle.Cyan, 20);
         }
 
         private void BuildLeftBar()
@@ -509,6 +510,7 @@ namespace LumenLeap
 
             BuildNoteDivUI();
             BuildTileFxPanel();
+            BuildAdvancedPanel();
         }
 
         // ==================================================================
@@ -684,6 +686,21 @@ namespace LumenLeap
             float frac = Mathf.Clamp01(((-local.y) - rowTop) / Mathf.Max(1f, _rowHeight));
             float lo = _chart.BeatOfRow(row), hi = _chart.BeatOfRow(row + 1);
             float raw = lo + frac * _chart.rowStepBeats;
+            if (!_snapEnabled) return Mathf.Clamp(raw, lo, Mathf.Max(lo, hi - 0.0001f));
+            if (_snapToPreviousNote)
+            {
+                float colW = (GridWidth - RulerWidth) / EditorLaneCount;
+                int lane = Mathf.Clamp(Mathf.FloorToInt((local.x - RulerWidth) / colW), 0, EditorLaneCount - 1);
+                float centerX = (lane - ChartData.CenterLane) * ChartData.LaneWidth;
+                float best = -1f;
+                if (_chart.notes != null) foreach (var n in _chart.notes)
+                    if (n != null && n.lane == lane && n.beat >= lo - 0.0001f && n.beat <= raw + 0.02f) best = Mathf.Max(best, n.beat);
+                if (_chart.holds != null) foreach (var h in _chart.holds)
+                    if (h != null && h.lane == lane && h.beat >= lo - 0.0001f && h.beat <= raw + 0.02f) best = Mathf.Max(best, h.beat);
+                if (_chart.yellowNotes != null) foreach (var y in _chart.yellowNotes)
+                    if (y != null && Mathf.Abs(y.x - centerX) <= 1.05f && y.beat >= lo - 0.0001f && y.beat <= raw + 0.02f) best = Mathf.Max(best, y.beat);
+                if (best >= 0f) return best;
+            }
             float step = NoteStepBeats;
             float snapped = Mathf.Round(raw / step) * step;
             float maxSnap = Mathf.Floor((hi - 0.0001f) / step) * step;
@@ -1920,8 +1937,8 @@ namespace LumenLeap
         public void EditorDragBegin(Vector2 local, PointerEventData.InputButton button)
         {
             if (!_active || _previewing || button != PointerEventData.InputButton.Left || !_dragStartValid) return;
-            // v34: with note subdivisions each row holds many note slots; a row-rectangle selection would be ambiguous.
-            if (_editMode == ChartEditMode.Notes && _noteDivisions > 4) return;
+            // v40: allow drag selection in Notes mode at any subdivision. The selected rectangle covers whole rows × lanes
+            // (all sub-beats inside it), which is what copy / mirror / shift / repeat operate on.
             if (_holdAnchorActive) { ClearHoldAnchor(); RedrawGrid(); }
             _dragSelecting = true;
             _hasCellSelection = true;
@@ -3250,6 +3267,7 @@ namespace LumenLeap
             ClearCellSelection();
             float spb = _chart.SecondsPerBeat;
             float startBeat = Mathf.Clamp(Mathf.Round(_playheadBeat / _chart.rowStepBeats) * _chart.rowStepBeats, 0f, Mathf.Max(0f, _chart.lengthBeats - _chart.rowStepBeats));
+            if (_previewLoopAB) startBeat = Mathf.Clamp((_chart.previewStartSec - _chart.musicOffsetMs * 0.001f) / spb, 0f, _chart.lengthBeats);
             _playheadBeat = startBeat;
             _previewStartBeat = startBeat;
             AudioClip songClip = null;
@@ -3284,7 +3302,7 @@ namespace LumenLeap
                 _previewAudio.Stop();
                 _previewAudio.clip = _previewMetroClip;
                 _previewAudio.loop = true;
-                _previewAudio.volume = Mathf.Clamp01(_app.Settings.sfx) * 0.72f;
+                _previewAudio.volume = Mathf.Clamp01(_app.Settings.sfx) * _previewMetroVolume;
                 _previewAudio.pitch = _previewSpeed;
                 _previewAudio.Play();
                 _previewMetroBeatAnchor = startBeat;
@@ -3354,7 +3372,7 @@ namespace LumenLeap
                 {
                     beat = _previewMetroBeatAnchor + (Time.unscaledTime - _previewMetroTimeAnchor) * _previewSpeed / spb;
                     if (beat >= _chart.lengthBeats) ended = true;
-                    if (_previewAudio != null) _previewAudio.volume = Mathf.Clamp01(_app.Settings.sfx) * 0.72f;
+                if (_previewAudio != null) _previewAudio.volume = Mathf.Clamp01(_app.Settings.sfx) * _previewMetroVolume;
                 }
                 else
                 {
@@ -3371,6 +3389,7 @@ namespace LumenLeap
                             _previewAudio.volume = Mathf.Clamp01(_app.Settings.music) * 0.86f;
                     }
                 }
+                beat = ApplyABLoopIfNeeded(beat);
                 _playheadBeat = Mathf.Clamp(beat, 0f, _chart.lengthBeats);
                 // fixed blue character line + constant-speed fractional grid scroll
                 SetPreviewScroll(_playheadBeat);
@@ -3389,6 +3408,11 @@ namespace LumenLeap
                 {
                     if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
                 }
+                else if (_advOpen)
+                {
+                    ToggleAdvancedPanel();
+                    return;
+                }
                 else if (_hasCellSelection)
                 {
                     ClearCellSelection();
@@ -3404,6 +3428,9 @@ namespace LumenLeap
             if (typing) return;
             if (_hasCellSelection && (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace))) { DeleteSelectedCells(); return; }
             if (ctrl && Input.GetKeyDown(KeyCode.Z)) { Undo(); return; }
+            if (ctrl && Input.GetKeyDown(KeyCode.C)) { CopySelectionToClipboard(); return; }
+            if (ctrl && Input.GetKeyDown(KeyCode.V)) { PasteClipboardAt(_advTargetBeat); return; }
+            if (ctrl && Input.GetKeyDown(KeyCode.M)) { MirrorSelectionByReported(); return; }
             if (Input.GetKeyDown(KeyCode.Space)) { TogglePreview(); return; }
             if (Input.GetKeyDown(KeyCode.F5)) { StartTestPlay(); return; }
             if (Input.GetKeyDown(KeyCode.PageUp)) { ScrollRows(_visibleRows); return; }

@@ -1,4 +1,4 @@
-{
+﻿{
  "id": "lumen-leap-high",
  "title": "鲸跃光轨",
  "subtitle": "LUMEN LEAP",
@@ -1703,5 +1703,70 @@
  "songId": "lumen-leap",
  "difficultyValue": 6.5,
  "jacket": "jacket-lumen-leap",
- "songOrder": 1
+ "songOrder": 1,
+ "stageEvents": [
+  {
+   "beat": 1.0,
+   "kind": "brightness",
+   "value": 1.12,
+   "text": "",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 16.0,
+   "kind": "background",
+   "value": 1.0,
+   "text": "ice",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 28.0,
+   "kind": "tilecolor",
+   "value": 1.0,
+   "text": "cyan",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 49.0,
+   "kind": "background",
+   "value": 1.0,
+   "text": "sunset",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 64.0,
+   "kind": "tilecolor",
+   "value": 1.0,
+   "text": "gold",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 96.0,
+   "kind": "brightness",
+   "value": 0.82,
+   "text": "",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 104.0,
+   "kind": "background",
+   "value": 1.0,
+   "text": "aurora",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 116.0,
+   "kind": "brightness",
+   "value": 1.28,
+   "text": "",
+   "durationBeats": 0.0
+  },
+  {
+   "beat": 128.0,
+   "kind": "tilecolor",
+   "value": 1.0,
+   "text": "rose",
+   "durationBeats": 0.0
+  }
+ ]
 }

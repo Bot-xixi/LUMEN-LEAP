@@ -221,6 +221,7 @@ namespace LumenLeap
             _rowStep = Chart.rowStepBeats;
             _spb = Chart.SecondsPerBeat;
             _runMul = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.5f, 3.0f);
+            ArtLib.ResetStageLook();
             _speed = Chart.RunSpeed * _runMul;
             _totalNotes = 0;
 
@@ -989,6 +990,7 @@ namespace LumenLeap
             // ---- timeline ----
             AdvanceClock(dt);
             _beat = _chartTime / _spb;
+            ApplyStageEvents();
             float judgeNow = _chartTime - _settings.OffsetSec;
             _z = Chart.ZOfBeat(_beat) * _runMul;
             UpdateTutorialCollapse();
@@ -2088,6 +2090,7 @@ namespace LumenLeap
 
         private void OnDestroy()
         {
+            ArtLib.ResetStageLook();
             // Cleanup any material instances we created for this run.
             if (_padArrowMat != null) Destroy(_padArrowMat);
             if (_finishBeamMat != null) Destroy(_finishBeamMat);
@@ -2095,6 +2098,26 @@ namespace LumenLeap
             if (_holdMatRed != null) Destroy(_holdMatRed);
             if (_holdCoreMat != null) Destroy(_holdCoreMat);
             if (_metronomeClip != null) Destroy(_metronomeClip);
+        }
+
+        /// <summary>v40: latest timeline cue of each kind wins; brightness is a sky/ambient exposure multiplier.</summary>
+        private void ApplyStageEvents()
+        {
+            float brightness = 1f;
+            string background = "", tileColour = "";
+            float bestBrightness = -1f, bestBackground = -1f, bestTile = -1f;
+            if (Chart.stageEvents != null)
+            {
+                for (int i = 0; i < Chart.stageEvents.Length; i++)
+                {
+                    var e = Chart.stageEvents[i];
+                    if (e == null || e.beat > _beat + 0.0001f) continue;
+                    if (e.kind == "brightness" && e.beat >= bestBrightness) { brightness = Mathf.Clamp(e.value, 0.25f, 2.2f); bestBrightness = e.beat; }
+                    else if (e.kind == "background" && e.beat >= bestBackground) { background = e.text ?? ""; bestBackground = e.beat; }
+                    else if (e.kind == "tilecolor" && e.beat >= bestTile) { tileColour = e.text ?? ""; bestTile = e.beat; }
+                }
+            }
+            ArtLib.ApplyStageLook(brightness, background, tileColour);
         }
     }
 }

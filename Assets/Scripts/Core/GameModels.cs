@@ -85,6 +85,17 @@ namespace LumenLeap
         public int easing = 0; // 0 linear, 1 slow->fast, 2 fast->slow, 3 ease-in-out
     }
 
+    /// <summary>v40: timeline stage cue — brightness, background palette or tile colour.</summary>
+    [Serializable]
+    public class StageEventData
+    {
+        public float beat;
+        public string kind = "brightness"; // brightness / background / tilecolor
+        public float value = 1f;
+        public string text = "";
+        public float durationBeats = 0f;
+    }
+
     [Serializable]
     public class HoldData
     {
@@ -132,6 +143,7 @@ namespace LumenLeap
         // v17: optional explicit slide-tile motion config (row/from/to/startBeat/endBeat)
         public SlideData[] slides = new SlideData[0];
         public TileEffectData[] tileEffects = new TileEffectData[0];
+        public StageEventData[] stageEvents = new StageEventData[0];
         public HoldData[] holds = new HoldData[0];
         public int format = 0;
         public int leftExtra = 0;
@@ -215,6 +227,7 @@ namespace LumenLeap
             if (pads == null) pads = new PadData[0];
             if (slides == null) slides = new SlideData[0];
             if (tileEffects == null) tileEffects = new TileEffectData[0];
+            if (stageEvents == null) stageEvents = new StageEventData[0];
             if (holds == null) holds = new HoldData[0];
             if (string.IsNullOrEmpty(colorHex)) colorHex = "#3EDCFF";
             if (string.IsNullOrEmpty(difficulty)) difficulty = "自定义";
