@@ -191,6 +191,28 @@ namespace LumenLeap
         public static void Forget(string name)
         {
             if (string.IsNullOrEmpty(name)) return;
+            Sprite oldSprite;
+            if (_sprites.TryGetValue(name, out oldSprite) && oldSprite != null)
+            {
+                int sid = oldSprite.GetInstanceID();
+                var deadKeys = new List<string>();
+                foreach (var kv in _roundedCoverCache)
+                    if (kv.Key.StartsWith(sid + "|", StringComparison.Ordinal)) deadKeys.Add(kv.Key);
+                for (int i = 0; i < deadKeys.Count; i++)
+                {
+                    Sprite rs;
+                    if (_roundedCoverCache.TryGetValue(deadKeys[i], out rs) && rs != null)
+                    {
+                        var rt = rs.texture;
+                        UnityEngine.Object.Destroy(rs);
+                        if (rt != null) UnityEngine.Object.Destroy(rt);
+                    }
+                    _roundedCoverCache.Remove(deadKeys[i]);
+                }
+                var ownedTex = oldSprite.texture;
+                UnityEngine.Object.Destroy(oldSprite);
+                if (ownedTex != null) UnityEngine.Object.Destroy(ownedTex);
+            }
             _sprites.Remove(name);
             _textures.Remove(name);
         }

@@ -304,5 +304,36 @@ namespace LumenLeap
             clip.SetData(data, 0);
             return clip;
         }
+
+        /// <summary>v42: metronome following a chart's piecewise BPM segments from startBeat.</summary>
+        public static AudioClip CreateClickTrack(ChartData chart, float startBeat, float beats, string name = "MetronomeMap")
+        {
+            if (chart == null) return CreateClickTrack(120f, beats, false, name);
+            int sr = 44100;
+            double origin = chart.SecondsAtBeat(startBeat);
+            double duration = Mathf.Max(0.05f, chart.SecondsAtBeat(startBeat + beats) - (float)origin);
+            int n = Mathf.Max(1, Mathf.CeilToInt((float)duration * sr));
+            var data = new float[n];
+            int firstBeat = Mathf.CeilToInt(startBeat - 0.0001f);
+            int lastBeat = Mathf.FloorToInt(startBeat + beats + 0.0001f);
+            for (int b = firstBeat; b <= lastBeat; b++)
+            {
+                int start = Mathf.RoundToInt((chart.SecondsAtBeat(b) - (float)origin) * sr);
+                if (start < 0 || start >= n) continue;
+                bool accent = ((b % 4) + 4) % 4 == 0;
+                float freq = accent ? 1080f : 780f;
+                float amp = accent ? 0.56f : 0.34f;
+                int len = Mathf.Min((int)(0.065f * sr), n - start);
+                for (int i = 0; i < len; i++)
+                {
+                    float t = i / (float)sr;
+                    float env = Mathf.Exp(-t * 68f) * Mathf.Min(1f, t * 1600f);
+                    data[start + i] += Mathf.Sin(2f * Mathf.PI * freq * t) * amp * env;
+                }
+            }
+            var clip = AudioClip.Create(name, n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
     }
 }

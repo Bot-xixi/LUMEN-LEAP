@@ -64,6 +64,7 @@ namespace LumenLeap
         private string _devV38QADir;
         private string _devV39QADir;
         private string _devV40QADir;
+        private string _devV42QADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -141,6 +142,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV40QADir)) { EnterMenu(); StartCoroutine(V40QARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV42QADir)) { EnterMenu(); StartCoroutine(V42QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
             Directory.CreateDirectory(SaveSystem.CustomAssetsDir); // visible local store for imported audio / cover files
@@ -192,6 +194,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v38qa=")) { _devV38QADir = a.Substring("--v38qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v39qa=")) { _devV39QADir = a.Substring("--v39qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v40qa=")) { _devV40QADir = a.Substring("--v40qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -584,12 +587,12 @@ namespace LumenLeap
             Ui.Hud.Refresh(Runner);
         }
 
-        public void StartEditorTest(ChartData chart, float startBeat)
+        public void StartEditorTest(ChartData chart, float startBeat, bool autoplay = false)
         {
             _playChart = chart.Clone();
             _playTest = true;
             _playStartBeat = startBeat;
-            StartGame(chart, true, startBeat, _autoPlay);
+            StartGame(chart, true, startBeat, autoplay || _autoPlay);
         }
 
         public void PauseGame()
@@ -1298,6 +1301,18 @@ namespace LumenLeap
             finally { try { if (Directory.Exists(atomRoot)) Directory.Delete(atomRoot, true); } catch { } }
             check(atomOk, "atomic file replacement commits complete new data and consumes the temp file");
 
+            var tempoProbe = new ChartData { bpm = 120f, sourceBpm = 120f, lengthBeats = 16f, rowStepBeats = 0.5f };
+            tempoProbe.bpmChanges = new[] { new BpmChangeData { beat = 4f, bpm = 60f }, new BpmChangeData { beat = 8f, bpm = 180f } };
+            tempoProbe.EnsureDefaults();
+            check(Mathf.Abs(tempoProbe.SecondsAtBeat(4f) - 2f) < 0.001f && Mathf.Abs(tempoProbe.TempoAtBeat(4f) - 60f) < 0.001f,
+                "segmented BPM: first tempo segment starts exactly on its change beat");
+            check(Mathf.Abs(tempoProbe.SecondsAtBeat(8f) - 6f) < 0.001f && Mathf.Abs(tempoProbe.SecondsAtBeat(16f) - (6f + 8f * 60f / 180f)) < 0.001f,
+                "segmented BPM: later segments accumulate their own seconds-per-beat");
+            check(Mathf.Abs(tempoProbe.BeatAtSeconds(tempoProbe.SecondsAtBeat(11.25f)) - 11.25f) < 0.001f,
+                "segmented BPM: beat/seconds inverse mapping round-trips across changes");
+            check(Mathf.Abs(new ChartData { bpm = 120f, lengthBeats = 8f }.PreviewDurationSec - 4f) < 0.001f,
+                "constant-BPM preview duration remains compatible");
+
             Debug.Log("[LumenLeap] SelfTest " + (fail == 0 ? "PASS" : "FAIL") + " " + pass + "/" + (pass + fail));
             Application.Quit(fail == 0 ? 0 : 1);
         }
@@ -1447,6 +1462,8 @@ namespace LumenLeap
             ChartData src = baseChart.Clone();
             src.id = "qa-package-src-" + tag; src.songId = src.id; src.title = "QA 谱面包往返"; src.artist = "QA"; src.difficulty = "QA测试"; src.songOrder = 9999;
             src.audioName = audioCopy; src.sourceBpm = src.bpm; src.jacket = coverCopy;
+            float qaSlowBpm = Mathf.Max(40f, src.bpm * 0.75f);
+            src.bpmChanges = new[] { new BpmChangeData { beat = 4f, bpm = qaSlowBpm }, new BpmChangeData { beat = 8f, bpm = src.bpm } };
             string pkg = Path.Combine(dir, "qa_roundtrip.llchart");
             string em; bool eOk = ChartPackage.Export(src, pkg, out em);
             Debug.Log("[LumenLeap] packageTest export ok=" + eOk + " msg=" + em + " bytes=" + (eOk && File.Exists(pkg) ? new FileInfo(pkg).Length : 0));
@@ -1457,6 +1474,7 @@ namespace LumenLeap
             {
                 bool info = imp.title == src.title && imp.artist == src.artist && imp.difficulty == src.difficulty &&
                             imp.notes.Length == src.notes.Length && imp.pads.Length == src.pads.Length && imp.holds.Length == src.holds.Length &&
+                            imp.bpmChanges != null && imp.bpmChanges.Length == 2 && Mathf.Abs(imp.bpmChanges[0].bpm - qaSlowBpm) < 0.001f &&
                             Mathf.Abs(imp.bpm - src.bpm) < 0.001f && imp.leftExtra == src.leftExtra && imp.rightExtra == src.rightExtra;
                 bool sameAudio = imp.audioName != audioCopy && File.Exists(imp.audioName) && new FileInfo(imp.audioName).Length == new FileInfo(audioCopy).Length;
                 bool sameCover = imp.jacket != coverCopy && File.Exists(imp.jacket) && new FileInfo(imp.jacket).Length == new FileInfo(coverCopy).Length;
@@ -1698,6 +1716,45 @@ namespace LumenLeap
             yield return Capture("v39_yellow_done");
             Debug.Log("[LumenLeap] v39qa complete state=" + State + " runner=" + (Runner != null));
             yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
+        /// <summary>--v42qa=&lt;dir&gt;: segmented BPM math/UI, built-in rounded cover and editor AutoPlay preview.</summary>
+        private IEnumerator V42QARoutine()
+        {
+            Directory.CreateDirectory(_devV42QADir);
+            _devShotsDir = _devV42QADir;
+            yield return new WaitForSecondsRealtime(1.2f);
+            var ch = SaveSystem.CreateBlankChart();
+            ch.id = "qa-v42"; ch.songId = ch.id; ch.title = "v42 QA"; ch.bpm = 120f; ch.sourceBpm = 120f; ch.lengthBeats = 16f;
+            ch.EnsureDefaults();
+            ch.notes = new[] {
+                new NoteData { beat = 8f, lane = ChartData.CenterLane, color = 0, height = 1.32f },
+                new NoteData { beat = 12f, lane = ChartData.CenterLane, color = 1, height = 1.32f }
+            };
+            EnterEditor(ch);
+            yield return new WaitForSecondsRealtime(0.45f);
+            _editor.DevV42SetTempo(8f, 180f);
+            yield return null;
+            Debug.Log("[LumenLeap] v42 tempo " + _editor.DevV42Probe());
+            var rs = ArtLib.RoundedCover(ArtLib.Spr("jacket-lumen-leap"), 18f, 380f);
+            Debug.Log("[LumenLeap] v42 builtinRounded=" + (rs != null && rs.name.EndsWith("_rounded")) + " name=" + (rs != null ? rs.name : "null"));
+            _editor.DevV42StartAutoPreview();
+            float wait = 0f; while (Runner != null && Runner.Beat < 8.2f && wait < 8f) { wait += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v42 preview state=" + State + " autoplay=" + (Runner != null && Runner.IsAutoplay) + " test=" + _playTest +
+                      " beat=" + (Runner != null ? Runner.Beat.ToString("0.000") : "-") + " perfect=" + (Runner != null ? Runner.PerfectCount : -1) +
+                      " elapsed=" + wait.ToString("0.00"));
+            wait = 0f; while (Runner != null && Runner.Beat < 12.2f && wait < 6f) { wait += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v42 previewDone beat=" + (Runner != null ? Runner.Beat.ToString("0.000") : "-") +
+                      " perfect=" + (Runner != null ? Runner.PerfectCount : -1) + " miss=" + (Runner != null ? Runner.MissCount : -1));
+            ReturnToEditor();
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v42 previewReturn state=" + State + " editor=" + (_editor != null));
+            _editor.DevV42SetTempo(8f, 180f);
+            _editor.DevV40OpenAdv(true);
+            yield return new WaitForSecondsRealtime(0.25f);
+            yield return Capture("v42_editor_tempo");
+            Debug.Log("[LumenLeap] v42qa complete");
             Application.Quit();
         }
 

@@ -1,6 +1,6 @@
 # 谱面格式 · ChartData JSON
 
-三首内置谱面位于 `Assets/Resources/Charts/*.json`。Unity 用 `JsonUtility.FromJson<ChartData>` 读取，浏览器试玩版用 `JSON.parse` 读取；两者字段完全一致。`Tools/generate_charts.py` 生成的 JSON 会被打包进 `Preview/charts.js`。
+三首内置谱面及其难度变体位于 `Assets/Resources/Charts/*.json`，由 Unity `JsonUtility.FromJson<ChartData>` 读取。浏览器 Preview 已删除；下文的 4 轨示例是 v1 历史格式，实际运行由 `ChartData.EnsureDefaults()` 升级到 11 槽格式。v39–v42 的当前扩展字段见本页末尾。
 
 ## 顶层字段
 
@@ -10,8 +10,9 @@
 | `title` / `subtitle` / `artist` | string | 显示用曲名、英文副题、作者/谱师 |
 | `difficulty` / `difficultyKey` / `colorHex` | string | 难度中文名、枚举 key（easy/normal/hard/custom）、主题色 |
 | `description` | string | 选曲卡片描述 |
-| `bpm` | number | 当前曲速；决定奔跑速度、判定时间与节拍器 |
-| `sourceBpm` | number | 音频原始曲速；`bpm != sourceBpm` 时试听/试玩改用节拍器（不自动伸缩音频） |
+| `bpm` | number | 第 0 拍基础曲速 |
+| `bpmChanges[]` | BpmChangeData[] | v42 分段速度：`{ beat, bpm }`，从该拍起生效直到下个变速点 |
+| `sourceBpm` | number | 音频对应曲速；当前会优先播放所附原曲，不因曲速变化回退节拍器 |
 | `lengthBeats` | number | 曲目长度（拍）；到达此拍即通关 |
 | `rowStepBeats` | number | 一“行”地砖对应的拍数，内置均为 `0.5` |
 | `jumpAirBeats` | number | 跳板腾空拍数，内置均为 `2.0` |
@@ -22,6 +23,11 @@
 | `rows[]` | RowData[] | 每行地砖数据，下标即行号 |
 | `notes[]` | NoteData[] | 光块数据 |
 | `pads[]` | PadData[] | 跳板数据 |
+| `yellowNotes[]` | YellowData[] | v39 黄色触击：`{ beat, x, height }`，x 为真实世界横坐标 |
+| `holds[]` | HoldData[] | 长短条：`{ beat, lane, color, lengthBeats, height }` |
+| `tileEffects[]` / `slides[]` | 动效配置 | v34/v17 地砖动效与平移砖 |
+| `stageEvents[]` | StageEventData[] | v40 演出事件：`brightness / background / tilecolor` |
+| `autoRoute[]` | AutoRoutePoint[] | 自动演示路点 |
 
 ### RowData
 
@@ -37,7 +43,7 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `beat` | number | 光块抵达时刻（拍），可与 0.25/0.125 拍对齐；内置谱面多为 0.5 或 0.25 拍 |
-| `lane` | int (0–3) | 轨道列；0=最左，3=最右 |
+| `lane` | int (0–10) | 当前扩展槽坐标；默认启用 3–7，中心为 5 |
 | `color` | int (0/1) | 0=蓝（左键/蓝刃），1=红（右键/红刃） |
 | `height` | number | 光块中心世界高度：地面 1.32，空中 2.45（由 `IsAirBeat(beat)` 决定） |
 
@@ -48,16 +54,18 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `beat` | number | 跳板所在行的起始拍（应为 `rowStepBeats` 的整数倍） |
-| `lane` | int (0–3) | 跳板所在的轨道列 |
+| `lane` | int (0–10) | 跳板所在的轨道槽 |
 
 ## 坐标与时间公式
 
 ```
 z(beat)            = beat * 2.0 / rowStepBeats          # rowStep=0.5 → z=4*beat
 rowOfBeat(beat)    = floor(beat / rowStepBeats)
-laneCenterX(lane)  = (lane - 1.5) * 2.0                # -3, -1, +1, +3
+laneCenterX(lane)  = (lane - 5) * 2.0                  # 11 槽中心为 -10..+10
 row center z       = row * 2.0 + 1.0
-runSpeed           = 2.0 / (rowStepBeats * 60 / bpm)    # rowStep=0.5 → bpm/15
+runSpeed           = 2.0 / (rowStepBeats * 60 / bpm)
+SecondsAtBeat(b)   = 对每个速度段累加 (段长拍数 * 60 / 段BPM)
+BeatAtSeconds(s)   = SecondsAtBeat 的分段线性逆函数
 SecondsPerBeat     = 60 / bpm
 ```
 

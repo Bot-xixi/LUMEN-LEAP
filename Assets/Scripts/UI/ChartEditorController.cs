@@ -127,8 +127,7 @@ namespace LumenLeap
         private InputField _musicOffsetField;
         private InputField _previewStartInput, _previewEndInput;
         private AudioClip _previewMetroClip;
-        private float _previewMetroBpm;
-        private int _previewMetroBeats;
+        private string _previewMetroSig = "";
 
         private float GridHeight => _visibleRows * _rowHeight;
         private int MinViewStart => Mathf.FloorToInt(FixedLineY / _rowHeight - (_visibleRows - 1) + 0.0001f);
@@ -197,6 +196,7 @@ namespace LumenLeap
             StopPreview(false, false);
             if (_root != null) { _root.gameObject.SetActive(false); Destroy(_root.gameObject); }
             if (_previewMetroClip != null) Destroy(_previewMetroClip);
+            if (_advWaveTexture != null) Destroy(_advWaveTexture);
         }
 
         public void HideForTest()
@@ -496,7 +496,8 @@ namespace LumenLeap
             Lbl(_rightPanel, "SecTest", "试 玩 与 测 试", 20, 408, 240, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             var routeBtn = Btn(_rightPanel, "AutoRouteBtn", "路线检查", 260, 406, 120, 30, CheckAutoRoute, BtnStyle.Secondary, 16);
             _routeBtnText = routeBtn.transform.Find("Label") != null ? routeBtn.transform.Find("Label").GetComponent<Text>() : null;
-            Btn(_rightPanel, "TestFromHere", "▶ 从当前位置试玩  F5", 18, 442, 364, 60, StartTestPlay, BtnStyle.Primary, 26);
+            Btn(_rightPanel, "TestFromHere", "▶ 从当前位置试玩  F5", 18, 442, 174, 60, StartTestPlay, BtnStyle.Primary, 20);
+            Btn(_rightPanel, "AutoPreview", "▶ 谱面预览（Auto）", 204, 442, 178, 60, StartAutoPreview, BtnStyle.Cyan, 20);
             Btn(_rightPanel, "TestFromStart", "从头试玩", 18, 514, 174, 46, () => { _playheadBeat = 0f; SetViewToPlayhead(); StartTestPlay(); }, BtnStyle.Secondary, 21);
             Btn(_rightPanel, "ResetCursor", "回到首拍", 204, 514, 178, 46, () => { _playheadBeat = 0f; StopPreview(false, false); SetViewToPlayhead(); UpdatePlayheadVisual(); }, BtnStyle.Ghost, 21);
             UiKit.Separator(_rightPanel, 18, 578, 364, new Color(0.26f, 0.36f, 0.62f, 0.4f));
@@ -962,7 +963,9 @@ namespace LumenLeap
         private bool ApplyYellowAt(int row, float beat, Vector2 local)
         {
             float x = YellowXFromLocal(local);
+            int lane = Mathf.Clamp(Mathf.RoundToInt(x / ChartData.LaneWidth + ChartData.CenterLane), 0, ChartData.MaxLanes - 1);
             bool found = YellowAt(beat, x) != null;
+            PushUndo();
             if (found) RemoveYellowAt(beat, x);
             if (found)
             {
@@ -970,7 +973,8 @@ namespace LumenLeap
                 AfterChartEdited("已移除第 " + beat.ToString("0.00") + " 拍 / X " + x.ToString("0.0") + " 的黄色音符。", Palette.Gold);
                 return true;
             }
-            PushUndo();
+            EnsureLaneActive(lane);
+            if (!_chart.IsAirBeat(beat)) EnsureTileSolid(row, lane);
             var list = new List<YellowData>(_chart.yellowNotes ?? new YellowData[0]);
             list.Add(new YellowData { beat = beat, x = x, height = _chart.NoteHeightForBeat(beat) });
             _chart.yellowNotes = list.ToArray();
@@ -1044,8 +1048,8 @@ namespace LumenLeap
             }
             if (_previewing && _previewUseMetro)
             {
-                float spb = Mathf.Max(0.05f, _chart.SecondsPerBeat);
-                float current = _previewMetroBeatAnchor + (Time.unscaledTime - _previewMetroTimeAnchor) * _previewSpeed / spb;
+                float current = _chart.BeatAtSeconds(_chart.SecondsAtBeat(_previewMetroBeatAnchor) +
+                    (Time.unscaledTime - _previewMetroTimeAnchor) * _previewSpeed);
                 _previewMetroBeatAnchor = current;
                 _previewMetroTimeAnchor = Time.unscaledTime;
             }
@@ -1183,7 +1187,7 @@ namespace LumenLeap
             int row = Mathf.Clamp(Mathf.FloorToInt(_playheadBeat / _chart.rowStepBeats + 0.0001f), 0, Mathf.Max(0, _chart.RowCount - 1));
             // v27: only beat number (rounded to integer) and audio time (mm:ss.ff, including music offset).
             int beatInt = Mathf.FloorToInt(row * _chart.rowStepBeats + 0.5f);
-            float audioSec = Mathf.Max(0f, _playheadBeat * _chart.SecondsPerBeat + _chart.musicOffsetMs * 0.001f);
+            float audioSec = Mathf.Max(0f, _chart.SecondsAtBeat(_playheadBeat) + _chart.musicOffsetMs * 0.001f);
             int centis = Mathf.RoundToInt(audioSec * 100f);
             string clock = (centis / 6000).ToString("00") + ":" + ((centis / 100) % 60).ToString("00") + "." + (centis % 100).ToString("00");
             _positionInfo.text = "第 " + beatInt + " 拍 · " + clock;
@@ -1618,7 +1622,21 @@ namespace LumenLeap
 
                 if (beatStart)
                 {
-                    var beatLbl = UiKit.TL(_gridVisuals, "BeatLbl", 4, y, RulerWidth - 12, rowH);
+                    // v42: put the beat number on the same slot centre as a note at that exact beat.
+                    float cellCh = rowH - 4f, noteCenter;
+                    if (_editMode == ChartEditMode.Notes && _noteDivisions > 4)
+                    {
+                        float slotH = NoteSlotHeight;
+                        float sz = Mathf.Clamp(slotH - 2f, 10f, 34f);
+                        noteCenter = 2f + Mathf.Clamp((slotH - sz) * 0.5f, 0f, Mathf.Max(0f, cellCh - sz)) + sz * 0.5f;
+                    }
+                    else
+                    {
+                        float sz = Mathf.Clamp(cellCh - 22f, 26f, 38f);
+                        noteCenter = 2f + Mathf.Clamp(cellCh * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, cellCh - sz)) + sz * 0.5f;
+                    }
+                    float labelH = Mathf.Min(30f, rowH);
+                    var beatLbl = UiKit.TL(_gridVisuals, "BeatLbl", 4, y + noteCenter - labelH * 0.5f, RulerWidth - 12, labelH);
                     UiKit.AddText(beatLbl, Mathf.RoundToInt(row * _chart.rowStepBeats).ToString(), 18, Palette.Text, TextAnchor.MiddleRight, FontStyle.Bold, false, ArtLib.FontNum);
                     var line = UiKit.TL(_gridVisuals, "BeatLine", 0, y, GridWidth, 2);
                     UiKit.AddImage(line, new Color(0.33f, 0.48f, 0.86f, 0.46f), false, false);
@@ -2060,12 +2078,17 @@ namespace LumenLeap
                 UpdatePlayheadVisual();
                 return;
             }
-            if (notesMode && _tool == 3 && RemoveYellowAt(exactBeat, YellowXFromLocal(local)))
+            if (notesMode && _tool == 3)
             {
-                _isDirty = true;
-                AfterChartEdited("已擦除第 " + exactBeat.ToString("0.00") + " 拍的黄色音符。", Palette.Muted);
-                UpdatePlayheadVisual();
-                return;
+                PushUndo();
+                if (RemoveYellowAt(exactBeat, YellowXFromLocal(local)))
+                {
+                    _isDirty = true;
+                    AfterChartEdited("已擦除第 " + exactBeat.ToString("0.00") + " 拍的黄色音符。", Palette.Muted);
+                    UpdatePlayheadVisual();
+                    return;
+                }
+                PopUndoIfUnchanged();
             }
             if (_editMode == ChartEditMode.Tiles && _tool == 5 && _chart.HasTile(row, lane))
             {
@@ -2105,15 +2128,24 @@ namespace LumenLeap
                     changed |= RemoveHoldsCoveringCell(r, l);
                 }
             }
+            if (_chart.yellowNotes != null)
+            {
+                float b0 = _chart.BeatOfRow(r0), b1 = _chart.BeatOfRow(r1 + 1);
+                float minX = ChartData.LaneCenterX(l0) - 1f, maxX = ChartData.LaneCenterX(l1) + 1f;
+                var yl = new List<YellowData>(_chart.yellowNotes);
+                int before = yl.Count;
+                yl.RemoveAll(y => y != null && y.beat >= b0 - 0.0001f && y.beat < b1 - 0.0001f && y.x >= minX - 0.0001f && y.x <= maxX + 0.0001f);
+                if (yl.Count != before) { _chart.yellowNotes = yl.ToArray(); changed = true; }
+            }
             if (changed)
             {
                 _isDirty = true;
-                AfterChartEdited("已批量清除选区（" + rows + " × " + cols + " = " + (rows * cols) + " 格）内的光块、跳板、长条或平移砖。选区保留，可继续换笔刷批量应用；Esc 取消。", Palette.Muted);
+                AfterChartEdited("已批量清除选区（" + rows + " × " + cols + " = " + (rows * cols) + " 格）内的光块、黄符、跳板、长条或平移砖。选区保留，可继续换笔刷批量应用；Esc 取消。", Palette.Muted);
             }
             else
             {
                 PopUndoIfUnchanged();
-                SetStatus("选区里没有可清除的光块、跳板、长条或平移砖。", Palette.Dim);
+                SetStatus("选区里没有可清除的光块、黄符、跳板、长条或平移砖。", Palette.Dim);
             }
         }
 
@@ -2125,6 +2157,22 @@ namespace LumenLeap
             int r0 = _selMinRow, r1 = _selMaxRow, l0 = _selMinLane, l1 = _selMaxLane;
             int rows = r1 - r0 + 1, cols = l1 - l0 + 1;
             PushUndo();
+            if (_tool == 12)
+            {
+                var yl = new List<YellowData>(_chart.yellowNotes ?? new YellowData[0]);
+                for (int r = r0; r <= r1; r++) for (int l = l0; l <= l1; l++)
+                {
+                    float beat = _chart.BeatOfRow(r), x = ChartData.LaneCenterX(l);
+                    yl.RemoveAll(y => y != null && Mathf.Abs(y.beat - beat) < 0.012f && Mathf.Abs(y.x - x) < 0.2f);
+                    EnsureLaneActive(l);
+                    if (!_chart.IsAirBeat(beat)) EnsureTileSolid(r, l);
+                    yl.Add(new YellowData { beat = beat, x = x, height = _chart.NoteHeightForBeat(beat) });
+                }
+                _chart.yellowNotes = yl.ToArray();
+                _isDirty = true;
+                AfterChartEdited("已在选区 " + rows + " × " + cols + " 格批量放置黄色音符。选区保留。", Palette.Gold);
+                return;
+            }
             _batchApplyingTool = true;
             try
             {
@@ -2558,7 +2606,7 @@ namespace LumenLeap
                 // with the new BPM instead of silently swapping to a metronome when BPM != sourceBpm.
                 AudioClip clip = _app.Audio.Clip(_chart.audioName);
                 float newLength = clip != null && clip.length > 0.05f
-                    ? clip.length * newBpm / 60f
+                    ? _chart.BeatAtSeconds(clip.length)
                     : _chart.lengthBeats * newBpm / Mathf.Max(1f, oldBpm);
                 float step = _chart.rowStepBeats;
                 newLength = Mathf.Round(newLength / step) * step;
@@ -2582,7 +2630,7 @@ namespace LumenLeap
             UpdatePlayheadVisual();
             UpdatePositionInfo();
             SetStatus("BPM 已设为 " + newBpm + "。" + (hasAudio
-                    ? "试听/试玩继续使用原曲，不再改用节拍器；已按 " + newBpm + " BPM 重算总拍数为 " + _chart.lengthBeats.ToString("0.#") + " 拍（约 " + (_chart.lengthBeats * 60f / newBpm).ToString("0.0") + " 秒）。已写音符的拍号位置不变。"
+                    ? "试听/试玩继续使用原曲；已按新速度图重算总拍数为 " + _chart.lengthBeats.ToString("0.#") + " 拍（约 " + _chart.PreviewDurationSec.ToString("0.0") + " 秒）。已写音符的拍号位置不变。"
                     : "尚未导入歌曲，试听/试玩使用 " + newBpm + " BPM 节拍器。"), Palette.Gold);
         }
 
@@ -2938,7 +2986,7 @@ namespace LumenLeap
             // Extend the chart to cover the full imported recording (never shrink existing authored notes).
             float oldPreviewDuration = _chart.PreviewDurationSec;
             bool previewWasFullSong = _chart.previewStartSec <= 0.001f && Mathf.Abs(_chart.previewEndSec - oldPreviewDuration) <= 0.15f;
-            float songBeats = clip.length * _chart.bpm / 60f;
+            float songBeats = _chart.BeatAtSeconds(clip.length);
             float rounded = Mathf.Max(_chart.rowStepBeats * 4f, Mathf.Round(songBeats / _chart.rowStepBeats) * _chart.rowStepBeats);
             if (rounded > _chart.lengthBeats) _chart.lengthBeats = rounded;
             if (previewWasFullSong) _chart.previewEndSec = _chart.PreviewDurationSec;
@@ -3265,9 +3313,8 @@ namespace LumenLeap
         {
             if (_previewing) return;
             ClearCellSelection();
-            float spb = _chart.SecondsPerBeat;
             float startBeat = Mathf.Clamp(Mathf.Round(_playheadBeat / _chart.rowStepBeats) * _chart.rowStepBeats, 0f, Mathf.Max(0f, _chart.lengthBeats - _chart.rowStepBeats));
-            if (_previewLoopAB) startBeat = Mathf.Clamp((_chart.previewStartSec - _chart.musicOffsetMs * 0.001f) / spb, 0f, _chart.lengthBeats);
+            if (_previewLoopAB) startBeat = _chart.BeatAtSeconds(_chart.previewStartSec - _chart.musicOffsetMs * 0.001f);
             _playheadBeat = startBeat;
             _previewStartBeat = startBeat;
             AudioClip songClip = null;
@@ -3284,27 +3331,28 @@ namespace LumenLeap
                 _previewAudio.volume = Mathf.Clamp01(_app.Settings.music) * 0.86f;
                 _previewAudio.pitch = _previewSpeed;
                 _previewAudio.Play();
-                float sec = startBeat * spb + _chart.musicOffsetMs * 0.001f;
+                float sec = _chart.SecondsAtBeat(startBeat) + _chart.musicOffsetMs * 0.001f;
                 sec = Mathf.Clamp(sec, 0f, Mathf.Max(0f, songClip.length - 0.15f));
                 if (sec > 0.01f) _previewAudio.time = sec;
             }
             else
             {
                 _previewUseMetro = true;
-                int metroBeats = 4;
-                if (_previewMetroClip == null || Mathf.Abs(_previewMetroBpm - _chart.bpm) > 0.01f || _previewMetroBeats != metroBeats)
+                string metroSig = _chart.TempoSignature() + "|" + _chart.lengthBeats.ToString("0.###");
+                if (_previewMetroClip == null || _previewMetroSig != metroSig)
                 {
                     if (_previewMetroClip != null) Destroy(_previewMetroClip);
-                    _previewMetroBpm = _chart.bpm;
-                    _previewMetroBeats = metroBeats;
-                    _previewMetroClip = AudioManager.CreateClickTrack(_chart.bpm, metroBeats, true, "EditorMetronome");
+                    _previewMetroSig = metroSig;
+                    _previewMetroClip = AudioManager.CreateClickTrack(_chart, 0f, _chart.lengthBeats, "EditorMetronome");
                 }
                 _previewAudio.Stop();
                 _previewAudio.clip = _previewMetroClip;
-                _previewAudio.loop = true;
+                _previewAudio.loop = false;
                 _previewAudio.volume = Mathf.Clamp01(_app.Settings.sfx) * _previewMetroVolume;
                 _previewAudio.pitch = _previewSpeed;
                 _previewAudio.Play();
+                float metroStart = _chart.SecondsAtBeat(startBeat);
+                if (metroStart > 0.001f) _previewAudio.time = Mathf.Min(metroStart, Mathf.Max(0f, _previewMetroClip.length - 0.02f));
                 _previewMetroBeatAnchor = startBeat;
                 _previewMetroTimeAnchor = Time.unscaledTime;
             }
@@ -3337,6 +3385,16 @@ namespace LumenLeap
 
         private void StartTestPlay()
         {
+            StartTestPlay(false);
+        }
+
+        private void StartAutoPreview()
+        {
+            StartTestPlay(true);
+        }
+
+        private void StartTestPlay(bool autoplay)
+        {
             StopPreview(false, false);
             int noteCount = (_chart.notes != null ? _chart.notes.Length : 0) + (_chart.holds != null ? _chart.holds.Length : 0) +
                             (_chart.yellowNotes != null ? _chart.yellowNotes.Length : 0);
@@ -3350,7 +3408,7 @@ namespace LumenLeap
             // If we start inside empty/void cells the runner chooses the nearest solid row; the editor cursor stays as-is.
             if (_isDirty) SaveChart(true);
             _app.Audio.PlaySfx("sfx_start", 0.6f);
-            _app.StartEditorTest(_chart, sb);
+            _app.StartEditorTest(_chart, sb, autoplay);
         }
 
         // ==================================================================
@@ -3365,12 +3423,12 @@ namespace LumenLeap
 
             if (_previewing)
             {
-                float spb = Mathf.Max(0.05f, _chart.SecondsPerBeat);
                 float beat;
                 bool ended = false;
                 if (_previewUseMetro)
                 {
-                    beat = _previewMetroBeatAnchor + (Time.unscaledTime - _previewMetroTimeAnchor) * _previewSpeed / spb;
+                    beat = _chart.BeatAtSeconds(_chart.SecondsAtBeat(_previewMetroBeatAnchor) +
+                        (Time.unscaledTime - _previewMetroTimeAnchor) * _previewSpeed);
                     if (beat >= _chart.lengthBeats) ended = true;
                 if (_previewAudio != null) _previewAudio.volume = Mathf.Clamp01(_app.Settings.sfx) * _previewMetroVolume;
                 }
@@ -3383,13 +3441,15 @@ namespace LumenLeap
                     }
                     else
                     {
-                        beat = (_previewAudio.time - _chart.musicOffsetMs * 0.001f) / spb;
+                        beat = _chart.BeatAtSeconds(_previewAudio.time - _chart.musicOffsetMs * 0.001f);
                         if (beat < 0f) beat = 0f;
                         if (_previewAudio.volume != Mathf.Clamp01(_app.Settings.music) * 0.86f)
                             _previewAudio.volume = Mathf.Clamp01(_app.Settings.music) * 0.86f;
                     }
                 }
                 beat = ApplyABLoopIfNeeded(beat);
+                if (ended && _previewUseMetro && _previewLoopAB && ABEndBeat >= _chart.lengthBeats - 0.01f && _previewStartBeat < _chart.lengthBeats - 0.01f)
+                    ended = false;
                 _playheadBeat = Mathf.Clamp(beat, 0f, _chart.lengthBeats);
                 // fixed blue character line + constant-speed fractional grid scroll
                 SetPreviewScroll(_playheadBeat);

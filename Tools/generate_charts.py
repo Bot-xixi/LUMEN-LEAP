@@ -818,6 +818,20 @@ def main():
     for name, fn in builders:
         print(f"Building chart: {name}")
         data = fn()
+        path = OUT / f"{data['id']}.json"
+        # Preserve editor-authored v39-v42 layers when regenerating the base note chart.
+        if path.exists():
+            try:
+                old = json.loads(path.read_text(encoding="utf-8-sig"))
+                for key in ("yellowNotes", "stageEvents", "bpmChanges"):
+                    if key in old:
+                        data[key] = old[key]
+                if "yellowNotes" in data:
+                    data["noteCount"] = len(data.get("notes", [])) + len(data.get("holds", [])) + len(data.get("yellowNotes", []))
+                if "stageEvents" in data:
+                    data["stageEvents"] = sorted(data["stageEvents"], key=lambda e: float(e.get("beat", 0.0)))
+            except Exception as exc:
+                print(f"  warning: could not preserve editor layers from {path.name}: {exc}")
         restored = protect_intended_path(data)
         print(f"  protected support tiles restored: {restored}")
         ok, _ = validate_chart(data)
@@ -827,7 +841,6 @@ def main():
             if n["beat"] >= data["lengthBeats"]:
                 print("  note beyond length", n)
                 all_ok = False
-        path = OUT / f"{data['id']}.json"
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"  wrote {path.name} ({path.stat().st_size} bytes) notes={len(data['notes'])} pads={len(data['pads'])}")
     if not all_ok:

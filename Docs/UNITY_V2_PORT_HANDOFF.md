@@ -472,3 +472,11 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 - DeepFish3D retries failed prewarm and PlayerAvatar falls back to the rear-view 2D body/blades in gameplay if the model fails. Owned runtime Materials/Sprites are destroyed in DeepFish3DModel/PlayerAvatar/Sword3D. LumenLeapBuild validates the GLB, 3D textures and 3D shaders.
 - Portability: removed `Assets/csc.rsp`; `Packages/manifest.json` directly declares `com.unity.modules.unitywebrequest` and `com.unity.modules.unitywebrequestaudio`. P now resumes from pause just like Escape.
 - QA flags: `--v38qa=<dir>` captures Complete+F and Failed+C results; `--packagetest` logs the guards; v37 QA doubles as 3D-missing fallback check when the built GLB is temporarily renamed. Selftest now covers outcome/grade separation, status colors, clip-cache replacement and atomic file replacement.
+
+## v42 追加（2026-12-23）
+
+- Tempo map: `ChartData.bpmChanges: BpmChangeData[]`; `NormalizeBpmChanges`, `TempoAtBeat`, `SecondsPerBeatAt`, `SecondsAtBeat`, `BeatAtSeconds`. All Runner timing and editor preview/wave/A-B/metronome paths use it. Advanced panel Card 6 edits base/segment BPM at the current playhead.
+- Editor preview: `StartAutoPreview` calls `GameApp.StartEditorTest(chart, beat, autoplay=true)`, preserving test/no-score/return-to-editor behavior while autoplay drives movement and hits.
+- Grid: integer beat labels are positioned at the actual note-icon slot centre for the active subdivision.
+- Robustness: readable built-in covers for RoundedCover and cache eviction; yellow reachability/tile/selection/undo/batch; advanced active-lane/support/atomic shift/flyin reverse; validator Floor rows + yellow checks; wave texture cleanup; metronome last-bar loop; generator preserves yellow/stage/BPM layers.
+- QA: selftest93/93; `player_v42_qa.log` verifies 120→180 tempo at beat8=4.000s and autoplay preview 2/2 perfect; package roundtrip includes bpmChanges; v39/v40 QA rerun passes.

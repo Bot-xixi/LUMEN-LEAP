@@ -37,6 +37,14 @@ namespace LumenLeap
         public float height; // world height of the crystal center, in meters
     }
 
+    /// <summary>v42: tempo change at an absolute beat; the new tempo holds until the next change.</summary>
+    [Serializable]
+    public class BpmChangeData
+    {
+        public float beat;
+        public float bpm;
+    }
+
     /// <summary>v39: yellow Drag-like touch note. It has no click judgement and may sit between two lanes.</summary>
     [Serializable]
     public class YellowData
@@ -134,6 +142,7 @@ namespace LumenLeap
         public float previewEndBeat = 0f;
         public int stars = 3;
         public int seed = 1;
+        public BpmChangeData[] bpmChanges = new BpmChangeData[0];
         public int noteCount;
         public int padCount;
         public RowData[] rows = new RowData[0];
@@ -209,7 +218,111 @@ namespace LumenLeap
         }
 
         /// <summary>v26: playable audio-time duration of this chart (seconds).</summary>
-        public float PreviewDurationSec => Mathf.Max(0.1f, lengthBeats * 60f / Mathf.Max(1f, bpm));
+        public float PreviewDurationSec => Mathf.Max(0.1f, SecondsAtBeat(lengthBeats));
+
+        /// <summary>v42: sort, de-duplicate and validate tempo changes. A change at beat 0 updates the base BPM.</summary>
+        public void NormalizeBpmChanges()
+        {
+            if (bpmChanges == null) { bpmChanges = new BpmChangeData[0]; return; }
+            var list = new List<BpmChangeData>();
+            for (int i = 0; i < bpmChanges.Length; i++)
+            {
+                var c = bpmChanges[i];
+                if (c == null || float.IsNaN(c.beat) || float.IsInfinity(c.beat) || float.IsNaN(c.bpm) || float.IsInfinity(c.bpm)) continue;
+                c.beat = Mathf.Max(0f, c.beat);
+                c.bpm = Mathf.Clamp(c.bpm, 20f, 400f);
+                if (c.beat <= 0.0005f)
+                {
+                    if (Mathf.Abs(sourceBpm - bpm) < 0.001f) sourceBpm = c.bpm;
+                    bpm = c.bpm; continue;
+                }
+                list.Add(c);
+            }
+            list.Sort((a, b) => a.beat.CompareTo(b.beat));
+            for (int i = list.Count - 1; i > 0; i--)
+                if (Mathf.Abs(list[i].beat - list[i - 1].beat) < 0.0005f) list.RemoveAt(i - 1);
+            bpmChanges = list.ToArray();
+        }
+
+        public int BpmChangeCount => bpmChanges != null ? bpmChanges.Length : 0;
+
+        /// <summary>Active tempo at an absolute chart beat.</summary>
+        public float TempoAtBeat(float beat)
+        {
+            float tempo = Mathf.Max(1f, bpm);
+            if (bpmChanges == null) return tempo;
+            for (int i = 0; i < bpmChanges.Length; i++)
+            {
+                var c = bpmChanges[i];
+                if (c == null) continue;
+                if (c.beat > beat + 0.0001f) break;
+                if (c.bpm > 1f) tempo = c.bpm;
+            }
+            return tempo;
+        }
+
+        public float SecondsPerBeatAt(float beat) => 60f / Mathf.Max(1f, TempoAtBeat(beat));
+
+        /// <summary>Absolute chart/audio time at a beat, piecewise-linear across tempo segments.</summary>
+        public float SecondsAtBeat(float beat)
+        {
+            if (beat <= 0f) return beat * 60f / Mathf.Max(1f, bpm);
+            double seconds = 0d;
+            float previousBeat = 0f, tempo = Mathf.Max(1f, bpm);
+            if (bpmChanges != null)
+            {
+                for (int i = 0; i < bpmChanges.Length; i++)
+                {
+                    var c = bpmChanges[i];
+                    if (c == null || c.bpm <= 1f) continue;
+                    if (c.beat >= beat)
+                    {
+                        seconds += (beat - previousBeat) * 60d / tempo;
+                        return (float)seconds;
+                    }
+                    seconds += (c.beat - previousBeat) * 60d / tempo;
+                    previousBeat = c.beat;
+                    tempo = c.bpm;
+                }
+            }
+            seconds += (beat - previousBeat) * 60d / tempo;
+            return (float)seconds;
+        }
+
+        /// <summary>Inverse of SecondsAtBeat; derives the playhead beat from the audio clock.</summary>
+        public float BeatAtSeconds(float seconds)
+        {
+            if (seconds <= 0f) return seconds * Mathf.Max(1f, bpm) / 60f;
+            double elapsed = 0d;
+            float previousBeat = 0f, tempo = Mathf.Max(1f, bpm);
+            if (bpmChanges != null)
+            {
+                for (int i = 0; i < bpmChanges.Length; i++)
+                {
+                    var c = bpmChanges[i];
+                    if (c == null || c.bpm <= 1f) continue;
+                    double segment = (c.beat - previousBeat) * 60d / tempo;
+                    if (elapsed + segment >= seconds)
+                        return previousBeat + (float)((seconds - elapsed) * tempo / 60d);
+                    elapsed += segment;
+                    previousBeat = c.beat;
+                    tempo = c.bpm;
+                }
+            }
+            return previousBeat + (float)((seconds - elapsed) * tempo / 60d);
+        }
+
+        public string TempoSignature()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(Mathf.RoundToInt(bpm * 1000f));
+            if (bpmChanges != null) for (int i = 0; i < bpmChanges.Length; i++)
+            {
+                var c = bpmChanges[i]; if (c == null) continue;
+                sb.Append('|').Append(Mathf.RoundToInt(c.beat * 1000f)).Append(':').Append(Mathf.RoundToInt(c.bpm * 1000f));
+            }
+            return sb.ToString();
+        }
 
         public void EnsureDefaults()
         {
@@ -220,6 +333,7 @@ namespace LumenLeap
             if (bpm <= 1f) bpm = 120f;
             if (sourceBpm <= 1f) sourceBpm = bpm;
             if (lengthBeats <= 1f) lengthBeats = 32f;
+            NormalizeBpmChanges();
             NormalizePreviewRange();
             if (rows == null) rows = new RowData[0];
             if (notes == null) notes = new NoteData[0];
@@ -301,7 +415,7 @@ namespace LumenLeap
             return copy;
         }
 
-        public float SecondsPerBeat => 60f / Mathf.Max(1f, bpm);
+        public float SecondsPerBeat => SecondsPerBeatAt(0f);
         public float RunSpeed => RowDepth / (rowStepBeats * SecondsPerBeat);
         public float ZOfBeat(float beat) => beat * RowDepth / rowStepBeats;
         public int RowCount => rows != null ? rows.Length : 0;

@@ -28,6 +28,7 @@ namespace LumenLeap
         private const int MaxTileEffects = 150000;
         private const int MaxSlides = 150000;
         private const int MaxAutoRoute = 500000;
+        private const int MaxBpmChanges = 10000;
         private const int MaxTextLength = 512;
         private const int MaxPathLength = 1024;
 
@@ -236,11 +237,18 @@ namespace LumenLeap
             if (TooLongPath(c.audioName) || TooLongPath(c.jacket)) { error = "资源路径过长"; return false; }
             if (!ValidPortableReference(c.audioName) || !ValidPortableReference(c.jacket)) { error = "资源引用包含不可移植的本机绝对路径"; return false; }
             if (Count(c.rows) > MaxRows || Count(c.notes) > MaxNotes || Count(c.yellowNotes) > MaxNotes || Count(c.stageEvents) > MaxNotes || Count(c.pads) > MaxPads || Count(c.holds) > MaxHolds ||
+                Count(c.bpmChanges) > MaxBpmChanges ||
                 Count(c.slides) > MaxSlides || Count(c.tileEffects) > MaxTileEffects || Count(c.autoRoute) > MaxAutoRoute)
             { error = "谱面数组超过安全数量上限"; return false; }
             double neededRows = Math.Ceiling(c.lengthBeats / c.rowStepBeats) + 12d;
             if (!Finite((float)Math.Min(double.MaxValue, neededRows)) || neededRows > MaxRows)
             { error = "总拍数与行步长需要超过 500000 行"; return false; }
+            if (c.bpmChanges != null) for (int i = 0; i < c.bpmChanges.Length; i++)
+            {
+                var bc = c.bpmChanges[i];
+                if (bc == null || !Finite(bc.beat) || !Finite(bc.bpm) || bc.beat < 0f || bc.beat > c.lengthBeats + 0.001f || bc.bpm < 40f || bc.bpm > 300f)
+                { error = "第 " + (i + 1) + " 个分段 BPM 含无效拍号或速度"; return false; }
+            }
 
             c.EnsureDefaults();
             float eps = 0.001f;
@@ -262,9 +270,11 @@ namespace LumenLeap
             for (int i = 0; i < c.yellowNotes.Length; i++)
             {
                 var y = c.yellowNotes[i];
+                float minReach = ChartData.LaneCenterX(c.LaneMin) - ChartData.LaneWidth * 1.15f;
+                float maxReach = ChartData.LaneCenterX(c.LaneMax) + ChartData.LaneWidth * 1.15f;
                 if (y == null || !Finite(y.beat) || !Finite(y.x) || !Finite(y.height) ||
-                    y.beat < -eps || y.beat > c.lengthBeats + eps || y.x < -ChartData.MaxLanes * ChartData.LaneWidth ||
-                    y.x > ChartData.MaxLanes * ChartData.LaneWidth || y.height < 0f || y.height > 20f)
+                    y.beat < -eps || y.beat > c.lengthBeats + eps || y.x < minReach - eps ||
+                    y.x > maxReach + eps || y.height < 0f || y.height > 20f)
                 { error = "第 " + (i + 1) + " 个黄色音符含无效拍号、横坐标或高度"; return false; }
             }
             for (int i = 0; i < c.stageEvents.Length; i++)

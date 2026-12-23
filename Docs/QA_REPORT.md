@@ -942,6 +942,14 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Fix: ArtLib.RoundedCover builds cached RGBA32 clipped sprite from source pixels (rounded-rect distance coverage, antialias) and UiKit.AddRoundedCover applies it with preserveAspect. Used on selected 380/r18, list thumb150/r24, loading320/r18, result420/r18. No source texture mutation; cache by sprite instance + radius + display size.
 - QA: v22shots pass (v22 menu, editor round-trip); screenshots unity_v41/v22_02_songselect_edit_button.png + crop_selected_jacket/crop_thumb show clean rounded corners inside frames. Build errors0 warnings0 size153.7MB.
 
+### 8.47 v42：分段 BPM / Auto 谱面预览 / v39–v41 复扫修复
+
+- `ChartData.bpmChanges` 与 `SecondsAtBeat / BeatAtSeconds / TempoAtBeat` 构成分段速度图；Runner 主时钟与所有 note/hold/yellow 判定目标时间、自动路线、生成节拍器、编辑器音乐试听/偏移/A-B/波形均使用该图。高级工具 Card 6 可在当前拍设置或删除分段 BPM。
+- 编辑器新增 `谱面预览（Auto）`：走 `StartEditorTest(..., autoplay=true)`，HUD/走位/击打全自动，不保存成绩，退出与结算回编辑器。
+- 拍号标签按整数拍音符的细分槽中心定位，不再是固定行中线；16/24 等分与默认模式的图标/数字中心对齐。
+- 复扫修复：内置 jacket/logo 导入改为 `isReadable=true`，实窗 `builtinRounded=True`；`ArtLib.Forget` 清圆角缓存；黄色音符自动扩轨/补砖、撤销/批量/选区清理接入；高级镜像补轨和支撑、平移全量预检、flyin 倒放转换；验证器 Floor 行号和黄符可达性；波形纹理销毁；末小节 A-B 循环；生成器保留编辑层。
+- QA logs: `player_v42_selftest.log` 93/93；`player_v42_qa.log` t0=0/t8=4/t16=6.667，预览第8拍 elapsed≈4.25 时 perfect=1，最终 perfect=2 miss=0，返回 ChartEditor；`player_v42_packagetest.log` 分段BPM往返；`player_v42_v39qa.log` 与 `player_v42_v40qa.log` 正常路径通过。Build errors=0 warnings=0 size153.7MB。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

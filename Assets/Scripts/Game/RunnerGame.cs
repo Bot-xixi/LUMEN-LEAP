@@ -45,7 +45,7 @@ namespace LumenLeap
             }
         }
         public float Progress => Mathf.Clamp01((Beat - _startBeat) / Mathf.Max(0.1f, _lengthBeats - _startBeat));
-        public float SecondsRemaining => Mathf.Max(0f, (_lengthBeats - Beat) * _spb);
+        public float SecondsRemaining => Mathf.Max(0f, Chart.SecondsAtBeat(_lengthBeats) - Chart.SecondsAtBeat(Beat));
         public float RunSpeed => _speed;
         public float PlayerX => _playerX;
         public float PlayerY => _playerY;
@@ -61,7 +61,7 @@ namespace LumenLeap
         // ---------- Configuration / clock ----------
         private GameApp _app;
         private SettingsData _settings;
-        private float _spb, _lengthBeats, _rowStep, _speed, _startBeat, _startSec;
+        private float _lengthBeats, _rowStep, _speed, _startBeat, _startSec;
         private float _musicOffsetSec;
         private float _runTime;     // seconds relative to _startBeat
         private float _chartTime;   // _startSec + _runTime
@@ -219,7 +219,6 @@ namespace LumenLeap
             IsAutoplay = autoplay;
             _lengthBeats = Chart.lengthBeats;
             _rowStep = Chart.rowStepBeats;
-            _spb = Chart.SecondsPerBeat;
             _runMul = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.5f, 3.0f);
             ArtLib.ResetStageLook();
             _speed = Chart.RunSpeed * _runMul;
@@ -259,7 +258,7 @@ namespace LumenLeap
             }
             _startBeat = Chart.BeatOfRow(startRow);
             _startBeat = Mathf.Clamp(_startBeat, 0f, Mathf.Max(0f, _lengthBeats - _rowStep));
-            _startSec = _startBeat * _spb;
+            _startSec = Chart.SecondsAtBeat(_startBeat);
             _beat = _startBeat;
             _padPrevBeat = _startBeat;
             _z = Chart.ZOfBeat(_startBeat) * _runMul;
@@ -415,7 +414,7 @@ namespace LumenLeap
             }
             if (clip == null)
             {
-                _metronomeClip = AudioManager.CreateClickTrack(Chart.bpm, Chart.lengthBeats + 4f, false, "MetronomeGame");
+                _metronomeClip = AudioManager.CreateClickTrack(Chart, 0f, Chart.lengthBeats + 4f, "MetronomeGame");
                 clip = _metronomeClip;
             }
             _music.clip = clip;
@@ -857,11 +856,9 @@ namespace LumenLeap
             if (chart == null) { error = "没有谱面"; return false; }
             var route = chart.autoRoute;
             if (route == null || route.Length == 0) { error = "没有自动路线"; return false; }
-            float spb = Mathf.Max(0.05f, chart.SecondsPerBeat);
             float rowStep = Mathf.Max(0.01f, chart.rowStepBeats);
             float speed = GameConstants.BaseMoveSpeed * 1.2f; // same fixed speed the autoplay uses
             float dt = 1f / 240f;
-            float beatStep = dt / spb;
             float x = 0f;
             int[] lanePref = { 5, 4, 6, 3, 7, 2, 8, 1, 9, 0, 10 };
             int row0 = chart.RowOfBeat(0f);
@@ -876,7 +873,7 @@ namespace LumenLeap
             int ti = 0;
             bool[] padsHit = new bool[chart.pads != null ? chart.pads.Length : 0];
             float length = Mathf.Max(rowStep, chart.lengthBeats);
-            for (float beat = 0f; beat <= length + 0.0001f; beat += beatStep)
+            for (float beat = 0f; beat <= length + 0.0001f; beat += dt * chart.TempoAtBeat(beat) / 60f)
             {
                 while (ti < route.Length && route[ti].beat < beat - 0.02f) ti++;
                 float desired = ti < route.Length ? LaneCenterX(route[ti].lane) : LaneCenterX(ChartData.CenterLane);
@@ -989,7 +986,7 @@ namespace LumenLeap
 
             // ---- timeline ----
             AdvanceClock(dt);
-            _beat = _chartTime / _spb;
+            _beat = Chart.BeatAtSeconds(_chartTime);
             ApplyStageEvents();
             float judgeNow = _chartTime - _settings.OffsetSec;
             _z = Chart.ZOfBeat(_beat) * _runMul;
@@ -1081,7 +1078,7 @@ namespace LumenLeap
                 {
                     var nv = _noteViews[i];
                     if (nv.state != 0) continue;
-                    float nt = nv.data.beat * _spb;
+                    float nt = Chart.SecondsAtBeat(nv.data.beat);
                     if (judgeNow >= nt - 0.006f && judgeNow <= nt + GameConstants.BadWindow + 0.012f)
                     {
                         if (nv.hold != null)
@@ -1136,7 +1133,7 @@ namespace LumenLeap
                 float dxh = Mathf.Abs(_playerX - LaneCenterX(hv.data.lane));
                 if (!down) FailHold();
                 else if (dxh > ChartData.LaneWidth * 0.5f + ChartData.LaneWidth / 3f + 0.0001f) FailHold();
-                else if (judgeNow >= _holdEndBeat * _spb - 0.001f) CompleteHold();
+                else if (judgeNow >= Chart.SecondsAtBeat(_holdEndBeat) - 0.001f) CompleteHold();
                 else if (_stageTime >= _holdNextSlash)
                 {
                     _holdNextSlash = _stageTime + 0.19f;
@@ -1179,7 +1176,7 @@ namespace LumenLeap
                     var nv = _noteViews[i];
                     if (nv.state == 0)
                     {
-                        float nt = nv.data.beat * _spb;
+                        float nt = Chart.SecondsAtBeat(nv.data.beat);
                         if (judgeNow > nt + GameConstants.BadWindow)
                         {
                             MissNote(nv);
@@ -1325,7 +1322,7 @@ namespace LumenLeap
             if (!airOk) return false;
             float dx = Mathf.Abs(_playerX - LaneCenterX(nv.data.lane));
             if (dx > ChartData.LaneWidth * 0.5f + ChartData.LaneWidth / 3f + 0.0001f) return false;
-            float dt = judgeNow - nv.data.beat * _spb;
+            float dt = judgeNow - Chart.SecondsAtBeat(nv.data.beat);
             float adt = Mathf.Abs(dt);
             bool wrong = nv.data.color != color;
             int ti = V2Tier(dx, adt, wrong);
@@ -1356,7 +1353,7 @@ namespace LumenLeap
             if (_offsetProbeActive && !_offsetProbeHit)
             {
                 // raw tap time vs the target beat (judgeNow already has the current offset subtracted; add it back)
-                _offsetProbeDeltaMs = Mathf.RoundToInt((judgeNow + _settings.OffsetSec - _offsetProbeBeat * _spb) * 1000f);
+                _offsetProbeDeltaMs = Mathf.RoundToInt((judgeNow + _settings.OffsetSec - Chart.SecondsAtBeat(_offsetProbeBeat)) * 1000f);
                 _offsetProbeHit = true;
                 if (GameApp.DevDiag) Debug.Log("[LumenLeap] offsetProbe rawDelta=" + _offsetProbeDeltaMs + "ms");
             }
@@ -1483,7 +1480,7 @@ namespace LumenLeap
             {
                 var yv = _yellowViews[i];
                 if (yv.state != 0) continue;
-                float nt = yv.data.beat * _spb;
+                float nt = Chart.SecondsAtBeat(yv.data.beat);
                 if (judgeNow < nt - 0.06f) continue;
                 bool touching = IsAutoplay || Mathf.Abs(_playerX - yv.data.x) <= 1.15f;
                 if (touching && judgeNow <= nt + GameConstants.BadWindow)
@@ -1759,7 +1756,7 @@ namespace LumenLeap
             }
             else if (fx.kind == "flyup" || fx.kind == "fall")
             {
-                float sec = Mathf.Max(0f, (_beat - start) * _spb);
+                float sec = Mathf.Max(0f, Chart.SecondsAtBeat(_beat) - Chart.SecondsAtBeat(start));
                 Vector3 dir = TileFxDirection(fx.direction);
                 pos = t.basePos + dir * (Mathf.Max(0.1f, fx.speed) * sec);
                 if (fx.posture == 1) rot = Quaternion.AngleAxis(sec * 220f, Vector3.right);
@@ -1770,7 +1767,7 @@ namespace LumenLeap
                 Vector3 a = new Vector3(fx.startX, fx.startY, fx.startZ);
                 float dist = a.magnitude;
                 float dur = Mathf.Max(0.05f, dist / Mathf.Max(0.1f, fx.speed));
-                float sec = (_beat - start) * _spb;
+                float sec = Chart.SecondsAtBeat(_beat) - Chart.SecondsAtBeat(start);
                 if (sec < 0f || dist < 0.01f) show = false;
                 else
                 {

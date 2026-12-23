@@ -37,6 +37,9 @@ namespace LumenLeap
         private string _advWaveSig = "";
         private Text _advLog, _advClipText, _advSnapText, _advMetroText, _advABText, _advEventInfo, _advWaveInfo, _advKindText, _advBatchInfo;
         private InputField _advTargetInput, _advShiftInput, _advRepeatInput, _advGapInput, _advValueInput, _advNameInput, _advDurInput;
+        private InputField _advBpmInput;
+        private float _advBpmValue = 120f;
+        private Text _advBpmInfo;
 
         private static string Inv(float v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
 
@@ -145,6 +148,17 @@ namespace LumenLeap
             Btn(_advCard4, "BatchClear", "清除选区动效", 462, 262, 238, 36, ClearSelectedTileFxBatch, BtnStyle.Ghost, 15);
             _advBatchInfo = Lbl(_advCard4, "BatchInfo", "批量动效只作用于已启用地砖的格子；随机偏移会轻微抖动 XYZ 与速度。", 12, 304, 688, 50, 13, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
+            _advCard4.name = "AdvCardTools";
+            var bpmCard = AdvCard(740, 788, 364, 136, "⑥ 分段 BPM（当前定位拍）");
+            _advBpmInfo = Lbl(bpmCard, "BpmInfo", "", 12, 36, 340, 28, 13, Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, true);
+            _advBpmInput = UiKit.MakeInput(bpmCard, "AdvBpmInput", 0, 1, 0, 1, 12, -70, 104, 32, "120", raw =>
+            {
+                float v; if (float.TryParse((raw ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v)) _advBpmValue = Mathf.Clamp(v, 40f, 300f);
+            }, 17);
+            Btn(bpmCard, "AdvBpmSet", "设为段落 BPM", 122, 70, 136, 32, SetTempoAtPlayhead, BtnStyle.Primary, 15);
+            Btn(bpmCard, "AdvBpmDel", "删除此处", 264, 70, 88, 32, DeleteTempoAtPlayhead, BtnStyle.Ghost, 14);
+            Lbl(bpmCard, "BpmHint", "第 0 拍修改基础 BPM；其它拍写入变速点。", 12, 108, 340, 20, 12, Palette.Dim);
+
             _advPanel.gameObject.SetActive(false);
             UpdateAdvTexts();
         }
@@ -157,6 +171,8 @@ namespace LumenLeap
             {
                 _advTargetBeat = Mathf.Round(_playheadBeat);
                 if (_advTargetInput != null) _advTargetInput.SetTextWithoutNotify(_advTargetBeat.ToString("0.###", CultureInfo.InvariantCulture));
+                _advBpmValue = Mathf.Clamp(_chart.TempoAtBeat(_playheadBeat), 40f, 300f);
+                if (_advBpmInput != null) _advBpmInput.SetTextWithoutNotify(Mathf.RoundToInt(_advBpmValue).ToString(CultureInfo.InvariantCulture));
                 RefreshAdvancedPanel();
             }
             else
@@ -180,6 +196,7 @@ namespace LumenLeap
         private void UpdateAdvTexts()
         {
             if (_advClipText != null) _advClipText.text = SelectionSummary();
+            if (_advBpmInfo != null) _advBpmInfo.text = "定位 " + _playheadBeat.ToString("0.###") + " 拍 · 当前 " + _chart.TempoAtBeat(_playheadBeat).ToString("0.#") + " BPM · 共 " + (_chart.BpmChangeCount + 1) + " 个速度段";
             if (_advSnapText != null) _advSnapText.text = "吸附模式：" + (_snapMode == 0 ? "等分网格" : _snapMode == 1 ? "上一音符" : "关闭（自由拍）") + "（点击切换）";
             if (_advABText != null) _advABText.text = "A-B 循环：" + (_previewLoopAB ? "开" : "关") + "  A " + _chart.previewStartSec.ToString("0.00") + "s / B " + _chart.previewEndSec.ToString("0.00") + "s";
             if (_advMetroText != null) _advMetroText.text = Mathf.RoundToInt(_previewMetroVolume * 100f) + "%";
@@ -266,37 +283,57 @@ namespace LumenLeap
             if (c.notes.Length > 0)
             {
                 var l = new List<NoteData>(_chart.notes ?? new NoteData[0]);
-                foreach (var n in c.notes) { float b = n.beat + delta; if (b < -0.0001f || b > len + 0.0001f) continue; l.Add(new NoteData { beat = b, lane = n.lane, color = n.color, height = n.height }); added++; }
+                foreach (var n in c.notes) { float b = n.beat + delta; if (b < -0.0001f || b > len + 0.0001f) continue; EnsureLaneActive(n.lane); if (n.height < 1.9f && !_chart.IsAirBeat(b)) EnsureTileSolid(_chart.RowOfBeat(b), n.lane); l.Add(new NoteData { beat = b, lane = n.lane, color = n.color, height = n.height }); added++; }
                 _chart.notes = l.ToArray();
             }
             if (c.yellow.Length > 0)
             {
                 var l = new List<YellowData>(_chart.yellowNotes ?? new YellowData[0]);
-                foreach (var y in c.yellow) { float b = y.beat + delta; if (b < -0.0001f || b > len + 0.0001f) continue; l.Add(new YellowData { beat = b, x = y.x, height = y.height }); added++; }
+                foreach (var y in c.yellow)
+                {
+                    float b = y.beat + delta; if (b < -0.0001f || b > len + 0.0001f) continue;
+                    int lane = Mathf.Clamp(Mathf.RoundToInt(y.x / ChartData.LaneWidth + ChartData.CenterLane), 0, ChartData.MaxLanes - 1);
+                    EnsureLaneActive(lane);
+                    if (!_chart.IsAirBeat(b)) EnsureTileSolid(_chart.RowOfBeat(b), lane);
+                    l.Add(new YellowData { beat = b, x = y.x, height = y.height }); added++;
+                }
                 _chart.yellowNotes = l.ToArray();
             }
             if (c.holds.Length > 0)
             {
                 var l = new List<HoldData>(_chart.holds ?? new HoldData[0]);
-                foreach (var h in c.holds) { float b = h.beat + delta; if (b < -0.0001f || b + h.lengthBeats > len + 0.0001f) continue; l.Add(new HoldData { beat = b, lane = h.lane, color = h.color, lengthBeats = h.lengthBeats, height = h.height }); added++; }
+                foreach (var h in c.holds)
+                {
+                    float b = h.beat + delta; if (b < -0.0001f || b + h.lengthBeats > len + 0.0001f) continue;
+                    EnsureLaneActive(h.lane);
+                    int hr0 = _chart.RowOfBeat(b), hr1 = _chart.RowOfBeat(b + h.lengthBeats - 0.0001f);
+                    for (int hr = hr0; hr <= hr1; hr++) EnsureTileSolid(hr, h.lane);
+                    l.Add(new HoldData { beat = b, lane = h.lane, color = h.color, lengthBeats = h.lengthBeats, height = h.height }); added++;
+                }
                 _chart.holds = l.ToArray();
             }
             if (c.pads.Length > 0)
             {
                 var l = new List<PadData>(_chart.pads ?? new PadData[0]);
-                foreach (var p in c.pads) { float b = p.beat + delta; if (b < -0.0001f || b > len + 0.0001f) continue; l.Add(new PadData { beat = b, lane = p.lane, airBeats = p.airBeats }); added++; }
+                foreach (var p in c.pads)
+                {
+                    float b = p.beat + delta; if (b < -0.0001f || b > len + 0.0001f) continue;
+                    EnsureLaneActive(p.lane); EnsureTileSolid(_chart.RowOfBeat(b), p.lane);
+                    EnsureTileSolid(_chart.RowOfBeat(b + _chart.PadAirBeats(p)), p.lane);
+                    l.Add(new PadData { beat = b, lane = p.lane, airBeats = p.airBeats }); added++;
+                }
                 _chart.pads = l.ToArray();
             }
             if (c.slides.Length > 0)
             {
                 var l = new List<SlideData>(_chart.slides ?? new SlideData[0]);
-                foreach (var s in c.slides) { float a = s.startBeat + delta, b = s.endBeat + delta; if (a < -0.0001f || b > len + 0.0001f) continue; l.Add(new SlideData { row = s.row, fromLane = s.fromLane, toLane = s.toLane, startBeat = a, endBeat = b }); added++; }
+                foreach (var s in c.slides) { float a = s.startBeat + delta, b = s.endBeat + delta; if (a < -0.0001f || b > len + 0.0001f) continue; EnsureLaneActive(s.fromLane); EnsureLaneActive(s.toLane); EnsureTileSolid(s.row, s.fromLane); EnsureTileSolid(s.row, s.toLane); l.Add(new SlideData { row = s.row, fromLane = s.fromLane, toLane = s.toLane, startBeat = a, endBeat = b }); added++; }
                 _chart.slides = l.ToArray();
             }
             if (c.tileFx.Length > 0)
             {
                 var l = new List<TileEffectData>(_chart.tileEffects ?? new TileEffectData[0]);
-                foreach (var e in c.tileFx) { var q = CloneFx(e); q.startBeat += delta; q.endBeat += delta; if (q.startBeat < -0.0001f || q.endBeat > len + 0.0001f) continue; l.Add(q); added++; }
+                foreach (var e in c.tileFx) { var q = CloneFx(e); q.startBeat += delta; q.endBeat += delta; if (q.startBeat < -0.0001f || q.endBeat > len + 0.0001f) continue; EnsureLaneActive(q.lane); EnsureTileSolid(q.row, q.lane); l.Add(q); added++; }
                 _chart.tileEffects = l.ToArray();
             }
             if (c.stageEvents.Length > 0)
@@ -339,10 +376,96 @@ namespace LumenLeap
             var c = CaptureSelection();
             if (c.startBeat + delta < -0.0001f || c.endBeat + delta > _chart.lengthBeats + 0.0001f)
             { SetStatus("平移超出曲长（选区拍 " + c.startBeat.ToString("0.###") + "–" + c.endBeat.ToString("0.###") + "，位移 " + delta.ToString("0.###") + "）。", Palette.Red); return; }
+            if (!CanApplyWholeClip(c, delta))
+            { SetStatus("平移后至少一个长条、平移砖或地砖动效会超出曲长；本次未修改谱面。", Palette.Red); return; }
             int r0 = _selMinRow, r1 = _selMaxRow, l0 = _selMinLane, l1 = _selMaxLane;
             PushUndo(); EraseSelectionGeometry(r0, r1, l0, l1); int added = ApplyClip(c, delta);
             _isDirty = true; ClearCellSelection();
             AfterChartEdited("选区已整体平移 " + (delta >= 0 ? "+" : "") + delta.ToString("0.###") + " 拍，移动 " + added + " 个物件。", Palette.Cyan);
+        }
+
+        private bool CanApplyWholeClip(ChartClip c, float delta)
+        {
+            float len = _chart.lengthBeats;
+            foreach (var n in c.notes) { float b = n.beat + delta; if (b < -0.0001f || b > len + 0.0001f) return false; }
+            foreach (var y in c.yellow) { float b = y.beat + delta; if (b < -0.0001f || b > len + 0.0001f) return false; }
+            foreach (var h in c.holds) { float b = h.beat + delta; if (b < -0.0001f || b + h.lengthBeats > len + 0.0001f) return false; }
+            foreach (var p in c.pads) { float b = p.beat + delta; if (b < -0.0001f || b > len + 0.0001f) return false; }
+            foreach (var s in c.slides) { float a = s.startBeat + delta, b = s.endBeat + delta; if (a < -0.0001f || b > len + 0.0001f) return false; }
+            foreach (var e in c.tileFx) { float a = e.startBeat + delta, b = e.endBeat + delta; if (a < -0.0001f || b > len + 0.0001f) return false; }
+            foreach (var e in c.stageEvents) { float b = e.beat + delta; if (b < -0.0001f || b > len + 0.0001f) return false; }
+            return true;
+        }
+
+        private void SetTempoAtPlayhead()
+        {
+            StopPreview(false, false);
+            float beat = Mathf.Round(_playheadBeat * 1000f) / 1000f;
+            float bpm = Mathf.Clamp(Mathf.Round(_advBpmValue), 40f, 300f);
+            float oldDuration = _chart.PreviewDurationSec;
+            bool previewWasFull = _chart.previewStartSec <= 0.001f && Mathf.Abs(_chart.previewEndSec - oldDuration) <= 0.15f;
+            PushUndo();
+            if (beat <= 0.0005f)
+            {
+                _chart.bpm = bpm; _chart.sourceBpm = bpm;
+            }
+            else
+            {
+                var list = new List<BpmChangeData>(_chart.bpmChanges ?? new BpmChangeData[0]);
+                var hit = list.Find(c => c != null && Mathf.Abs(c.beat - beat) < 0.0005f);
+                if (hit != null) hit.bpm = bpm;
+                else list.Add(new BpmChangeData { beat = beat, bpm = bpm });
+                _chart.bpmChanges = list.ToArray();
+                _chart.NormalizeBpmChanges();
+            }
+            if (!string.IsNullOrEmpty(_chart.audioName))
+            {
+                var clip = _app.Audio.Clip(_chart.audioName);
+                if (clip != null && clip.length > 0.05f)
+                {
+                    float step = _chart.rowStepBeats;
+                    float newLen = Mathf.Round(_chart.BeatAtSeconds(clip.length) / step) * step;
+                    float authored = HighestAuthoredBeat();
+                    if (authored > 0f) newLen = Mathf.Max(newLen, Mathf.Ceil((authored + step * 4f) / step) * step);
+                    _chart.lengthBeats = Mathf.Max(step * 4f, newLen);
+                }
+            }
+            if (previewWasFull) _chart.previewEndSec = _chart.PreviewDurationSec;
+            _chart.NormalizePreviewRange(); _chart.EnsureRowBuffer();
+            _isDirty = true; _playheadBeat = Mathf.Clamp(_playheadBeat, 0f, MaxPlayheadBeat);
+            RefreshHeaderFields(); SnapScrollToPlayhead(); RedrawGrid(); UpdatePlayheadVisual(); UpdatePositionInfo(); RefreshAdvancedPanel();
+            SetStatus("已在第 " + beat.ToString("0.###") + " 拍设置 " + bpm.ToString("0") + " BPM；全曲现为 " + (_chart.BpmChangeCount + 1) + " 个速度段。", Palette.Cyan);
+        }
+
+        private void DeleteTempoAtPlayhead()
+        {
+            float beat = Mathf.Round(_playheadBeat * 1000f) / 1000f;
+            if (beat <= 0.0005f) { SetStatus("第 0 拍是基础 BPM，用顶部 −/+ 修改，不能删除。", Palette.Gold); return; }
+            int removed = (_chart.bpmChanges != null ? _chart.bpmChanges.Length : 0) -
+                          new List<BpmChangeData>(_chart.bpmChanges ?? new BpmChangeData[0]).FindAll(c => c == null || Mathf.Abs(c.beat - beat) >= 0.0005f).Count;
+            if (removed <= 0) { SetStatus("当前定位拍没有可删除的变速点。", Palette.Muted); return; }
+            var old = _chart.PreviewDurationSec;
+            bool previewWasFull = _chart.previewStartSec <= 0.001f && Mathf.Abs(_chart.previewEndSec - old) <= 0.15f;
+            PushUndo();
+            var list = new List<BpmChangeData>(_chart.bpmChanges);
+            list.RemoveAll(c => c != null && Mathf.Abs(c.beat - beat) < 0.0005f);
+            _chart.bpmChanges = list.ToArray(); _chart.NormalizeBpmChanges();
+            if (!string.IsNullOrEmpty(_chart.audioName))
+            {
+                var clip = _app.Audio.Clip(_chart.audioName);
+                if (clip != null && clip.length > 0.05f)
+                {
+                    float step = _chart.rowStepBeats;
+                    float newLen = Mathf.Round(_chart.BeatAtSeconds(clip.length) / step) * step;
+                    float authored = HighestAuthoredBeat();
+                    if (authored > 0f) newLen = Mathf.Max(newLen, Mathf.Ceil((authored + step * 4f) / step) * step);
+                    _chart.lengthBeats = Mathf.Max(step * 4f, newLen); _chart.EnsureRowBuffer();
+                }
+            }
+            if (previewWasFull) _chart.previewEndSec = _chart.PreviewDurationSec;
+            _chart.NormalizePreviewRange(); _isDirty = true;
+            RefreshHeaderFields(); RedrawGrid(); UpdateAdvTexts(); RefreshAdvancedPanel();
+            SetStatus("已删除第 " + beat.ToString("0.###") + " 拍的变速点。", Palette.Muted);
         }
 
         private void RepeatSelectionByReported() { RepeatSelection(_advRepeatGap, _advRepeatCount); }
@@ -407,23 +530,23 @@ namespace LumenLeap
             SetStatus(_previewLoopAB ? "A-B 循环已开启：试听到达 B 秒会跳回 A 秒。" : "A-B 循环已关闭。", Palette.Cyan);
         }
 
-        private float ABStartBeat => Mathf.Max(0f, (_chart.previewStartSec - _chart.musicOffsetMs * 0.001f) / _chart.SecondsPerBeat);
-        private float ABEndBeat => Mathf.Clamp((_chart.previewEndSec - _chart.musicOffsetMs * 0.001f) / _chart.SecondsPerBeat, 0f, _chart.lengthBeats);
+        private float ABStartBeat => Mathf.Max(0f, _chart.BeatAtSeconds(_chart.previewStartSec - _chart.musicOffsetMs * 0.001f));
+        private float ABEndBeat => Mathf.Clamp(_chart.BeatAtSeconds(_chart.previewEndSec - _chart.musicOffsetMs * 0.001f), 0f, _chart.lengthBeats);
 
         private void SetABPoint(bool start)
         {
-            float spb = _chart.SecondsPerBeat;
-            float sec = _playheadBeat * spb + _chart.musicOffsetMs * 0.001f;
+            float sec = _chart.SecondsAtBeat(_playheadBeat) + _chart.musicOffsetMs * 0.001f;
+            float fourBeats = Mathf.Max(0.05f, _chart.SecondsAtBeat(_playheadBeat + 4f) - _chart.SecondsAtBeat(_playheadBeat));
             float dur = _chart.PreviewDurationSec;
             if (start)
             {
                 _chart.previewStartSec = Mathf.Clamp(sec, 0f, dur - 0.1f);
-                if (_chart.previewEndSec <= _chart.previewStartSec + 0.05f) _chart.previewEndSec = Mathf.Min(dur, _chart.previewStartSec + 4f * spb);
+                if (_chart.previewEndSec <= _chart.previewStartSec + 0.05f) _chart.previewEndSec = Mathf.Min(dur, _chart.previewStartSec + fourBeats);
             }
             else
             {
                 _chart.previewEndSec = Mathf.Clamp(sec, _chart.previewStartSec + 0.1f, dur);
-                if (_chart.previewEndSec <= _chart.previewStartSec + 0.05f) _chart.previewStartSec = Mathf.Max(0f, _chart.previewEndSec - 4f * spb);
+                if (_chart.previewEndSec <= _chart.previewStartSec + 0.05f) _chart.previewStartSec = Mathf.Max(0f, _chart.previewEndSec - fourBeats);
             }
             _chart.NormalizePreviewRange(); _isDirty = true;
             RefreshPreviewSettingsUI(); UpdateAdvTexts();
@@ -432,11 +555,10 @@ namespace LumenLeap
 
         private void PlayCurrentBar()
         {
-            float spb = _chart.SecondsPerBeat;
             float bar0 = Mathf.Floor(_playheadBeat / 4f) * 4f, bar1 = Mathf.Min(_chart.lengthBeats, bar0 + 4f);
             if (bar1 <= bar0 + 0.05f) return;
-            _chart.previewStartSec = Mathf.Clamp(bar0 * spb + _chart.musicOffsetMs * 0.001f, 0f, Mathf.Max(0f, _chart.PreviewDurationSec - 0.1f));
-            _chart.previewEndSec = Mathf.Clamp(bar1 * spb + _chart.musicOffsetMs * 0.001f, _chart.previewStartSec + 0.1f, _chart.PreviewDurationSec);
+            _chart.previewStartSec = Mathf.Clamp(_chart.SecondsAtBeat(bar0) + _chart.musicOffsetMs * 0.001f, 0f, Mathf.Max(0f, _chart.PreviewDurationSec - 0.1f));
+            _chart.previewEndSec = Mathf.Clamp(_chart.SecondsAtBeat(bar1) + _chart.musicOffsetMs * 0.001f, _chart.previewStartSec + 0.1f, _chart.PreviewDurationSec);
             _chart.NormalizePreviewRange();
             _previewLoopAB = true; _playheadBeat = bar0; _isDirty = true;
             RefreshPreviewSettingsUI(); UpdateAdvTexts();
@@ -450,12 +572,16 @@ namespace LumenLeap
             if (!_previewLoopAB) return beat;
             float endBeat = ABEndBeat;
             if (beat < endBeat) return beat;
-            float spb = _chart.SecondsPerBeat;
             float startBeat = ABStartBeat;
             _previewStartBeat = startBeat;
             if (_previewUseMetro)
             {
                 _previewMetroBeatAnchor = startBeat; _previewMetroTimeAnchor = Time.unscaledTime;
+                if (_previewAudio != null && _previewAudio.clip != null)
+                {
+                    _previewAudio.time = Mathf.Clamp(_chart.SecondsAtBeat(startBeat), 0f, Mathf.Max(0f, _previewAudio.clip.length - 0.02f));
+                    if (!_previewAudio.isPlaying) _previewAudio.Play();
+                }
             }
             else if (_previewAudio != null && _previewAudio.clip != null)
             {
@@ -572,7 +698,12 @@ namespace LumenLeap
                 if (e == null || e.row < _selMinRow || e.row > _selMaxRow || e.lane < _selMinLane || e.lane > _selMaxLane) continue;
                 float a = b0 + b1 - e.endBeat, b = b0 + b1 - e.startBeat;
                 e.startBeat = Mathf.Max(b0, Mathf.Min(a, b)); e.endBeat = Mathf.Min(b1, Mathf.Max(a, b));
-                if (e.kind == "move" || e.kind == "flyin")
+                if (e.kind == "flyin")
+                {
+                    float x = e.startX, y = e.startY, z = e.startZ;
+                    e.kind = "move"; e.startX = 0f; e.startY = 0f; e.startZ = 0f; e.endX = x; e.endY = y; e.endZ = z; e.loop = 0;
+                }
+                else if (e.kind == "move")
                 {
                     float x = e.startX, y = e.startY, z = e.startZ; e.startX = e.endX; e.startY = e.endY; e.startZ = e.endZ; e.endX = x; e.endY = y; e.endZ = z;
                 }
@@ -609,10 +740,14 @@ namespace LumenLeap
             if (_app != null && _app.Audio != null && !string.IsNullOrEmpty(_chart.audioName)) clip = _app.Audio.Clip(_chart.audioName);
             if (clip == null)
             {
+                if (_advWaveTexture != null) { Destroy(_advWaveTexture); _advWaveTexture = null; }
+                if (_advWave != null) _advWave.texture = null;
+                _advWaveSig = "";
                 if (_advWaveInfo != null) _advWaveInfo.text = "没有可读取的音频波形。请先在左栏导入歌曲，或等待音频载入后点刷新。";
                 return;
             }
-            string sig = clip.name + "|" + clip.length.ToString("0.000") + "|" + _chart.lengthBeats.ToString("0.###");
+            string sig = clip.name + "|" + clip.length.ToString("0.000") + "|" + _chart.lengthBeats.ToString("0.###") + "|" +
+                         _chart.TempoSignature() + "|" + _chart.musicOffsetMs.ToString("0.0");
             if (sig == _advWaveSig && _advWave.texture != null) return;
             int w = 340, h = 62;
             float[] data;
@@ -637,10 +772,9 @@ namespace LumenLeap
                 for (int y = h / 2 - half; y <= h / 2 + half; y++) px[y * w + x] = col;
             }
             // Beat grid: light lines every beat, gold every fourth.
-            float spb = _chart.SecondsPerBeat;
             for (float b = 0f; b <= _chart.lengthBeats + 0.001f; b += 1f)
             {
-                float t = b * spb + _chart.musicOffsetMs * 0.001f;
+                float t = _chart.SecondsAtBeat(b) + _chart.musicOffsetMs * 0.001f;
                 int x = Mathf.RoundToInt(Mathf.Clamp01(t / Mathf.Max(0.02f, clip.length)) * (w - 1));
                 bool accent = Mathf.RoundToInt(b) % 4 == 0;
                 for (int y = 0; y < h; y += accent ? 1 : 3)
@@ -712,5 +846,19 @@ namespace LumenLeap
             }
             return sb.ToString();
         }
+
+        public void DevV42SetTempo(float beat, float bpm)
+        {
+            StopPreview(false, false); _playheadBeat = Mathf.Clamp(beat, 0f, MaxPlayheadBeat);
+            _advBpmValue = bpm; SetTempoAtPlayhead();
+        }
+        public string DevV42Probe()
+        {
+            return "base=" + _chart.bpm.ToString("0.##") + " changes=" + _chart.BpmChangeCount +
+                   " t0=" + _chart.SecondsAtBeat(0f).ToString("0.###") + " t8=" + _chart.SecondsAtBeat(8f).ToString("0.###") +
+                   " t16=" + _chart.SecondsAtBeat(16f).ToString("0.###") + " bAt=" + _chart.BeatAtSeconds(_chart.SecondsAtBeat(16f)).ToString("0.###") +
+                   " sig=" + _chart.TempoSignature();
+        }
+        public void DevV42StartAutoPreview() { _playheadBeat = 0f; StartAutoPreview(); }
     }
 }

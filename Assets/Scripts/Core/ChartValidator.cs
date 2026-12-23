@@ -22,10 +22,23 @@ namespace LumenLeap
             float step = Mathf.Max(0.01f, c.rowStepBeats);
 
             // Out-of-range beats.
-            for (int i = 0; i < c.notes.Length; i++) { var n = c.notes[i]; if (n == null || n.beat < -eps || n.beat > len + eps) err("光块 #" + (i + 1) + " 越界拍 " + (n != null ? n.beat.ToString("0.###") : "null")); }
-            for (int i = 0; i < c.holds.Length; i++) { var h = c.holds[i]; if (h == null || h.beat < -eps || h.beat + h.lengthBeats > len + eps || h.lengthBeats <= 0f) err("长条 #" + (i + 1) + " 越界（" + (h != null ? h.beat.ToString("0.##") + ".." + (h.beat + h.lengthBeats).ToString("0.##") : "null") + "）"); }
-            for (int i = 0; i < c.yellowNotes.Length; i++) { var y = c.yellowNotes[i]; if (y == null || y.beat < -eps || y.beat > len + eps) err("黄符 #" + (i + 1) + " 越界拍"); }
-            for (int i = 0; i < c.pads.Length; i++) { var p = c.pads[i]; if (p == null || p.beat < -eps || p.beat > len + eps) err("跳板 #" + (i + 1) + " 越界拍"); }
+            for (int i = 0; i < c.notes.Length; i++) { var n = c.notes[i]; if (n == null || n.beat < -eps || n.beat > len + eps || n.lane < c.LaneMin || n.lane > c.LaneMax) err("光块 #" + (i + 1) + " 越界拍或轨道 " + (n != null ? n.beat.ToString("0.###") : "null")); }
+            for (int i = 0; i < c.holds.Length; i++) { var h = c.holds[i]; if (h == null || h.lane < c.LaneMin || h.lane > c.LaneMax || h.beat < -eps || h.beat + h.lengthBeats > len + eps || h.lengthBeats <= 0f) err("长条 #" + (i + 1) + " 越界（" + (h != null ? h.beat.ToString("0.##") + ".." + (h.beat + h.lengthBeats).ToString("0.##") : "null") + "）"); }
+            float minReach = ChartData.LaneCenterX(c.LaneMin) - ChartData.LaneWidth * 1.15f;
+            float maxReach = ChartData.LaneCenterX(c.LaneMax) + ChartData.LaneWidth * 1.15f;
+            for (int i = 0; i < c.yellowNotes.Length; i++)
+            {
+                var y = c.yellowNotes[i];
+                if (y == null || y.beat < -eps || y.beat > len + eps) { err("黄符 #" + (i + 1) + " 越界拍"); continue; }
+                if (y.x < minReach - eps || y.x > maxReach + eps) { err("黄符 #" + (i + 1) + " 横坐标不可达：X " + y.x.ToString("0.##")); continue; }
+                if (!c.IsAirBeat(y.beat))
+                {
+                    int yr = c.RowOfBeat(y.beat);
+                    int yl = Mathf.Clamp(Mathf.RoundToInt(y.x / ChartData.LaneWidth + ChartData.CenterLane), c.LaneMin, c.LaneMax);
+                    if (!c.HasTile(yr, yl)) err("黄符 #" + (i + 1) + " 位于虚空：第 " + (yr + 1) + " 行 轨 " + (yl + 1));
+                }
+            }
+            for (int i = 0; i < c.pads.Length; i++) { var p = c.pads[i]; if (p == null || p.lane < c.LaneMin || p.lane > c.LaneMax || p.beat < -eps || p.beat > len + eps) err("跳板 #" + (i + 1) + " 越界拍或轨道"); }
             for (int i = 0; i < c.tileEffects.Length; i++) { var e = c.tileEffects[i]; if (e == null || e.row < 0 || e.row >= c.RowCount || e.lane < c.LaneMin || e.lane > c.LaneMax) err("地砖动效 #" + (i + 1) + " 行/轨越界"); }
 
             // Duplicate notes in the same cell (an intentional red+blue chord is allowed).
@@ -38,13 +51,21 @@ namespace LumenLeap
                 if (was > 0) err("同格重叠光块：第 " + (Mathf.FloorToInt(n.beat / step) + 1) + " 行 轨 " + (n.lane + 1) + " 拍 " + n.beat.ToString("0.###") + " 色 " + n.color);
                 seen[key] = was + 1;
             }
+            for (int i = 0; i < c.yellowNotes.Length; i++)
+            {
+                var y = c.yellowNotes[i]; if (y == null) continue;
+                string key = "y|" + Mathf.RoundToInt(y.beat * 1000f) + "|" + Mathf.RoundToInt(y.x * 100f);
+                int was; seen.TryGetValue(key, out was);
+                if (was > 0) err("同拍同位置重叠黄符：第 " + (Mathf.FloorToInt(y.beat / step) + 1) + " 行 X " + y.x.ToString("0.##"));
+                seen[key] = was + 1;
+            }
 
             // HOLD lanes must have solid ground for their whole span.
             for (int i = 0; i < c.holds.Length; i++)
             {
                 var h = c.holds[i]; if (h == null) continue;
-                int first = Mathf.Max(0, Mathf.RoundToInt(h.beat / step));
-                int last = Mathf.Max(first, Mathf.RoundToInt((h.beat + h.lengthBeats - 0.0001f) / step));
+                int first = Mathf.Max(0, Mathf.FloorToInt(h.beat / step + 0.0001f));
+                int last = Mathf.Max(first, Mathf.FloorToInt((h.beat + h.lengthBeats - 0.0001f) / step + 0.0001f));
                 for (int r = first; r <= last && r < c.RowCount; r++)
                     if (!c.HasTile(r, h.lane)) { err("长条穿空：第 " + (r + 1) + " 行 轨 " + (h.lane + 1) + " 拍 " + h.beat.ToString("0.##") + ".." + (h.beat + h.lengthBeats).ToString("0.##")); break; }
             }

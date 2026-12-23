@@ -41,7 +41,9 @@ namespace LumenLeap.EditorTools
                 ti.maxTextureSize = 2048;
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 ti.npotScale = TextureImporterNPOTScale.None;
-                ti.isReadable = false;
+                // v42: rounded jacket clipping samples RGBA pixels at runtime. Only the tiny logo/jacket set is CPU-readable.
+                string file = Path.GetFileName(path).ToLowerInvariant();
+                ti.isReadable = file.StartsWith("jacket-") || file == "logo.png";
                 ti.SaveAndReimport();
                 changed++;
             }
