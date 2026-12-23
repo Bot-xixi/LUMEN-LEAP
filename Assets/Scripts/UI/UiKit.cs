@@ -350,6 +350,8 @@ namespace LumenLeap
         private Color _base;
         private bool _hover, _down;
         private Vector3 _targetScale = Vector3.one;
+        /// <summary>v31: main-menu buttons disable hover scaling so their left/right edges never break alignment.</summary>
+        public bool hoverScale = true;
 
         public void Bind(Button b, Image bg, Color baseColor)
         {
@@ -387,7 +389,7 @@ namespace LumenLeap
         private void Update()
         {
             bool interactable = _button == null || _button.IsInteractable();
-            _targetScale = interactable ? (_down ? Vector3.one * 0.965f : (_hover ? Vector3.one * 1.035f : Vector3.one)) : Vector3.one;
+            _targetScale = interactable ? (_down ? Vector3.one * 0.965f : ((_hover && hoverScale) ? Vector3.one * 1.035f : Vector3.one)) : Vector3.one;
             transform.localScale = Vector3.Lerp(transform.localScale, _targetScale, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 22f));
             if (_bg != null)
             {

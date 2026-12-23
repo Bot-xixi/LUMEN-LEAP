@@ -113,18 +113,24 @@ namespace LumenLeap
             UiKit.LabelTL(root, "BuildTag", "ORIGINAL RHYTHM RUNNER   /   v1.0", 194, 337, 560, 28, 18, Palette.Cyan,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
 
-            // v24/v25: centered below the title block horizontally, with both button edges on the wordmark edges.
-            UiKit.MakeButton(root, "PlayButton", "选曲 / 开始演奏   ▶", 0, 1, 0, 1, 194, -560, 428, 86,
-                () => _app.OpenSongSelect(), BtnStyle.Primary, 33);
-            UiKit.MakeButton(root, "TutorialButton", "新手教程", 0, 1, 0, 1, 194, -662, 206, 68,
-                () => _app.OpenTutorial(), BtnStyle.Secondary, 27);
-            UiKit.MakeButton(root, "LabButton", "制谱工坊", 0, 1, 0, 1, 416, -662, 206, 68,
-                () => _app.OpenChartLibrary(), BtnStyle.Secondary, 27);
+            // v31: enlarge the buttons symmetrically around x=408 (same center line as the wordmark), keep the v24
+            // vertical centering; hover-scaling is disabled so hovering one button never breaks the shared edges.
+            var playButton = UiKit.MakeButton(root, "PlayButton", "选曲 / 开始演奏   ▶", 0, 1, 0, 1, 148, -560, 520, 96,
+                () => _app.OpenSongSelect(), BtnStyle.Primary, 35);
+            var tutorialButton = UiKit.MakeButton(root, "TutorialButton", "新手教程", 0, 1, 0, 1, 148, -662, 252, 76,
+                () => _app.OpenTutorial(), BtnStyle.Secondary, 29);
+            var labButton = UiKit.MakeButton(root, "LabButton", "制谱工坊", 0, 1, 0, 1, 416, -662, 252, 76,
+                () => _app.OpenChartLibrary(), BtnStyle.Secondary, 29);
             // v22: 玩法说明内置在新手教程里，主菜单不再单独放入口；设置占满这一行。
-            UiKit.MakeButton(root, "SettingsButton", "设置", 0, 1, 0, 1, 194, -744, 428, 64,
-                () => _app.OpenSettings(), BtnStyle.Ghost, 26);
-            UiKit.MakeButton(root, "QuitButton", "退出游戏", 0, 1, 0, 1, 194, -822, 428, 54,
-                () => _app.QuitGame(), BtnStyle.Ghost, 22);
+            var settingsButton = UiKit.MakeButton(root, "SettingsButton", "设置", 0, 1, 0, 1, 148, -744, 520, 72,
+                () => _app.OpenSettings(), BtnStyle.Ghost, 28);
+            var quitButton = UiKit.MakeButton(root, "QuitButton", "退出游戏", 0, 1, 0, 1, 148, -822, 520, 62,
+                () => _app.QuitGame(), BtnStyle.Ghost, 24);
+            foreach (var menuButton in new[] { playButton, tutorialButton, labButton, settingsButton, quitButton })
+            {
+                var menuFx = menuButton != null ? menuButton.GetComponent<UiButtonFx>() : null;
+                if (menuFx != null) menuFx.hoverScale = false;
+            }
 
             // v23: the bottom-left "当前曲目 / NOW SELECTED" card is intentionally not shown on the main menu.
             // Song selection starts from the big "选曲 / 开始演奏" button above; the song-select screen shows details.

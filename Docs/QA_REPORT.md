@@ -867,6 +867,11 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - ApplyToolAt adds `_batchApplyingTool` skip per-cell PushUndo/After; ApplyToolToSelection does one PushUndo, pre-clears conflicting pads/tool11 slides/holds in selected cells, loops ApplyToolAt, then one AfterChartEdited. Eraser uses DeleteSelectedCells. Selection now persists after batch delete/apply (v29 cleared) so brushes can chain; status tells user. Tool5 now always SetFx S & ClearSlideAt; tool6 also ClearSlideAt.
 - QA v30: after v29 delete notes56→55 undo1 selection stays; Tool0 select5x2=10 & left-click inside → notes55→65 undo2 hasTrue count10; Tool6 select3x2=6 & click → region present10→0 gap0→6 notes65→59 undo3 hasTrue; Tool5 same selection → present0→6 gap6→0 undo4 hasTrue. Screenshots unity_v30_batchapply 10/11/12; selftest83/83 errors0 warnings4.
 
+### 8.37 反馈追加 31：主菜单按键放大+保持标题中线/消除悬停错位（v31）
+
+- GameUi ShowMainMenu widths 520 for Play/Settings/Quit (x148..668, center408), Tutorial/Lab 252 each x148/416 gap16; heights96/76/76/72/62; font35/29/29/28/24. y positions unchanged560/662/744/822; bottom now884 giving balanced top/bottom whitespace. UiButtonFx.hoverScale new bool; set false on all five buttons so hover only brightens, not scales. 
+- QA player_v31_qa.log: v31 mainButton lines: Play/Settings/Quit size520x96/72/62 centerX326.4 (design408 at0.8 scale), Tutorial/Lab252x76 centers219.2/433.6 pair center326.4, all hoverScale=False. Screenshot unity_v31_menu_large. selftest83/83 errors0warnings4.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

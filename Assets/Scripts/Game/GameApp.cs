@@ -1462,6 +1462,17 @@ namespace LumenLeap
             Debug.Log("[LumenLeap] v22 menu " + Audio.DevMenuProbe() + " howto=" + (GameObject.Find("HowToButton") != null) +
                       " cardJacket=" + (GameObject.Find("CardJacket") != null) +
                       " songCard=" + (GameObject.Find("SelectedChartCard") != null));
+            foreach (string mn in new[] { "PlayButton", "TutorialButton", "LabButton", "SettingsButton", "QuitButton" })
+            {
+                var mg = GameObject.Find(mn);
+                if (mg == null) continue;
+                var mrt = mg.GetComponent<RectTransform>();
+                var mfx = mg.GetComponent<UiButtonFx>();
+                Vector3 worldCenter = mrt.TransformPoint(mrt.rect.center);
+                Vector3 screenCenter = RectTransformUtility.WorldToScreenPoint(null, worldCenter);
+                Debug.Log("[LumenLeap] v31 mainButton " + mn + " size=" + mrt.rect.width.ToString("0") + "x" + mrt.rect.height.ToString("0") +
+                          " screenCenterX=" + screenCenter.x.ToString("0.0") + " hoverScale=" + (mfx != null && mfx.hoverScale));
+            }
             yield return Capture("v22_01_main_menu_opening_theme");
             yield return new WaitForSecondsRealtime(2.0f);
             Debug.Log("[LumenLeap] v22 menuLater " + Audio.DevMenuProbe());
