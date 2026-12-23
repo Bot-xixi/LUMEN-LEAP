@@ -989,6 +989,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - QA 最终日志 `Logs/player_v48_winterqa.log`：`skinPickerStart whale_default→ClickedWinter whale_winter(winterEquip=当前使用中 ✓)→ClickedDefault whale_default→winter`；`outfit=whale_winter winterParts=7 navyParts=4`；`winterReady ... modelReady=True winterOutfit=True winterParts=7 swordWinter=True slashFx=True/True`；slashL1..3 active True/False，slashR1..2 active True/True（触发手均 True）；结束后 `skinRestored=whale_default`。截图 `Screenshots/unity_v48_winter/winter_01_skin_picker.png`、`winter_02_gameplay_run.png`、`winter_03..07_*.png`，局部 `crop_winter_run.png`、`crop_winter_slash_b.png`。
 - 回归：`--deepfishqa` exit0 默认皮肤 `outfit=whale_default`，DeepFish3D ready load=True inst=True anim=True mats=20 handL/R=True，跑姿/原双剑正常（回归截图在 workspace `_work/deepfish_regression_v48`，不提交）；`SelfTest PASS 94/94`；最终 build **errors=0 warnings=0 size=173.4MB**。未改用户存档/原有谱面；QA 临时皮肤设置已恢复。菜单 2D 封面沿用初始立绘，冬装作用于皮肤卡片与谱面 3D。
 
+### 8.53 v49：冬装皮肤卡片头像溢出修复 / 去标题间隔点
+
+- 用户反馈冬装卡片头像超出圆角框且标题中间的点不要。原因：v48 从 1665×937 三视图中裁 (15,20)-(555,560) 540²，原作该角色可见范围 x17..566、y26..883，右花结到 x566 被 crop 边缘截断，且内容贴满整个正方形，RoundedCover 圆角/描边上显得溢出。
+- 修复：改从 (0,0)-(590,590) 590² 重新裁切再 LANCZOS 到 512²；缩放后非黑内容 bbox x15..491、y22..511，左右/顶部均有安全边距，花结、绒球、鲸鱼帽顶喷水完整在内。`Assets/Resources/Art/fish_winter_portrait.png` 已替换。
+- `GameUi.ShowSkinPicker`: titles 改为 `初始造型 蓝发鲸鱼娘` / `冬装鲸鱼娘`（无中点）。
+- 复测：`Screenshots/unity_v49_winter/winter_01_skin_picker.png` 头像内缩不再碰边，冬装选中态正确；`Logs/player_v49_winterqa.log` ClickedWinter/Default roundtrip、winterParts=7、winterOutfit True、swordWinter True、slash active，无 NaN/Exception；`SelfTest PASS 94/94`；Build errors0 warnings0 size173.4MB。旧皮肤状态在 QA 结束后恢复（当前用户偏好 whale_winter 未改）。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

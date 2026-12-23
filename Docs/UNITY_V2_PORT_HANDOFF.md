@@ -508,3 +508,6 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 - Winter weapon: Sword3D winterStyle=true -> BuildWinter (curved leaf-tip ice blade, blue-white core + aura, gold petal guard/blue gems/navy grip/gold tassel/ice fangs, ice-blue trail), both hands; default red/blue prism sabers unchanged. Reference image2 has no ready mesh; procedural approximation only.
 - WinterSlashFx + Shaders/WinterSlash.shader: per-hand layered additive crescent (deep-blue outer/main/cyan-white inner/flecks), ~0.3s scale/rotate/fade, triggered by TriggerHand via PlayerAvatar; ticked each Update, reset in ResetPose; scene mesh bounds fixed (clamp sin, jitter). QA no NaN warning.
 - QA: --winterqa screenshots unity_v48_winter; log v48 skinPicker clicks roundtrip, winterParts7, winterOutfit True, swordWinter True, slash L/R active; skin restored. --deepfishqa default regression exit0; SelfTest94/94; build 0/0 size173.4MB.
+
+### v49
+- Winter skin card portrait re-cropped from the user concept sheet as 590x590 -> 512x512 with padding (ink bbox x15..491 y22..511), all of the whale hat / pom-poms / bows now inside the rounded frame. Card titles no longer include the middle-dot separator: `冬装鲸鱼娘` / `初始造型 蓝发鲸鱼娘`. QA screenshots unity_v49_winter, player_v49_winterqa.log, selftest94/94, build0/0.

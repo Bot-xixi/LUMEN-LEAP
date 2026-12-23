@@ -1448,7 +1448,7 @@ namespace LumenLeap
             UiKit.MakeIconButton(panel, "SkinClose", "×", 1, 1, 1, 1, -32, -24, 54, 54, () => _app.CloseOverlay(), BtnStyle.Ghost, 34);
 
             string[] ids = { "whale_default", "whale_winter" };
-            string[] titles = { "初始造型 · 蓝发鲸鱼娘", "冬装 · 鲸鱼娘" };
+            string[] titles = { "初始造型 蓝发鲸鱼娘", "冬装鲸鱼娘" };
             string[] portraits = { "fish_portrait", "fish_winter_portrait" };
             string[] descs =
             {
