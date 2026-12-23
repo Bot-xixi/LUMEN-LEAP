@@ -160,6 +160,16 @@ namespace LumenLeap
             return s;
         }
 
+        /// <summary>Replace a file only after the complete new version exists beside it on the same volume.</summary>
+        internal static void ReplaceFileAtomically(string tempPath, string targetPath)
+        {
+            if (string.IsNullOrEmpty(tempPath) || string.IsNullOrEmpty(targetPath))
+                throw new ArgumentException("临时文件路径和目标路径不能为空");
+            if (!File.Exists(tempPath)) throw new FileNotFoundException("找不到待提交的临时文件", tempPath);
+            if (File.Exists(targetPath)) File.Replace(tempPath, targetPath, null);
+            else File.Move(tempPath, targetPath);
+        }
+
         public static string SaveCustom(ChartData chart, bool autoRenameIfCollision = false)
         {
             chart.EnsureDefaults();
@@ -171,7 +181,17 @@ namespace LumenLeap
                 // Metronome-authored charts do not carry a song recording.
             }
             string path = Path.Combine(CustomDir, SafeFileName(chart.id) + ".json");
-            File.WriteAllText(path, JsonUtility.ToJson(chart, true));
+            string temp = path + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, JsonUtility.ToJson(chart, true));
+                ReplaceFileAtomically(temp, path);
+            }
+            catch
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+                throw;
+            }
             chart.isBuiltIn = false;
             chart.filePath = path;
             InvalidateChartCache();

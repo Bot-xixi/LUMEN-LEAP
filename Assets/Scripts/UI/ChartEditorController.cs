@@ -2761,24 +2761,46 @@ namespace LumenLeap
             try
             {
                 string dest = Path.Combine(CustomAssetDir, SafeAssetPart(_chart.id) + "_song" + ext);
-                if (!string.Equals(Path.GetFullPath(src), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
-                    File.Copy(src, dest, true);
-                StartCoroutine(ImportSongRoutine(dest));
+                bool reloadInPlace = string.Equals(Path.GetFullPath(src), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase);
+                string temp = "";
+                if (!reloadInPlace)
+                {
+                    // Decode a private copy first. The currently attached song is replaced only after the new one decoded successfully.
+                    temp = Path.Combine(CustomAssetDir, ".import-" + Guid.NewGuid().ToString("N") + ext);
+                    File.Copy(src, temp, false);
+                }
+                StartCoroutine(ImportSongRoutine(dest, temp, reloadInPlace));
             }
             catch (Exception e) { SetStatus("导入歌曲失败：" + e.Message, Palette.Red); }
         }
 
-        private IEnumerator ImportSongRoutine(string dest)
+        private IEnumerator ImportSongRoutine(string dest, string temp, bool reloadInPlace)
         {
             SetStatus("正在读取歌曲……", Palette.Gold);
             AudioClip clip = null;
             string err = null;
-            yield return _app.Audio.LoadAudioFileRoutine(dest, (c, e) => { clip = c; err = e; });
+            yield return _app.Audio.DecodeAudioFileRoutine(reloadInPlace ? dest : temp, (c, e) => { clip = c; err = e; });
             if (clip == null)
             {
+                try { if (!string.IsNullOrEmpty(temp) && File.Exists(temp)) File.Delete(temp); } catch { }
                 SetStatus("导入歌曲失败：" + (string.IsNullOrEmpty(err) ? "无法解码这个音频文件" : err), Palette.Red);
                 yield break;
             }
+            if (!reloadInPlace)
+            {
+                try { SaveSystem.ReplaceFileAtomically(temp, dest); }
+                catch (Exception e)
+                {
+                    Destroy(clip);
+                    try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+                    SetStatus("导入歌曲失败：无法替换歌曲文件（" + e.Message + "），原歌曲保持不变。", Palette.Red);
+                    yield break;
+                }
+            }
+            string oldAudio = _chart.audioName;
+            _app.Audio.CacheFileClip(dest, clip);
+            if (!string.IsNullOrEmpty(oldAudio) && !string.Equals(oldAudio, dest, StringComparison.OrdinalIgnoreCase))
+                _app.Audio.ForgetClip(oldAudio);
             _chart.audioName = dest;
             _chart.sourceBpm = _chart.bpm;
             // Extend the chart to cover the full imported recording (never shrink existing authored notes).

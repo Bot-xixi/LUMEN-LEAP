@@ -160,6 +160,16 @@ namespace LumenLeap.EditorTools
             if (Resources.Load<Shader>("Shaders/SkyPanorama") == null) { Debug.LogError("[LumenLeap] Missing SkyPanorama shader"); ok = false; }
             if (Resources.Load<Shader>("Shaders/AdditiveFace") == null) { Debug.LogError("[LumenLeap] Missing AdditiveFace shader"); ok = false; }
             if (Resources.Load<Shader>("Shaders/Flat") == null) { Debug.LogError("[LumenLeap] Missing Flat shader"); ok = false; }
+            if (Resources.Load<Shader>("Shaders/DeepFishAvatar") == null) { Debug.LogError("[LumenLeap] Missing DeepFishAvatar shader"); ok = false; }
+            if (Resources.Load<Shader>("Shaders/Blade3D") == null) { Debug.LogError("[LumenLeap] Missing Blade3D shader"); ok = false; }
+            foreach (var tex in new[] { "tex_body0", "tex_body1", "tex_faces", "tex_hair", "tex_dress", "tex_hat", "tex_shoe", "tex_skin", "tex_tail" })
+            {
+                if (Resources.Load<Texture2D>("DeepFish3D/" + tex) == null)
+                { Debug.LogError("[LumenLeap] Missing DeepFish3D texture: " + tex); ok = false; }
+            }
+            string deepFishGlb = Path.Combine(Application.streamingAssetsPath, "DeepFish3D", "dafeiyu_cc0.glb");
+            if (!File.Exists(deepFishGlb) || new FileInfo(deepFishGlb).Length < 1024 * 1024)
+            { Debug.LogError("[LumenLeap] Missing or corrupt DeepFish3D GLB: " + deepFishGlb); ok = false; }
             Debug.Log("[LumenLeap] Content validation " + (ok ? "PASSED" : "FAILED"));
             if (!ok) throw new Exception("LumenLeap content validation failed");
         }

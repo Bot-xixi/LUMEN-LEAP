@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -60,6 +61,7 @@ namespace LumenLeap
         private string _devDeepFishQADir;
         private string _devV34QADir;
         private string _devV37QADir;
+        private string _devV38QADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -134,6 +136,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devDeepFishQADir)) { EnterMenu(); StartCoroutine(DeepFishPlayQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV34QADir)) { EnterMenu(); StartCoroutine(V34QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
             Directory.CreateDirectory(SaveSystem.CustomAssetsDir); // visible local store for imported audio / cover files
@@ -182,6 +185,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--deepfishqa=")) { _devDeepFishQADir = a.Substring("--deepfishqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v34qa=")) { _devV34QADir = a.Substring("--v34qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v37qa=")) { _devV37QADir = a.Substring("--v37qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v38qa=")) { _devV38QADir = a.Substring("--v38qa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -677,8 +681,8 @@ namespace LumenLeap
         {
             if (result == null) return;
             Debug.Log(string.Format(
-                "[LumenLeap] Run{0} chart={1} autoplay={2} test={3} score={4} acc={5:0.0000} perfect={6} great={7} good={8} bad={9} miss={10} total={11} maxCombo={12} fullCombo={13} rank={14} failReason={15}",
-                how, result.chart != null ? result.chart.id : "?", runner != null && runner.IsAutoplay, result.isTest, result.score, result.accuracy,
+                "[LumenLeap] Run{0} outcome={1} chart={2} autoplay={3} test={4} score={5} acc={6:0.0000} perfect={7} great={8} good={9} bad={10} miss={11} total={12} maxCombo={13} fullCombo={14} rank={15} failReason={16}",
+                how, result.OutcomeLabel, result.chart != null ? result.chart.id : "?", runner != null && runner.IsAutoplay, result.isTest, result.score, result.accuracy,
                 result.perfect, result.great, result.good, result.bad, result.miss, result.totalNotes, result.maxCombo,
                 result.fullCombo, result.RankLetter, result.failReason));
         }
@@ -1065,7 +1069,7 @@ namespace LumenLeap
                     if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) PauseGame();
                     break;
                 case AppState.Paused:
-                    if (Input.GetKeyDown(KeyCode.Escape)) ResumeGame();
+                    if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) ResumeGame();
                     else if (Input.GetKeyDown(KeyCode.R)) RetryRun();
                     break;
                 case AppState.SettingsOverlay:
@@ -1164,7 +1168,7 @@ namespace LumenLeap
             check(GameUi.RecommendOffsetMs(135) == 120, "offset recommendation clamps to +120ms");
 
             // v4: score-based grading boundaries + full-combo / V+ colours
-            Func<int, string> grade = sc => new ResultData { score = sc, derivedRank = ResultData.RankFromScore(sc, false) }.RankLetter;
+            Func<int, string> grade = sc => new ResultData { score = sc, derivedRank = ResultData.RankFromScore(sc) }.RankLetter;
             check(grade(599999) == "F", "grade below 600000 = F");
             check(grade(600000) == "D" && grade(679999) == "D", "grade 600000-679999 = D");
             check(grade(680000) == "C" && grade(759999) == "C", "grade 680000-759999 = C");
@@ -1173,7 +1177,12 @@ namespace LumenLeap
             check(grade(900000) == "S" && grade(959999) == "S", "grade 900000-959999 = S");
             check(grade(960000) == "V" && grade(999999) == "V", "grade 960000-999999 = V");
             check(grade(1000000) == "V+", "grade 1000000 = V+");
-            check(new ResultData { derivedRank = ResultData.RankFromScore(1000000, true) }.RankLetter == "F", "failed run = F");
+            var failedHighScore = new ResultData { failed = true, finished = false, score = 700000, derivedRank = ResultData.RankFromScore(700000) };
+            check(failedHighScore.OutcomeLabel == "Failed" && failedHighScore.RankLetter == "C", "mid-run fall keeps its score-based C grade while outcome is Failed");
+            var completeLowScore = new ResultData { failed = false, finished = true, score = 550000, derivedRank = ResultData.RankFromScore(550000) };
+            check(completeLowScore.OutcomeLabel == "Complete" && completeLowScore.RankLetter == "F", "completed low-score run is Complete, never Failed, with grade F");
+            check(GameUi.OutcomeColor(false).g > GameUi.OutcomeColor(false).b && GameUi.OutcomeColor(true).r > GameUi.OutcomeColor(true).b,
+                "Complete status is yellow and Failed status is red");
             check(GameUi.RankColor("V+", false).r < GameUi.RankColor("S", false).r - 0.2f, "V+ is blue, other grades white");
             check(GameUi.RankColor("S", true).r < GameUi.RankColor("S", false).r - 0.1f, "full combo (not AP) grades are purple");
             check(GameUi.RankColor("V+", true).r < GameUi.RankColor("S", true).r - 0.1f, "AP V+ stays blue, not purple");
@@ -1256,6 +1265,32 @@ namespace LumenLeap
             check(!RunnerGame.RebuildAutoRoute(brokenChart, out brokenErr) && !string.IsNullOrEmpty(brokenErr), "autoplay route validator detects a void-tile fall");
             var autoRecordProbe = new ResultData { chart = SaveSystem.GetChart("neon-warmup"), score = 1000000, accuracy = 1f, totalNotes = 96, derivedRank = 0, finished = true, fullCombo = true, isAutoplay = true };
             check(!SaveSystem.RecordBest(autoRecordProbe), "autoplay score is never written to best records");
+
+            // v38: replacing a decoded file clip must swap the cache slot and release the previous clip.
+            string cacheKey = "__selftest_file_clip__";
+            var clipA = AudioClip.Create("selftest_clip_a", 128, 1, 44100, false);
+            var clipB = AudioClip.Create("selftest_clip_b", 256, 1, 44100, false);
+            Audio.CacheFileClip(cacheKey, clipA);
+            check(ReferenceEquals(Audio.Clip(cacheKey), clipA), "file clip is published under its final key");
+            Audio.CacheFileClip(cacheKey, clipB);
+            check(ReferenceEquals(Audio.Clip(cacheKey), clipB), "replacing a file clip invalidates the previous cache entry");
+            Audio.ForgetClip(cacheKey);
+            check(!Audio.HasClip(cacheKey), "forgetting a file clip removes its cache entry");
+
+            string atomRoot = Path.Combine(Path.GetTempPath(), "lumenleap-selftest-" + Guid.NewGuid().ToString("N"));
+            bool atomOk = false;
+            try
+            {
+                Directory.CreateDirectory(atomRoot);
+                string atomTarget = Path.Combine(atomRoot, "target.json");
+                string atomTemp = Path.Combine(atomRoot, "target.json.tmp");
+                File.WriteAllText(atomTarget, "old");
+                File.WriteAllText(atomTemp, "new");
+                SaveSystem.ReplaceFileAtomically(atomTemp, atomTarget);
+                atomOk = File.ReadAllText(atomTarget) == "new" && !File.Exists(atomTemp);
+            }
+            finally { try { if (Directory.Exists(atomRoot)) Directory.Delete(atomRoot, true); } catch { } }
+            check(atomOk, "atomic file replacement commits complete new data and consumes the temp file");
 
             Debug.Log("[LumenLeap] SelfTest " + (fail == 0 ? "PASS" : "FAIL") + " " + pass + "/" + (pass + fail));
             Application.Quit(fail == 0 ? 0 : 1);
@@ -1426,6 +1461,7 @@ namespace LumenLeap
                           " audioDecoded=" + (clip != null) + " clipLength=" + (clip != null ? clip.length.ToString("0.00") : "0") +
                           " audioErr=" + aerr + " newId=" + imp.id + " standaloneSongId=" + (imp.songId == imp.id) +
                           " chartCount=" + countBefore + "->" + countAfter + " autoRoute=" + imp.autoRouteValid);
+                Audio.ForgetClip(imp.audioName);
                 try { if (File.Exists(imp.filePath)) File.Delete(imp.filePath); } catch { }
                 try { if (File.Exists(imp.audioName)) File.Delete(imp.audioName); } catch { }
                 try { if (File.Exists(imp.jacket)) File.Delete(imp.jacket); } catch { }
@@ -1445,6 +1481,27 @@ namespace LumenLeap
                       " same=" + (imp2 != null && imp2.audioName == biAudio && imp2.jacket == biCover) + " msg=" + em2 + "/" + im2);
             if (imp2 != null) { try { if (File.Exists(imp2.filePath)) File.Delete(imp2.filePath); } catch { } }
             SaveSystem.InvalidateChartCache();
+
+            // Hardened import: reject invalid BPM and archives with excessive entry counts.
+            ChartData bad = src.Clone();
+            bad.id = "qa-package-bad-" + tag; bad.songId = bad.id; bad.bpm = 10f; bad.sourceBpm = 10f;
+            string badPkg = Path.Combine(dir, "qa_invalid_bpm.llchart");
+            bool badExported = ChartPackage.Export(bad, badPkg, out em2);
+            ChartData badImp; string badMsg;
+            bool badAccepted = ChartPackage.Import(badPkg, out badImp, out badMsg);
+            string manyPkg = Path.Combine(dir, "qa_too_many_entries.llchart");
+            try
+            {
+                using (var fs2 = new FileStream(manyPkg, FileMode.Create, FileAccess.Write))
+                using (var z2 = new ZipArchive(fs2, ZipArchiveMode.Create))
+                    for (int i = 0; i < 33; i++) z2.CreateEntry("junk" + i);
+            }
+            catch { }
+            ChartData manyImp; string manyMsg;
+            bool manyAccepted = ChartPackage.Import(manyPkg, out manyImp, out manyMsg);
+            Debug.Log("[LumenLeap] packageTest guards badBpmExported=" + badExported + " badBpmAccepted=" + badAccepted +
+                      " manyEntriesAccepted=" + manyAccepted + " badMsg=" + badMsg + " manyMsg=" + manyMsg);
+            if (badImp != null) { try { if (File.Exists(badImp.filePath)) File.Delete(badImp.filePath); } catch { } }
             Debug.Log("[LumenLeap] packageTest complete");
             yield return new WaitForSecondsRealtime(0.5f);
             Application.Quit();
@@ -1493,6 +1550,40 @@ namespace LumenLeap
             while (Runner != null && Runner.DevV37Holding && total < 2f) { total += Time.unscaledDeltaTime; yield return null; }
             Debug.Log("[LumenLeap] v37 holdDone total=" + total.ToString("0.000") + " " + (Runner != null ? Runner.DevV37HoldProbe() : "no-runner"));
             Debug.Log("[LumenLeap] v37qa complete state=" + State + " runner=" + (Runner != null) + " avatar=" + (Runner != null ? Runner.DevV36AvatarProbe() : "no-runner"));
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
+        /// <summary>--v38qa=&lt;dir&gt;: verify Complete/Failed are independent from the score grade and capture both result states.</summary>
+        private IEnumerator V38QARoutine()
+        {
+            Directory.CreateDirectory(_devV38QADir);
+            _devShotsDir = _devV38QADir;
+            yield return new WaitForSecondsRealtime(1.2f);
+            var chart = SaveSystem.GetChart("lumen-leap-low") ?? SaveSystem.GetChart("lumen-leap");
+            var complete = new ResultData
+            {
+                chart = chart, finished = true, failed = false, score = 550000, accuracy = 0.55f,
+                perfect = 10, great = 5, good = 4, bad = 2, miss = 3, totalNotes = 24, maxCombo = 12,
+                derivedRank = ResultData.RankFromScore(550000)
+            };
+            Ui.ShowResult(complete);
+            yield return null;
+            Debug.Log("[LumenLeap] v38 result complete outcome=" + complete.OutcomeLabel + " rank=" + complete.RankLetter +
+                      " color=" + GameUi.OutcomeColor(complete.failed));
+            yield return Capture("v38_01_complete_rank_f");
+            var failed = new ResultData
+            {
+                chart = chart, finished = false, failed = true, failReason = "踩空，坠入虚空", score = 720000, accuracy = 0.72f,
+                perfect = 12, great = 8, good = 5, bad = 1, miss = 4, totalNotes = 48, maxCombo = 24,
+                derivedRank = ResultData.RankFromScore(720000)
+            };
+            Ui.ShowResult(failed);
+            yield return null;
+            Debug.Log("[LumenLeap] v38 result failed outcome=" + failed.OutcomeLabel + " rank=" + failed.RankLetter +
+                      " color=" + GameUi.OutcomeColor(failed.failed));
+            yield return Capture("v38_02_failed_rank_c");
+            Debug.Log("[LumenLeap] v38qa complete");
             yield return new WaitForSecondsRealtime(0.2f);
             Application.Quit();
         }

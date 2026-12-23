@@ -49,6 +49,8 @@ namespace LumenLeap
         private bool _loggedHandAttach;
         private SpriteRenderer _bladeL, _bladeR;
         private SpriteRenderer _glowL, _glowR;
+        private Material _glowMatL, _glowMatR;
+        private Sprite _bladeSpriteL, _bladeSpriteR;
         private SpriteRenderer _slashArcL, _slashArcR;
         private float _slashArcTimeL = -1f, _slashArcTimeR = -1f;
         private TrailRenderer _trailL, _trailR;
@@ -60,6 +62,7 @@ namespace LumenLeap
         private float _bodyBob;
         private float _sway;
         private string _lastBodySprite = "";
+        private bool _loggedFallback;
         public bool IsAttacking => _atkL >= 0f || _atkR >= 0f;
 
         public static PlayerAvatar Create(Transform parent, string name = "Avatar")
@@ -76,8 +79,8 @@ namespace LumenLeap
             _body.sortingOrder = 20;
             transform.localPosition = Vector3.zero;
 
-            _bladeL = MakeBlade("BladeBlue", "blade_blue", new Vector3(-HandOffsetXLeft, HandOffsetY, 0f), 24, out _trailL, new Color(0.35f, 0.90f, 1f, 1f), out _glowL);
-            _bladeR = MakeBlade("BladeRed", "blade_red", new Vector3(HandOffsetXRight, HandOffsetY, 0f), 25, out _trailR, new Color(1f, 0.32f, 0.44f, 1f), out _glowR);
+            _bladeL = MakeBlade("BladeBlue", "blade_blue", new Vector3(-HandOffsetXLeft, HandOffsetY, 0f), 24, out _trailL, new Color(0.35f, 0.90f, 1f, 1f), out _glowL, out _glowMatL, out _bladeSpriteL);
+            _bladeR = MakeBlade("BladeRed", "blade_red", new Vector3(HandOffsetXRight, HandOffsetY, 0f), 25, out _trailR, new Color(1f, 0.32f, 0.44f, 1f), out _glowR, out _glowMatR, out _bladeSpriteR);
             _slashArcL = MakeSlashArc("SlashArcBlue", "slash_arc", 22);
             _slashArcR = MakeSlashArc("SlashArcRed", "slash_arc", 23);
             ApplyAngles(RestLeft, RestRight);
@@ -124,8 +127,11 @@ namespace LumenLeap
             arc.transform.localRotation = Quaternion.Euler(0f, 0f, left ? Mathf.Lerp(-62f, 28f, u) : Mathf.Lerp(62f, -28f, u));
         }
 
-        private SpriteRenderer MakeBlade(string name, string tex, Vector3 pos, int order, out TrailRenderer trail, Color trailColor, out SpriteRenderer glow)
+        private SpriteRenderer MakeBlade(string name, string tex, Vector3 pos, int order, out TrailRenderer trail, Color trailColor,
+            out SpriteRenderer glow, out Material glowMat, out Sprite ownedSprite)
         {
+            glowMat = null;
+            ownedSprite = null;
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             go.transform.localPosition = pos;
@@ -134,7 +140,10 @@ namespace LumenLeap
             // 新 sprite 的 rect 从握点起，pivot 放在底边 -> 只画从握点到剑尖的剑身。
             var texture = ArtLib.Tex(tex);
             if (texture != null)
-                sr.sprite = Sprite.Create(texture, new Rect(0f, texture.height * 0.11f, texture.width, texture.height * 0.89f), new Vector2(0.5f, 0f), 100f, 0, SpriteMeshType.FullRect);
+            {
+                ownedSprite = Sprite.Create(texture, new Rect(0f, texture.height * 0.11f, texture.width, texture.height * 0.89f), new Vector2(0.5f, 0f), 100f, 0, SpriteMeshType.FullRect);
+                sr.sprite = ownedSprite;
+            }
             else
                 sr.sprite = ArtLib.SprPivot(tex, 0.5f, 0.11f);
             sr.sortingOrder = order;
@@ -158,6 +167,7 @@ namespace LumenLeap
                 gm.SetFloat("_Intensity", 1.65f);
                 gm.renderQueue = 3008;
                 glow.sharedMaterial = gm;
+                glowMat = gm;
             }
             glow.color = new Color(0.80f, 0.92f, 1f, 0.80f);
             glow.sortingOrder = order + 1;
@@ -277,8 +287,15 @@ namespace LumenLeap
         private void Update()
         {
             float dt = Time.deltaTime * AnimSpeed;
-            bool use3D = !FrontShowcase;
-            if (use3D) EnsureModel3D();
+            bool want3D = !FrontShowcase;
+            if (want3D) EnsureModel3D();
+            // If the GLB cannot be loaded or instantiated, keep the rear-view 2D gameplay sprite as a visible fallback.
+            bool use3D = want3D && !(_model3d != null && _model3d.Failed);
+            if (want3D && !use3D && !_loggedFallback)
+            {
+                _loggedFallback = true;
+                Debug.LogWarning("[LumenLeap] DeepFish3D unavailable; gameplay fell back to the 2D rear-view avatar.");
+            }
             _animTime += dt;
             _modeTime += dt;
             _sway = Mathf.Lerp(_sway, 0f, 1f - Mathf.Exp(-dt * 16f));
@@ -415,7 +432,7 @@ namespace LumenLeap
             }
             else
             {
-                // Main-menu cover: original 2D illustration and 2D weapon sprites.
+                // Main-menu cover, or the visible gameplay fallback when the 3D model failed.
                 if (!_body.enabled) _body.enabled = true;
                 if (_bladeL != null && !_bladeL.gameObject.activeSelf) _bladeL.gameObject.SetActive(true);
                 if (_bladeR != null && !_bladeR.gameObject.activeSelf) _bladeR.gameObject.SetActive(true);
@@ -515,6 +532,14 @@ namespace LumenLeap
             if (_swordL != null) s += " blueSwordRot=" + _swordL.transform.localEulerAngles.z.ToString("0.0") + " blueTrail=" + _swordL.TrailEmitting;
             if (_swordR != null) s += " redSwordRot=" + _swordR.transform.localEulerAngles.z.ToString("0.0") + " redTrail=" + _swordR.TrailEmitting;
             return s;
+        }
+
+        private void OnDestroy()
+        {
+            if (_glowMatL != null) Destroy(_glowMatL);
+            if (_glowMatR != null) Destroy(_glowMatR);
+            if (_bladeSpriteL != null) Destroy(_bladeSpriteL);
+            if (_bladeSpriteR != null) Destroy(_bladeSpriteR);
         }
     }
 }

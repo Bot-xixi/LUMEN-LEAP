@@ -450,3 +450,12 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 - `PlayerPrefs` 旧 `ll_shake` 键不再读取（无害残留）；`ll_runspeed` 默认 1.0。
 - 三首内置谱面 JSON 仍是旧 4 轨源文件，加载时 `ChartData.EnsureDefaults()` 升级为 v2（notes+3、补 lane7、加 2 条教学长条），
   build 日志会打印 `notes=166 holds=2 ... lanes=5` 等升级后数字。
+
+## v38 追加（2026-12-23）
+
+- ResultData: `IsComplete = finished && !failed` / `OutcomeLabel`; `RankFromScore(score)` only depends on score even when the run fell. GameUi.ShowResult adds gold `Complete` / red `Failed` status pill and keeps the score grade independent.
+- Audio/custom chart transactions: `DecodeAudioFileRoutine` -> `SaveSystem.ReplaceFileAtomically` -> `AudioManager.CacheFileClip`; `CacheFileClip` releases the replaced AudioClip and `ForgetClip` removes QA/deleted entries. Failed imports leave the previous song/JSON untouched.
+- ChartPackage hardened: bounded entries/uncompressed bytes/text/JSON/arrays and validates chart coordinates; failed imports delete created custom assets. PackageTest includes invalid-BPM and 33-entry rejection cases.
+- DeepFish3D retries failed prewarm and PlayerAvatar falls back to the rear-view 2D body/blades in gameplay if the model fails. Owned runtime Materials/Sprites are destroyed in DeepFish3DModel/PlayerAvatar/Sword3D. LumenLeapBuild validates the GLB, 3D textures and 3D shaders.
+- Portability: removed `Assets/csc.rsp`; `Packages/manifest.json` directly declares `com.unity.modules.unitywebrequest` and `com.unity.modules.unitywebrequestaudio`. P now resumes from pause just like Escape.
+- QA flags: `--v38qa=<dir>` captures Complete+F and Failed+C results; `--packagetest` logs the guards; v37 QA doubles as 3D-missing fallback check when the built GLB is temporarily renamed. Selftest now covers outcome/grade separation, status colors, clip-cache replacement and atomic file replacement.

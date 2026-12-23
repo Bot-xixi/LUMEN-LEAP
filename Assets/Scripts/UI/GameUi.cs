@@ -13,7 +13,6 @@ namespace LumenLeap
         private RectTransform _canvasRoot, _screenRoot, _overlayRoot, _hudHolder;
         private HudUi _hud = new HudUi();
         private int _songPage;
-        private int _lastPageCount = 1;
         private int _songSortMode = 0;
         private bool _songSortDesc = false;
         private float _songScroll = 0f;
@@ -1143,6 +1142,9 @@ namespace LumenLeap
             return Palette.Text;
         }
 
+        /// <summary>Run outcome is separate from the score grade: Complete is gold, Failed is red.</summary>
+        public static Color OutcomeColor(bool failed) => failed ? Palette.Red : Palette.Gold;
+
         public void ShowResult(ResultData r)
         {
             ClearScreen();
@@ -1151,7 +1153,7 @@ namespace LumenLeap
             var root = UiKit.Stretch(_screenRoot, "Result");
             var dim = UiKit.Stretch(root, "Dim");
             UiKit.AddImage(dim, new Color(0.008f, 0.014f, 0.045f, 1f), false, true);
-            Color accent = r.failed ? Palette.Red : GameConstants.Hex(r.chart.colorHex);
+            Color accent = OutcomeColor(r.failed);
             Color rankCol = RankColor(r.RankLetter, r.fullCombo);
             UiKit.AddImage(UiKit.TL(root, "TopAccent", 0, 0, 1920, 7), accent, false, false);
             var bgGlow = UiKit.TL(root, "ResultGlow", 20, 110, 760, 760);
@@ -1159,8 +1161,13 @@ namespace LumenLeap
             bgGlowImg.preserveAspect = true;
 
             // ---- full-width header ----
-            UiKit.LabelTL(root, "ResultKicker", r.failed ? "RUN FAILED  /  本次演奏" : (r.isTest ? "PLAYTEST COMPLETE  /  试玩完成" : "STAGE CLEAR  /  演奏完成"),
+            string outcomeDetail = r.failed ? "中途跌落" : (r.isTest ? "试玩完成" : "完整打完");
+            UiKit.LabelTL(root, "ResultKicker", r.OutcomeLabel.ToUpperInvariant() + "  /  " + outcomeDetail,
                 82, 38, 760, 28, 19, accent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            var statusPill = UiKit.TL(root, "ResultStatus", 1556, 40, 292, 54);
+            UiKit.Round(statusPill, new Color(accent.r * 0.20f, accent.g * 0.20f, accent.b * 0.20f, 0.96f), true);
+            UiKit.AddOutline(statusPill, new Color(accent.r, accent.g, accent.b, 0.88f));
+            UiKit.LabelCenter(statusPill, "Text", r.OutcomeLabel, 0, 0, 278, 46, 28, accent, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
             string headline = r.failed ? "坠入虚空" : (r.fullCombo ? "全连通关！" : "演奏完成");
             UiKit.LabelTL(root, "Headline", headline, 78, 62, 900, 68, 54, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             string subline = r.failed ? (r.failReason + "。别灰心，再来一次，脚步会更稳。") :
@@ -1211,7 +1218,7 @@ namespace LumenLeap
             UiKit.AddImage(ring2, new Color(rankCol.r, rankCol.g, rankCol.b, 0.32f), false, false, ArtLib.CircleOutline);
             var rankText = UiKit.LabelCenter(circle, "Rank", r.RankLetter, 0, 0, 280, 270, 200, rankCol, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
             UiKit.AddShadow(rankText, new Color(0, 0, 0, 0.5f), 0, -7);
-            UiKit.LabelTL(root, "RankCaption", r.failed ? "本次评级  /  RANK" : "评级  /  RANK", 1520, 148, 280, 26, 19, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
+            UiKit.LabelTL(root, "RankCaption", "评级 · 按当前得分  /  RANK", 1480, 148, 360, 26, 19, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
 
             // ---- counts: PERFECT / GREAT / GOOD / BAD / MISS in one single row (no percentages) ----
             string[] jl = { "PERFECT", "GREAT", "GOOD", "BAD", "MISS" };

@@ -11,6 +11,9 @@ namespace LumenLeap
         public const float BladeLength = 2.25f;
         private static Mesh _bladeMesh;
         private Material _coreMat;
+        private Material _haloMat;
+        private Material _gripMat;
+        private Material _guardMat;
         private TrailRenderer _trail;
         private GameObject _halo;
 
@@ -51,6 +54,7 @@ namespace LumenLeap
                 _halo.AddComponent<MeshFilter>().sharedMesh = _bladeMesh;
                 var gr = _halo.AddComponent<MeshRenderer>();
                 var gm = new Material(glowShader);
+                _haloMat = gm;
                 gm.mainTexture = Texture2D.whiteTexture;
                 gm.SetColor("_Color", new Color(tint.r, tint.g, tint.b, 0.30f));
                 gm.SetFloat("_Intensity", 1.25f);
@@ -62,12 +66,12 @@ namespace LumenLeap
                 gr.reflectionProbeUsage = ReflectionProbeUsage.Off;
             }
 
-            var gripMat = ArtLib.MakeStandard(new Color(0.055f, 0.075f, 0.15f), Color.Lerp(tint, Color.black, 0.62f), 0.2f, 0.58f, 0.65f);
-            var guardMat = ArtLib.MakeStandard(new Color(0.09f, 0.11f, 0.18f), Color.Lerp(tint, Color.black, 0.32f), 0.25f, 0.65f, 1.25f);
-            ArtLib.Cube(transform, "Grip", gripMat, new Vector3(0f, -0.11f, 0f), new Vector3(0.115f, 0.29f, 0.105f), Quaternion.identity);
-            ArtLib.Cube(transform, "Pommel", gripMat, new Vector3(0f, -0.265f, 0f), new Vector3(0.19f, 0.07f, 0.16f), Quaternion.identity);
-            ArtLib.Cube(transform, "Guard", guardMat, new Vector3(0f, 0.065f, 0f), new Vector3(0.35f, 0.065f, 0.19f), Quaternion.identity);
-            ArtLib.Cube(transform, "Emitter", guardMat, new Vector3(0f, 0.115f, 0f), new Vector3(0.23f, 0.095f, 0.13f), Quaternion.identity);
+            _gripMat = ArtLib.MakeStandard(new Color(0.055f, 0.075f, 0.15f), Color.Lerp(tint, Color.black, 0.62f), 0.2f, 0.58f, 0.65f);
+            _guardMat = ArtLib.MakeStandard(new Color(0.09f, 0.11f, 0.18f), Color.Lerp(tint, Color.black, 0.32f), 0.25f, 0.65f, 1.25f);
+            ArtLib.Cube(transform, "Grip", _gripMat, new Vector3(0f, -0.11f, 0f), new Vector3(0.115f, 0.29f, 0.105f), Quaternion.identity);
+            ArtLib.Cube(transform, "Pommel", _gripMat, new Vector3(0f, -0.265f, 0f), new Vector3(0.19f, 0.07f, 0.16f), Quaternion.identity);
+            ArtLib.Cube(transform, "Guard", _guardMat, new Vector3(0f, 0.065f, 0f), new Vector3(0.35f, 0.065f, 0.19f), Quaternion.identity);
+            ArtLib.Cube(transform, "Emitter", _guardMat, new Vector3(0f, 0.115f, 0f), new Vector3(0.23f, 0.095f, 0.13f), Quaternion.identity);
 
             var tip = new GameObject("TrailTip");
             tip.transform.SetParent(transform, false);
@@ -116,6 +120,14 @@ namespace LumenLeap
         }
 
         public bool TrailEmitting => _trail != null && _trail.emitting;
+
+        private void OnDestroy()
+        {
+            if (_coreMat != null) Destroy(_coreMat);
+            if (_haloMat != null) Destroy(_haloMat);
+            if (_gripMat != null) Destroy(_gripMat);
+            if (_guardMat != null) Destroy(_guardMat);
+        }
 
         private static Mesh BuildBladeMesh()
         {

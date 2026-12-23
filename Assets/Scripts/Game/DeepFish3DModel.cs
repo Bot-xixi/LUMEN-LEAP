@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -29,11 +30,15 @@ namespace LumenLeap
         private Transform _armL, _armR, _forearmL, _forearmR, _thighL, _thighR, _legL, _legR, _footL, _footR, _spine;
         private Quaternion _thighLRest, _thighRRest, _legLRest, _legRRest, _footLRest, _footRRest;
         private bool _runPoseApplied;
+        private readonly List<Material> _ownedMaterials = new List<Material>();
 
         /// <summary>Load the GLB once at app start so gameplay can instantiate the 3D avatar synchronously without a 2D flash.</summary>
         public static void Prewarm()
         {
-            if (s_LoadTask == null) s_LoadTask = LoadSharedAsync();
+            bool shouldRetry = s_LoadTask == null ||
+                (s_LoadTask.IsCompleted && (s_LoadTask.IsFaulted || s_LoadTask.IsCanceled ||
+                 (s_LoadTask.Status == TaskStatus.RanToCompletion && !s_LoadTask.Result)));
+            if (shouldRetry) s_LoadTask = LoadSharedAsync();
         }
 
         private static async Task<bool> LoadSharedAsync()
@@ -152,6 +157,7 @@ namespace LumenLeap
                     nm.mainTexture = tex;
                     nm.SetColor("_Color", col);
                     mats[mi] = nm;
+                    _ownedMaterials.Add(nm);
                     replaced++;
                 }
                 rend.sharedMaterials = mats;
@@ -272,6 +278,13 @@ namespace LumenLeap
                    " armL=" + _armL.rotation.eulerAngles.x.ToString("0.0") + " armR=" + _armR.rotation.eulerAngles.x.ToString("0.0") +
                    " footL=" + _footL.position.x.ToString("0.00") + "," + _footL.position.y.ToString("0.00") + "," + _footL.position.z.ToString("0.00") +
                    " footR=" + _footR.position.x.ToString("0.00") + "," + _footR.position.y.ToString("0.00") + "," + _footR.position.z.ToString("0.00");
+        }
+
+        private void OnDestroy()
+        {
+            for (int i = 0; i < _ownedMaterials.Count; i++)
+                if (_ownedMaterials[i] != null) Destroy(_ownedMaterials[i]);
+            _ownedMaterials.Clear();
         }
     }
 }

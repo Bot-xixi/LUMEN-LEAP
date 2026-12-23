@@ -191,7 +191,6 @@ namespace LumenLeap
         private readonly List<Vector3> _moteBases = new List<Vector3>();
         private Material _padArrowMat, _finishBeamMat;
         private float _finishZ;
-        private bool _finishBurst;
         private Camera _cam;
         private Vector3 _camPos, _camLook;
         private float _camFov = 59f;
@@ -299,7 +298,6 @@ namespace LumenLeap
             _resultSent = false;
             _finished = false;
             _falling = false;
-            _finishBurst = false;
             _finishDelay = 0f;
             _holdNote = null;
             _holdSide = -1;
@@ -1500,7 +1498,6 @@ namespace LumenLeap
             _finished = true;
             _finishDelay = IsTestMode ? 0.35f : 0.65f;
             _avatar.SetMode(AvatarMode.Run);
-            _finishBurst = true;
             var center = new Vector3(_playerX, 2.2f, _z + 2.0f * _runMul);
             _fx.SpawnFinishConfetti(center);
             _app.Audio.PlaySfx("sfx_start", 0.8f);
@@ -1520,7 +1517,7 @@ namespace LumenLeap
                 score = score, accuracy = acc, maxCombo = _maxCombo, perfect = _perfect, great = _great,
                 good = _good, bad = _bad, miss = _miss, totalNotes = _totalNotes,
                 fullCombo = finished && _maxCombo == _totalNotes && _miss == 0 && _bad == 0,
-                derivedRank = ResultData.RankFromScore(score, failed)
+                derivedRank = ResultData.RankFromScore(score)
             };
             return res;
         }

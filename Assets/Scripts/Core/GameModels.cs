@@ -473,11 +473,14 @@ namespace LumenLeap
         public bool newBest;
         public bool fullCombo;
 
+        /// <summary>Complete and Failed describe how the run ended, independently of the score-based letter grade.</summary>
+        public bool IsComplete => finished && !failed;
+        public string OutcomeLabel => IsComplete ? "Complete" : "Failed";
+
         public string RankLetter
         {
             get
             {
-                if (failed) return "F";
                 switch (derivedRank)
                 {
                     case 0: return "V+";
@@ -493,9 +496,8 @@ namespace LumenLeap
         }
 
         /// <summary>Score based grading: &lt;600k F, &lt;680k D, &lt;760k C, &lt;820k B, &lt;900k A, &lt;960k S, &lt;1M V, 1M V+.</summary>
-        public static int RankFromScore(int score, bool fail)
+        public static int RankFromScore(int score)
         {
-            if (fail) return 7;
             if (score >= 1000000) return 0;
             if (score >= 960000) return 1;
             if (score >= 900000) return 2;
@@ -505,6 +507,9 @@ namespace LumenLeap
             if (score >= 600000) return 6;
             return 7;
         }
+
+        /// <summary>Compatibility overload: a mid-run fall no longer forces the letter grade to F.</summary>
+        public static int RankFromScore(int score, bool ignoredFailure) => RankFromScore(score);
     }
 
     [Serializable]

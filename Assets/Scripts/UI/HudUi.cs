@@ -20,7 +20,6 @@ namespace LumenLeap
         private Vector3 _comboBaseScale = Vector3.one;
         private int _lastScore = -1, _lastCombo = -1, _lastAcc = -999, _lastAccCombo = -1, _lastP = -1, _lastGr = -1, _lastGo = -1, _lastBa = -1, _lastMiss = -1;
         private int _lastTimeSec = -1, _lastProgKey = -1, _lastComboTier = -1;
-        private string _lastCountsKey = "";
 
         public RectTransform Root => _root;
         public bool Visible => _visible;
@@ -131,7 +130,7 @@ namespace LumenLeap
 
             _lastScore = -1; _lastCombo = -1; _lastAcc = -999; _lastAccCombo = -1;
             _lastP = _lastGr = _lastGo = _lastBa = _lastMiss = -1;
-            _lastTimeSec = -1; _lastProgKey = -1; _lastComboTier = -1; _lastCountsKey = "";
+            _lastTimeSec = -1; _lastProgKey = -1; _lastComboTier = -1;
             _judgeT = 9f; _countT = 9f; _missT = 9f; _scorePulse = 0f;
 
             Color accent = GameConstants.Hex(chart.colorHex);

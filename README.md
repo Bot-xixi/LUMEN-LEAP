@@ -5,6 +5,20 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
+> **当前版本：v38（2026-12-23）**
+> 下文的 v4–v37 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式或旧评级规则的描述不代表当前行为；发生冲突时以本 v38 章节和文末当前说明为准。
+
+## v38 修复与结算状态（当前版本）
+
+- **结算状态与评级彻底分开**：完整打完显示 `Complete`（黄色），中途跌落显示 `Failed`（红色）；字母评级始终按当前得分计算，跌落不再强制变成 `F`。完整打完但分数低于 600000 时，状态仍是 `Complete`，只是评级为 `F`。结算页新增独立状态徽章，评级说明改为“按当前得分”。
+- **歌曲替换改为事务式导入**：先解码私有临时副本，成功后才原子替换正式文件并更新缓存；损坏或无法解码的新文件不会覆盖旧歌，也不会再命中旧 `AudioClip` 缓存。谱面 JSON 同样改为临时文件写完再原子替换。
+- **谱面包安全上限**：`.llchart` 现在限制条目数、单文件和总解压大小、JSON 大小、BPM、拍数、数组数量、轨道/音符/长条/跳板/地砖动效坐标与文字长度；导入失败会清理已解出的资源。保留自定义音频/曲绘往返和内置资源引用兼容。
+- **3D 故障回退与校验**：DeepFish3D 预加载失败后允许下次重试；游玩中模型不可用时回退到背面 2D 主角和双刃，不再出现“菜单正常、谱面里角色消失”。构建前内容校验已覆盖 GLB、3D 贴图、`DeepFishAvatar` 和 `Blade3D`。
+- **重复开局不再累积资源**：3D 角色每局生成的材质、3D 光剑的 4 类材质、2D 备用光刃的材质与动态 Sprite 都随角色销毁而释放。
+- **换机可构建**：删除写死 `D:/Unity/...` 的 `Assets/csc.rsp`，改为在 `Packages/manifest.json` 声明 `unitywebrequest` / `unitywebrequestaudio` 模块；`UNITY_EXE` 可正常覆盖编辑器路径。
+- **暂停键一致**：游玩中 `Esc` / `P` 暂停，暂停中 `Esc` / `P` 都恢复并进入 3→2→1→GO 倒计时。
+- **仓库与文档维护**：便携 zip 不再进入 Git 跟踪，避免每版再增加约 60 MB 历史；旧历史压缩仍需单独协调重写。清理了 4 个未使用字段警告。
+
 ---
 
 ## v4 追加（上一轮）
@@ -730,23 +744,20 @@
 
 ---
 
-## 立即运行（Unity v2）
+## 立即运行（Unity v38）
 
-- **从 GitHub clone 后直接可玩**：把 [`Build/鲸跃光轨-v2-Windows-x64.zip`](Build/鲸跃光轨-v2-Windows-x64.zip) 解压到任意文件夹
-  （zip 内是 `Windows\LumenLeap.exe` 与 `使用说明.txt`），然后双击 **`Windows\LumenLeap.exe`**。
-  这是完整便携包（Windows x64），不需要 Unity 编辑器即可游玩。
-- 本地开发目录里，可直接双击根目录的 **`鲸跃光轨.lnk`** / **`LumenLeap.lnk`**，或运行 **`Build\Windows\LumenLeap.exe`**。
-  （未压缩的 `Build/Windows/` 仍被 `.gitignore` 忽略，只有可搬运的 zip 与说明随 git 发布。）
-- 只保留 Unity v2 这一套版本：早期用于对照行为的 `Preview/` 浏览器版、`StartPreview.bat` 与 `.window_profile` 已删除。
+- 在本机运行 `BuildWindows.bat` 会生成 **`Build\Windows\LumenLeap.exe`**；也可直接双击根目录的 **`鲸跃光轨.lnk`** / **`LumenLeap.lnk`**。
+- `Build/Windows` 与便携 zip 都是本机构建产物，不再随源码提交；发布时请把 zip 作为 GitHub Release 资产，避免继续膨胀 Git 历史。
+- 只保留 Unity 工程这一套实现：早期 `Preview/` 浏览器版及 `StartPreview.bat` 已删除。
 
 | 项目 | 状态 |
 |---|---|
-| Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在本文件夹 |
-| Unity 版本 | ✅ 本机 **Unity 2022.3.56f1c1**，`BuildWindows.bat` 重建成功（`Logs/build.log`: `Build result: Succeeded \| errors=0`） |
-| 可执行文件 | ✅ clone 后解压 `Build\鲸跃光轨-v2-Windows-x64.zip` → `Windows\LumenLeap.exe` 即可游玩（未压缩的 `Build/Windows` 仍只在本地） |
-| 实窗验收 | ✅ 11 张难度谱面（三首曲目 × Off/Low/High/Max 共 3+4+4 张）全曲 Autoplay，规则自检 `79/79`；真实鼠标键盘操作验收（见「验证摘要」） |
-| 制谱工坊 | ✅ 动态 5–11 列网格、左右扩列、普通笔刷、蓝/红长条笔刷、试听、F5 试玩、保存/导出 |
-| 自动化玩法验收 | ✅ Unity 实窗 Autoplay、`--selftest`、真实窗口输入测试（日志见 `Logs/player_v2_*.log`） |
+| Unity 工程源码、美术、音频、谱面、ProjectSettings、Main 场景 | ✅ 完整保存在仓库 |
+| Unity 版本 | ✅ Unity 2022.3.56f1c1；`BuildWindows.bat` 重建成功（`Logs/build.log`） |
+| 可执行文件 | ✅ 本地运行 `BuildWindows.bat` 生成 `Build\Windows\LumenLeap.exe` |
+| 实窗验收 | ✅ 11 张难度谱面、3D 主角/光剑、谱面包往返、3D 缺失回退、Complete/Failed 两种结算状态 |
+| 制谱工坊 | ✅ 地砖/音符分模式、5–11 列、任意等分落点、地砖动效、试听、试玩、保存、导入导出 |
+| 自动化玩法验收 | ✅ `--selftest`、`--packagetest`、`--v38qa`、`--v37qa` 等内部 QA 流程 |
 
 ---
 
@@ -767,10 +778,10 @@
 
 ### 设置页
 
-- **操作模式**：`A · 键盘移动 / 鼠标挥刃`（默认）或 `B · 鼠标移动 / 键盘挥刃`。
+- **操作模式**：`A · 键盘移动 / 鼠标挥刃`（默认）、`B · 鼠标移动 / 键盘挥刃`、`C · 键盘移动 / 键盘挥刃`、`D · 鼠标移动 / 鼠标挥刃`。
 - **移动键位（键盘模式，仅模式 A 显示）**：左移 1/2、右移 1/2；默认 `A / ←` 与 `D / →`。点击键位后按新键即可（Esc 取消、Backspace 清除、同组重复键互换）。例如把四个槽位绑成 左移 1=D、左移 2=A、右移 1=O、右移 2=P（即 ADOP）。
 - **挥砍键位（鼠标模式，仅模式 B 显示）**：蓝刃 / 红刃；默认 `Q` / `E`。键位区随上方所选模式只显示对应的一组。
-- **移动灵敏度** 0.50–2.40×（键盘与鼠标 A/B 两种模式通用）、**奔跑速度** 0.60–1.60×（每次开始演奏时采样，只改变前进速度，不改判定窗口）、主音量 / 音乐 / 音效、判定偏移 ±120 ms。
+- **移动灵敏度** 0.50–2.40×（四种模式通用）、**奔跑速度** 0.50–3.00×（每次开始演奏时采样，只改变前进速度，不改判定窗口）、主音量 / 音乐 / 音效、判定偏移 ±120 ms。
 - **偏移测试**：判定偏移旁的「偏移测试 ▸」会用正式游玩同款 3D 场景 / 光块 / HUD 跑一段 80 BPM 节拍器（第 3 拍光块抵达时挥刃），
   测得 δ = 点击时刻 − 第 3 拍，一键「采用」±5 ms 档的建议偏移。测试中角色固定在中心列，Esc 取消。
 - 「恢复默认」会重置所有设置与键位。所有修改立即生效并自动保存。
@@ -829,7 +840,7 @@
 
 ## 验证摘要
 
-- **规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v9_selftest.log` → `SelfTest PASS 79/79`（判定窗口、相邻列收窄、错色降级、边缘阈值、计分 / 实时 ACC 公式、MoveKeys 解析、偏移换算、分数评级边界 + 颜色 + 切歌难度保持 + 自动路线校验 + Autoplay 不写入）。
+- **当前规则自检**：`LumenLeap.exe --selftest -logFile Logs\player_v38_selftest.log` → `SelfTest PASS 89/89`（含 Complete/Failed 与评级解耦、音频缓存替换、原子文件提交等 v38 断言）。
 - **最终 Build 的 11 张难度谱面实窗 Autoplay**（1536×864 窗口；全部 1,000,000 / 全 Perfect / Full Combo / V+；`Logs/v4_autoplay_summary.txt`）：
 
 | 谱面 id | 难度 | 难度值 | 光块+长条 | Perfect | 评级 |
@@ -872,9 +883,9 @@
 │     ├─ Core/  GameModels, SaveSystem, AudioManager, ArtLib
 │     ├─ Game/  GameApp, RunnerGame, PlayerAvatar, MenuStage, FxManager, RunnerViews
 │     └─ UI/    UiKit, GameUi, HudUi, ChartEditorController
-├─ Build/鲸跃光轨-v2-Windows-x64.zip      # ✅ 随 git 发布的完整 Windows x64 便携包（解压后运行 Windows\LumenLeap.exe）
 ├─ Build/使用说明.txt                   # ✅ 随包玩法/更新说明
-├─ Build/Windows/LumenLeap.exe          # 本地未压缩构建（被 .gitignore 忽略；BuildWindows.bat 生成）
+├─ Build/Windows/LumenLeap.exe          # 本机构建（被 .gitignore 忽略；BuildWindows.bat 生成）
+├─ 发布 zip                             # 不进 Git；作为 GitHub Release 资产发布
 ├─ BuildWindows.bat                     # 命令行重建
 ├─ LumenLeap.lnk / 鲸跃光轨.lnk         # 都指向 Build\Windows\LumenLeap.exe
 ├─ Tools/                               # 素材/谱面生成脚本 + 快捷方式生成脚本

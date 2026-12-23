@@ -152,10 +152,31 @@ namespace LumenLeap
 
         public bool HasClip(string name) { AudioClip c; return !string.IsNullOrEmpty(name) && _clips.TryGetValue(name, out c) && c != null; }
 
-        /// <summary>v9: import a user song file (mp3 / ogg / wav) as an AudioClip and cache it under its absolute path.</summary>
-        public IEnumerator LoadAudioFileRoutine(string path, Action<AudioClip, string> done = null)
+        /// <summary>Install a decoded clip under its final path and release the clip that previously occupied that slot.</summary>
+        public void CacheFileClip(string key, AudioClip clip)
         {
-            if (HasClip(path)) { if (done != null) done(_clips[path], null); yield break; }
+            if (string.IsNullOrEmpty(key) || clip == null) return;
+            AudioClip old;
+            if (_clips.TryGetValue(key, out old) && old != null && !ReferenceEquals(old, clip)) Destroy(old);
+            _clips[key] = clip;
+        }
+
+        /// <summary>Remove a file clip from the cache and release its native AudioClip.</summary>
+        public void ForgetClip(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            if (_currentPreview == key) StopPreview();
+            AudioClip old;
+            if (_clips.TryGetValue(key, out old))
+            {
+                _clips.Remove(key);
+                if (old != null) Destroy(old);
+            }
+        }
+
+        /// <summary>Decode an audio file without publishing it to the cache (used by transactional imports).</summary>
+        public IEnumerator DecodeAudioFileRoutine(string path, Action<AudioClip, string> done = null)
+        {
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
             {
                 if (done != null) done(null, "找不到音频文件");
@@ -185,9 +206,19 @@ namespace LumenLeap
                     if (done != null) done(null, "无法解码这个音频文件");
                     yield break;
                 }
-                _clips[path] = clip;
                 if (done != null) done(clip, null);
             }
+        }
+
+        /// <summary>Import a user song file (mp3 / ogg / wav), reusing the cache only when not force-reloading.</summary>
+        public IEnumerator LoadAudioFileRoutine(string path, Action<AudioClip, string> done = null)
+        {
+            if (HasClip(path)) { if (done != null) done(_clips[path], null); yield break; }
+            AudioClip decoded = null;
+            string error = null;
+            yield return DecodeAudioFileRoutine(path, (clip, err) => { decoded = clip; error = err; });
+            if (decoded != null) CacheFileClip(path, decoded);
+            if (done != null) done(decoded, error);
         }
 
         public void PlayPreview(ChartData chart, bool restartIfSame = false)

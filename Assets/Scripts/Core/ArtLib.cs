@@ -54,7 +54,6 @@ namespace LumenLeap
         private static Shader _glowShader, _faceShader, _skyShader;
         private static Material _skyMat;
         private static Mesh _cubeMesh, _quadMesh;
-        private static bool _skyApplied;
 
         public static Texture2D Tex(string name)
         {
@@ -366,7 +365,6 @@ namespace LumenLeap
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = 0.0068f;
             RenderSettings.fogColor = Palette.H("#0B0D28");
-            _skyApplied = true;
         }
 
         // ------------------------------------------------------------------

@@ -1,12 +1,11 @@
 # QA 报告 · 鲸跃光轨 v1.0
 
-日期：2026-12-20（初版）；2026-12-21（鲸鱼娘贴图改版 8.1 节；第三人称朝向修正 8.2 节；窗口版 8.3 节）（Asia/Shanghai）  
+日期：2026-12-20（初版）；2026-12-21（8.1–8.4 历史记录）；2026-12-23（v38 当前状态）（Asia/Shanghai）
 工程路径（交付）：`D:\github\鲸跃光轨`  
 工作副本：`C:\Users\13528\Documents\deepseek-harness\default-workspace\_build\鲸跃光轨`
 
-> **2026-12-21 晚最终状态**：按用户要求，浏览器 Preview / StartPreview.bat / `.window_profile` / CDP QA 工具已删除，
-> 项目只保留 Unity v2（`Build\Windows\LumenLeap.exe`，根目录两个快捷方式都指向它）。本报告 1–7 节与 8.4.x 的浏览器版实测
-> 是移植过程的历史存档；当前验收以 **8.5–8.7** 的 Unity 实窗结果为准。
+> **2026-12-23 v38 当前状态**：Unity 2022.3.56f1c1 可正常批处理构建，当前可执行文件由 `BuildWindows.bat` 生成；自检、谱面包往返、3D 缺失回退和 Complete/Failed 结算实窗验证见 `Logs/player_v38_*.log` 与 README 的 v38 章节。
+> 本报告第 1 节“Unity 许可证未激活”、1–8.4 的浏览器 Preview 内容都是早期历史存档，不代表当前工程状态；后续 8.5–8.43 及 README v38 才是 Unity 实现记录。
 
 ## 1. 环境与限制
 
@@ -911,9 +910,17 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - HOLD continuous shatter: StartHold spawns one Shatter (9 shards); maintenance tick every .19s now calls _fx.SpawnShatter(HoldShatterPos(hv)) at clamped current beat on ribbon; same FxManager.SpawnShatter as tap. New v37qa: holdStart at beat1.001 shards9; ticks .11s apart: 9,18,17,21,23,18,22; holdDone beat3.004 shards29, holding true throughout. FxManager.ActiveShardCount added for QA. Screenshots unity_v37_hold.
 - QA: player_v37_deepfishqa/swings/holdqa logs; screenshots unity_v37_3d/unity_v37_swings/unity_v37_hold; selftest83/83 errors0 warnings4 size153.5MB. 2D cover/3D gameplay split still holds.
 
+### 8.44 v38：结算状态与评级解耦、导入事务化与安全加固
+
+- 结算新增 `Complete`（黄色）/ `Failed`（红色）状态徽章；完整完成永远是 Complete，中途跌落才是 Failed。字母评级只按分数计算，跌落不再强制 F：实窗 QA `player_v38_resultqa.log` 验证 Complete+F（550000）与 Failed+C（720000），颜色日志分别为黄色与红色。`--v38qa` 输出两张 1920×1080 结算截图。
+- 歌曲导入先解码同目录私有临时副本，成功后才 `File.Replace` 原子替换，并替换 `AudioManager` 文件缓存；解码/替换失败保留旧歌。自定义谱面 JSON 也使用临时文件原子提交。
+- `.llchart` 导入限制 32 条目、277 MB 总解压量、64 KB manifest、4 MB chart JSON、256 MB 音频、16 MB 曲绘，并校验 BPM、拍数、数组数量、文字、轨道、音符、长条、跳板、地砖动效坐标；失败时回收已解出的资源。`player_v38_packagetest.log`：正常自定义/内置往返均通过，非法 BPM 与 33 条目包均被拒绝。
+- DeepFish3D 失败任务可重试；移除 GLB 后实跑 `--v37qa`，日志出现 `fell back to the 2D rear-view avatar` 且 `body2D=True modelReady=False`，自动游玩仍能继续。Editor 内容校验增加 GLB、9 张 3D 贴图与两套 3D shader。
+- 3D 角色、3D 剑和 2D 备用光刃的运行时材质/动态 Sprite 均在其 `OnDestroy` 中释放；移除机器专属 `csc.rsp`，改由 Unity 包模块引用网络请求/音频模块。
+- QA：`player_v38_selftest.log` 89/89；`player_v38_packagetest.log`、`player_v38_resultqa.log`、`player_v38_fallbackqa.log` 通过。
+
 ## 9. 结论
 
-- **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与
-  Autoplay/SelfTest/手动输入实窗验证已通过。
-- **已验证**：Unity 2022.3.56f1c1 重建成功（errors=0）；三首内置曲目 autoplay 全 Perfect / Full Combo / S / 1,000,000。
-- **仍属声明的范围**：VR/主机等未涉及；Unity 内的判定精测覆盖纯规则自检 + 真实 autoplay/手动边界测试，未做逐帧录像对比。
+- **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。
+- **已验证**：v38 构建、规则自检、11 张谱面路线、谱面包往返/拒绝非法包、3D 缺失 2D 回退、Complete/Failed 两种结算状态。
+- **历史记录**：第 1–7 节及 8.4 的 Edge/Preview 结果是旧存档，与当前 Unity 实现无关。
