@@ -300,6 +300,20 @@ namespace LumenLeap
             return fallback;
         }
 
+        /// <summary>v43: stable difficulty colours — Off steel, Low green, High amber, Max hot pink.</summary>
+        public static Color DifficultyColor(ChartData chart)
+        {
+            if (chart == null) return Palette.Cyan;
+            string k = ((chart.difficultyKey ?? "") + " " + (chart.difficulty ?? "")).ToLowerInvariant();
+            if (k.Contains("off") || k.Contains("关闭") || k.Contains("休闲")) return Palette.H("#93A6CB");
+            if (k.Contains("low") || k.Contains("简单") || k.Contains("初")) return Palette.Green;
+            if (k.Contains("high") || k.Contains("困难") || k.Contains("进阶")) return Palette.H("#FFB454");
+            if (k.Contains("max") || k.Contains("极难") || k.Contains("极限")) return Palette.HotPink;
+            var fallbacks = new[] { Palette.Cyan, Palette.Violet, Palette.Gold, Palette.Green, Palette.Orange, Palette.Pink };
+            int hash = 0; for (int i = 0; i < k.Length; i++) hash = (hash * 31 + k[i]) & 0x7fffffff;
+            return fallbacks[hash % fallbacks.Length];
+        }
+
         // ==================================================================
         // Loading animation: song select -> ~3s presentation -> gameplay
         // ==================================================================
@@ -490,11 +504,12 @@ namespace LumenLeap
                 var g = groups[gi];
                 var gsel = gi == selGroup;
                 ChartData any = DefaultChartForGroup(g);
-                Color accent = GameConstants.Hex(any != null ? any.colorHex : "#3EDCFF");
+                ChartData rowPick = gsel ? selected : PickChartPreservingDifficulty(g.charts, selected);
+                Color accent = DifficultyColor(rowPick != null ? rowPick : any);
                 var row = UiKit.TL(content, "SongRow_" + gi, 0f, padY + gi * rowH, viewW, rowInner);
                 Color rowFill = gsel ? new Color(0.075f, 0.11f, 0.25f, 0.98f) : new Color(0.045f, 0.07f, 0.16f, 0.94f);
                 var rowBg = UiKit.Round(row, rowFill, true);
-                UiKit.AddOutline(row, gsel ? accent : new Color(0.22f, 0.31f, 0.56f, 0.8f));
+                UiKit.AddOutline(row, gsel ? accent : new Color(accent.r * 0.55f, accent.g * 0.55f, accent.b * 0.55f, 0.72f));
                 if (gsel)
                 {
                     var stripe = UiKit.TL(row, "SelStripe", 0f, 26f, 5f, rowInner - 52f);
@@ -518,7 +533,6 @@ namespace LumenLeap
                     UiKit.LabelTL(row, "DiffChip" + di, dc.difficulty + " " + dc.difficultyValue.ToString("0.0"), 196f + di * 112f, 158f, 108f, 34f, 24,
                         dsel ? accent : Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
                 }
-                UiKit.LabelTR(row, "Counts", g.charts.Count + " 个难度   ·   " + (gsel ? "已选" : "点击选择"), 24f, 198f, 300f, 28f, 17, gsel ? accent : Palette.Dim, TextAnchor.MiddleRight);
                 var btn = row.gameObject.AddComponent<Button>();
                 btn.targetGraphic = rowBg;
                 btn.transition = Selectable.Transition.None;
@@ -535,10 +549,10 @@ namespace LumenLeap
             _songScrollLabel = UiKit.LabelTL(root, "ScrollHint", "滚轮上/下切换曲目 · 选中曲目始终居中 · 也可点击相邻曲目或上/下按钮", 232, 862, 660, 30, 16, Palette.Dim);
 
             // ---- right: selected chart detail / jacket ----
-            Color selAccent = GameConstants.Hex(selected.colorHex);
+            Color selAccent = DifficultyColor(selected);
             var detailBg = UiKit.TL(root, "DetailBackplate", 922f, 132f, 952f, 620f);
             UiKit.Round(detailBg, new Color(0.024f, 0.038f, 0.092f, 0.90f), false);
-            UiKit.AddOutline(detailBg, new Color(0.22f, 0.31f, 0.56f, 0.75f));
+            UiKit.AddOutline(detailBg, new Color(selAccent.r, selAccent.g, selAccent.b, 0.75f));
             UiKit.LabelTL(root, "CoverLabel", "曲绘  /  JACKET", 946f, 137f, 500f, 24f, 16f, Palette.Dim, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             var cover = UiKit.TL(root, "SelectedJacket", 946f, 170f, 380f, 380f);
             var coverImg = UiKit.AddRoundedCover(cover, ArtLib.Spr(string.IsNullOrEmpty(selected.jacket) ? "logo" : selected.jacket), 18f);
@@ -548,12 +562,10 @@ namespace LumenLeap
             var selTitle = UiKit.LabelTL(root, "SelTitle", selected.title, 1348f, 188f, 520f, 64f, 50f, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             selTitle.resizeTextForBestFit = true; selTitle.resizeTextMinSize = 28; selTitle.resizeTextMaxSize = 50;
             UiKit.LabelTL(root, "SelArtist", selected.artist, 1350f, 252f, 500f, 28f, 20f, Palette.Muted);
-            UiKit.LabelTL(root, "SelBpm", Mathf.RoundToInt(selected.bpm) + " BPM   ·   " + Mathf.RoundToInt(selected.lengthBeats * 60f / selected.bpm) + " 秒   ·   " + selected.notes.Length + " 光块 + " + selected.holds.Length + " 长条 + " + (selected.yellowNotes != null ? selected.yellowNotes.Length : 0) + " 黄符   ·   " + selected.pads.Length + " 跳板",
+            UiKit.LabelTL(root, "SelBpm", Mathf.RoundToInt(selected.bpm) + " BPM   ·   " + Mathf.RoundToInt(selected.lengthBeats * 60f / selected.bpm) + " 秒",
                 1350f, 286f, 520f, 28f, 18f, Palette.Muted);
-            UiKit.LabelTL(root, "SelDiffLabel", "当前难度", 1350f, 324f, 160f, 28f, 20f, Palette.Muted);
-            UiKit.LabelTL(root, "SelDiffName", selected.difficulty, 1350f, 346f, 250f, 58f, 44f, selAccent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            UiKit.LabelTL(root, "SelDiffNumLbl", "难度值", 1604f, 332f, 120f, 26f, 19f, Palette.Muted);
-            UiKit.LabelTL(root, "SelDiffNum", selected.difficultyValue.ToString("0.0"), 1602f, 350f, 220f, 64f, 52f, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            UiKit.LabelTL(root, "SelDiffNumLbl", "难度值", 1350f, 330f, 120f, 26f, 19f, Palette.Muted);
+            UiKit.LabelTL(root, "SelDiffNum", selected.difficultyValue.ToString("0.0"), 1348f, 348f, 220f, 64f, 52f, selAccent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             var descText = UiKit.LabelTL(root, "SelDesc", selected.description, 1350f, 418f, 500f, 92f, 20f, new Color(0.78f, 0.84f, 0.96f), TextAnchor.UpperLeft, FontStyle.Normal, true);
             descText.lineSpacing = 1.1f;
             var best = SaveSystem.GetBest(selected.id);
@@ -571,8 +583,11 @@ namespace LumenLeap
             {
                 var dc = curGroup.charts[di];
                 bool dsel = dc.id == selected.id;
-                UiKit.MakeButton(root, "DiffBtn" + di, dc.difficulty + "  ·  " + dc.difficultyValue.ToString("0.0"), 0, 1, 0, 1,
-                    dbx + di * 224f, -dby, 212f, 62f, () => _app.SelectChart(dc), dsel ? BtnStyle.Cyan : BtnStyle.Secondary, 23);
+                Color da = DifficultyColor(dc);
+                Color dfill = dsel ? new Color(da.r * 0.26f, da.g * 0.26f, da.b * 0.26f, 0.98f) : new Color(0.065f, 0.092f, 0.19f, 0.96f);
+                Color dborder = dsel ? da : new Color(da.r * 0.68f, da.g * 0.68f, da.b * 0.68f, 0.80f);
+                UiKit.MakeButtonCustom(root, "DiffBtn" + di, dc.difficulty + "  ·  " + dc.difficultyValue.ToString("0.0"), 0, 1, 0, 1,
+                    dbx + di * 224f, -dby, 212f, 62f, () => _app.SelectChart(dc), dfill, dborder, dsel ? Palette.Text : da, 23);
             }
             UiKit.LabelTL(root, "DiffHint", "每个难度有独立谱面与最佳成绩；切换难度会立刻试听对应 BPM 的曲目。", 946f, 680f, 900f, 28f, 18f, Palette.Dim);
 
@@ -1140,8 +1155,8 @@ namespace LumenLeap
             return Palette.Text;
         }
 
-        /// <summary>Run outcome is separate from the score grade: Complete is gold, Failed is red.</summary>
-        public static Color OutcomeColor(bool failed) => failed ? Palette.Red : Palette.Gold;
+        /// <summary>Run outcome is separate from the score grade: Complete is blue, Failed is white.</summary>
+        public static Color OutcomeColor(bool failed) => failed ? Palette.Text : new Color(0.30f, 0.66f, 1f);
 
         public void ShowResult(ResultData r)
         {
@@ -1162,15 +1177,16 @@ namespace LumenLeap
             string outcomeDetail = r.failed ? "中途跌落" : (r.isTest ? "试玩完成" : "完整打完");
             UiKit.LabelTL(root, "ResultKicker", r.OutcomeLabel.ToUpperInvariant() + "  /  " + outcomeDetail,
                 82, 38, 760, 28, 19, accent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            var statusPill = UiKit.TL(root, "ResultStatus", 1556, 40, 292, 54);
+            // v43: centre-top status badge (was tucked into the top-right corner).
+            var statusPill = UiKit.TL(root, "ResultStatus", 780, 40, 360, 68);
             UiKit.Round(statusPill, new Color(accent.r * 0.20f, accent.g * 0.20f, accent.b * 0.20f, 0.96f), true);
             UiKit.AddOutline(statusPill, new Color(accent.r, accent.g, accent.b, 0.88f));
-            UiKit.LabelCenter(statusPill, "Text", r.OutcomeLabel, 0, 0, 278, 46, 28, accent, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            UiKit.LabelCenter(statusPill, "Text", r.OutcomeLabel, 0, 0, 336, 56, 32, accent, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
             string headline = r.failed ? "坠入虚空" : (r.fullCombo ? "全连通关！" : "演奏完成");
             UiKit.LabelTL(root, "Headline", headline, 78, 62, 900, 68, 54, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             string subline = r.failed ? (r.failReason + "。别灰心，再来一次，脚步会更稳。") :
                 (r.fullCombo ? "没有一枚光块从刀尖溜走，这就是双刃的默契。" : "双刃已经记住了节拍，下一遍把每个判定都打得更漂亮。");
-            UiKit.LabelTL(root, "Subline", subline, 82, 132, 1000, 30, 21, r.failed ? new Color(1f, 0.72f, 0.8f) : Palette.Muted);
+            UiKit.LabelTL(root, "Subline", subline, 82, 132, 1000, 30, 21, Palette.Muted);
 
             // ---- left: jacket / song / difficulty ----
             var cover = UiKit.TL(root, "ResultCover", 88, 192, 420, 420);

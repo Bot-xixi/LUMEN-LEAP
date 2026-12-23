@@ -64,6 +64,7 @@ namespace LumenLeap
         private string _devV38QADir;
         private string _devV39QADir;
         private string _devV40QADir;
+        private string _devV43QADir;
         private string _devV42QADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
@@ -142,6 +143,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV40QADir)) { EnterMenu(); StartCoroutine(V40QARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV43QADir)) { EnterMenu(); StartCoroutine(V43QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV42QADir)) { EnterMenu(); StartCoroutine(V42QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
@@ -194,6 +196,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v38qa=")) { _devV38QADir = a.Substring("--v38qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v39qa=")) { _devV39QADir = a.Substring("--v39qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v40qa=")) { _devV40QADir = a.Substring("--v40qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v43qa=")) { _devV43QADir = a.Substring("--v43qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
@@ -1190,8 +1193,11 @@ namespace LumenLeap
             check(failedHighScore.OutcomeLabel == "Failed" && failedHighScore.RankLetter == "C", "mid-run fall keeps its score-based C grade while outcome is Failed");
             var completeLowScore = new ResultData { failed = false, finished = true, score = 550000, derivedRank = ResultData.RankFromScore(550000) };
             check(completeLowScore.OutcomeLabel == "Complete" && completeLowScore.RankLetter == "F", "completed low-score run is Complete, never Failed, with grade F");
-            check(GameUi.OutcomeColor(false).g > GameUi.OutcomeColor(false).b && GameUi.OutcomeColor(true).r > GameUi.OutcomeColor(true).b,
-                "Complete status is yellow and Failed status is red");
+            check(GameUi.OutcomeColor(false).b > GameUi.OutcomeColor(false).r && GameUi.OutcomeColor(false).b > GameUi.OutcomeColor(false).g &&
+                  GameUi.OutcomeColor(true).r > 0.9f && GameUi.OutcomeColor(true).g > 0.9f && GameUi.OutcomeColor(true).b > 0.9f,
+                "Complete status is blue and Failed status is white");
+            check(GameUi.DifficultyColor(new ChartData { difficulty = "Off" }).Equals(GameUi.DifficultyColor(new ChartData { difficulty = "Off", title = "other" })),
+                "difficulty colours do not depend on the song");
             check(GameUi.RankColor("V+", false).r < GameUi.RankColor("S", false).r - 0.2f, "V+ is blue, other grades white");
             check(GameUi.RankColor("S", true).r < GameUi.RankColor("S", false).r - 0.1f, "full combo (not AP) grades are purple");
             check(GameUi.RankColor("V+", true).r < GameUi.RankColor("S", true).r - 0.1f, "AP V+ stays blue, not purple");
@@ -1574,6 +1580,42 @@ namespace LumenLeap
             while (Runner != null && Runner.DevV37Holding && total < 2f) { total += Time.unscaledDeltaTime; yield return null; }
             Debug.Log("[LumenLeap] v37 holdDone total=" + total.ToString("0.000") + " " + (Runner != null ? Runner.DevV37HoldProbe() : "no-runner"));
             Debug.Log("[LumenLeap] v37qa complete state=" + State + " runner=" + (Runner != null) + " avatar=" + (Runner != null ? Runner.DevV36AvatarProbe() : "no-runner"));
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
+        /// <summary>--v43qa=&lt;dir&gt;: capture the four built-in difficulty frame colours and log their RGB values.</summary>
+        private IEnumerator V43QARoutine()
+        {
+            Directory.CreateDirectory(_devV43QADir);
+            _devShotsDir = _devV43QADir;
+            yield return new WaitForSecondsRealtime(1.4f);
+            if (State != AppState.Menu) yield break;
+            var charts = SaveSystem.LoadAllCharts();
+            var original = SelectedChart;
+            string[] ids = { "lumen-leap-off", "neon-warmup-low", "overclock-nebula-high", "lumen-leap" };
+            string[] tags = { "off_steel", "low_green", "high_amber", "max_pink" };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                ChartData c = charts.Find(x => x != null && x.id == ids[i]);
+                if (c == null) c = SaveSystem.GetChart(ids[i]);
+                if (c == null) continue;
+                SelectedChart = c;
+                State = AppState.SongSelect;
+                Ui.ShowSongSelect(charts, c);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Color dc = GameUi.DifficultyColor(c);
+                Debug.Log("[LumenLeap] v43 diffColor id=" + c.id + " difficulty=" + c.difficulty + " key=" + c.difficultyKey +
+                          " rgb=" + dc.r.ToString("0.000") + "," + dc.g.ToString("0.000") + "," + dc.b.ToString("0.000"));
+                yield return Capture("v43_songselect_" + (i + 1) + "_" + tags[i]);
+            }
+            if (original != null)
+            {
+                SelectedChart = original;
+                State = AppState.SongSelect;
+                Ui.ShowSongSelect(charts, original);
+            }
+            Debug.Log("[LumenLeap] v43qa complete");
             yield return new WaitForSecondsRealtime(0.2f);
             Application.Quit();
         }

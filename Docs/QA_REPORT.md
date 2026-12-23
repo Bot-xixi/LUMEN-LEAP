@@ -950,6 +950,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - 复扫修复：内置 jacket/logo 导入改为 `isReadable=true`，实窗 `builtinRounded=True`；`ArtLib.Forget` 清圆角缓存；黄色音符自动扩轨/补砖、撤销/批量/选区清理接入；高级镜像补轨和支撑、平移全量预检、flyin 倒放转换；验证器 Floor 行号和黄符可达性；波形纹理销毁；末小节 A-B 循环；生成器保留编辑层。
 - QA logs: `player_v42_selftest.log` 93/93；`player_v42_qa.log` t0=0/t8=4/t16=6.667，预览第8拍 elapsed≈4.25 时 perfect=1，最终 perfect=2 miss=0，返回 ChartEditor；`player_v42_packagetest.log` 分段BPM往返；`player_v42_v39qa.log` 与 `player_v42_v40qa.log` 正常路径通过。Build errors=0 warnings=0 size153.7MB。
 
+### 8.47 v43：选曲界面精简、难度绑定颜色与结算状态样式
+
+- SongSelect: removed row Counts label (“N个难度·已选/点击选择”）；detail SelBpm now only “BPM · 时长”；removed SelDiffLabel文字和难度名称文字，difficulty value moved to left with accent.
+- `GameUi.DifficultyColor(ChartData)`: stable difficulty palette Off #93A6CB, Low #58E6B2, High #FFB454, Max #FF5BAE; unknown/custom difficulties get deterministic fallback. Row outline/stripe, title accents, thumbnail outline, detail outline/cover or other selAccent and difficulty buttons all use it; unselected group accent uses PickChartPreservingDifficulty with selected, so same difficulty gives same color across songs. QA v43 diffColor logs rgb for four builtins.
+- Results: OutcomeColor(false)=bright blue (0.30,0.66,1.00), OutcomeColor(true)=Palette.Text white. ResultStatus moved from 1556,40 to 780,40 360x68 font32 (centre top); accent global styling uses new blue/white; subline neutral. Ranking remains score-based. v38qa screens show Complete blue centre and Failed white centre.
+- QA: player_v43_selftest.log 94/94; player_v43_songselect.log, player_v43_result.log, player_v43_colors.log; screenshots unity_v43_songselect/result/colors. Build errors0 warnings0 size153.7MB.
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

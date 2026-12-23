@@ -480,3 +480,8 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 - Grid: integer beat labels are positioned at the actual note-icon slot centre for the active subdivision.
 - Robustness: readable built-in covers for RoundedCover and cache eviction; yellow reachability/tile/selection/undo/batch; advanced active-lane/support/atomic shift/flyin reverse; validator Floor rows + yellow checks; wave texture cleanup; metronome last-bar loop; generator preserves yellow/stage/BPM layers.
 - QA: selftest93/93; `player_v42_qa.log` verifies 120→180 tempo at beat8=4.000s and autoplay preview 2/2 perfect; package roundtrip includes bpmChanges; v39/v40 QA rerun passes.
+
+### v43
+- SongSelect declutter: row Counts label removed; SelBpm only BPM + duration; removed SelDiffLabel/SelDiffName (difficulty value kept, moved to left).
+- GameUi.DifficultyColor: Off steel #93A6CB, Low green #58E6B2, High amber #FFB454, Max pink #FF5BAE; deterministic fallback for custom. Used for row/detail frames, stripes, covers, accents, difficulty buttons; unselected rows use same difficulty via PickChartPreservingDifficulty. Does not depend on song colorHex.
+- Result: OutcomeColor(false) bright blue (0.30,0.66,1.00), OutcomeColor(true) Palette.Text white; ResultStatus moved to centre-top (780,40,360x68) with larger font32; accent-driven result elements use new colors. Selftest94/94, v43qa captures color states for four difficulties; screenshots unity_v43_*. 
