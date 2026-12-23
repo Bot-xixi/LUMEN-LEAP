@@ -65,6 +65,7 @@ namespace LumenLeap
         private string _devV39QADir;
         private string _devV40QADir;
         private string _devV43QADir;
+        private string _devV46QADir;
         private string _devV42QADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
@@ -144,6 +145,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV40QADir)) { EnterMenu(); StartCoroutine(V40QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV43QADir)) { EnterMenu(); StartCoroutine(V43QARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV46QADir)) { EnterMenu(); StartCoroutine(V46QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV42QADir)) { EnterMenu(); StartCoroutine(V42QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
@@ -197,6 +199,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v39qa=")) { _devV39QADir = a.Substring("--v39qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v40qa=")) { _devV40QADir = a.Substring("--v40qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v43qa=")) { _devV43QADir = a.Substring("--v43qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
@@ -444,14 +447,120 @@ namespace LumenLeap
             EnterEditor(copy);
         }
 
-        /// <summary>v22: song-select "编辑该谱面" enters the selected chart directly and returns to song select on exit.</summary>
+        /// <summary>v46: the song-select "编辑该谱面" button first opens the edit-current / create-new-difficulty chooser.</summary>
         public void EditSelectedChartFromSongSelect()
         {
             if (State != AppState.SongSelect || SelectedChart == null) return;
+            Ui.ShowEditChartPrompt(SelectedChart);
+        }
+
+        /// <summary>v22/v46: edit the currently selected difficulty (entered from the new chooser).</summary>
+        public void EditCurrentDifficultyFromSongSelect()
+        {
+            if (State != AppState.SongSelect || SelectedChart == null) return;
+            Ui.CloseEditChartPrompt();
             var copy = SelectedChart.Clone();
             copy.isBuiltIn = SelectedChart.isBuiltIn;
             EnterEditor(copy);
             _editorOpenedFromSongSelect = true;
+        }
+
+        private static string DifficultySlug(string raw)
+        {
+            var sb = new System.Text.StringBuilder();
+            string s = (raw ?? "").Trim().ToLowerInvariant();
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                bool ascii = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+                if (ascii) sb.Append(c);
+                else if (sb.Length > 0 && sb[sb.Length - 1] != '-') sb.Append('-');
+            }
+            return sb.ToString().Trim('-');
+        }
+
+        private static string DifficultyHash(string raw)
+        {
+            uint h = 2166136261u;
+            string s = raw ?? "";
+            for (int i = 0; i < s.Length; i++) { h ^= s[i]; h *= 16777619u; }
+            return h.ToString("x8");
+        }
+
+        /// <summary>v46: validate and create a new sibling difficulty from a deep clone of the current chart.
+        /// The original chart is never modified; the new chart is saved as a separate custom JSON and opened in the editor.</summary>
+        public bool TryCreateNewDifficultyFromSelected(string rawName, string rawValue, out string error)
+        {
+            error = "";
+            if (State != AppState.SongSelect || SelectedChart == null) { error = "当前不在选曲界面。"; return false; }
+            string name = (rawName ?? "").Trim();
+            if (name.Length < 1 || name.Length > 24) { error = "难度名称需为 1–24 个字符。"; return false; }
+            for (int i = 0; i < name.Length; i++) if (char.IsControl(name[i])) { error = "难度名称不能包含控制字符。"; return false; }
+            float value;
+            string vs = (rawValue ?? "").Trim().Replace(',', '.');
+            if (!float.TryParse(vs, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value) ||
+                float.IsNaN(value) || float.IsInfinity(value) || value < 0.1f || value > 99.9f)
+            { error = "难度值请输入 0.1–99.9 之间的数字。"; return false; }
+            value = Mathf.Round(value * 10f) / 10f;
+
+            ChartData src = SelectedChart;
+            var all = SaveSystem.LoadAllCharts();
+            string groupKey = string.IsNullOrEmpty(src.songId) ? src.id : src.songId;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var c = all[i]; if (c == null) continue;
+                string g = string.IsNullOrEmpty(c.songId) ? c.id : c.songId;
+                if (g == groupKey && string.Equals((c.difficulty ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase))
+                { error = "这首歌已经有「" + name + "」难度了，请换一个名称。"; return false; }
+            }
+            string baseKey = DifficultySlug(name);
+            if (baseKey.Length == 0) baseKey = "difficulty-" + DifficultyHash(name);
+            string key = baseKey; int suffix = 2;
+            while (HasDifficultyKey(all, groupKey, key)) { key = baseKey + "-" + suffix; suffix++; }
+            string baseId = groupKey + "-" + key;
+            string id = baseId; suffix = 2;
+            while (HasChartId(all, id)) { id = baseId + "-" + suffix; suffix++; }
+
+            ChartData created = src.Clone();
+            created.id = id;
+            created.songId = groupKey;
+            created.difficulty = name;
+            created.difficultyKey = key;
+            created.difficultyValue = value;
+            created.stars = Mathf.Clamp(Mathf.RoundToInt(value), 1, 20);
+            created.isBuiltIn = false;
+            created.filePath = null;
+            try { SaveSystem.SaveCustom(created); }
+            catch (Exception e) { error = "保存新难度失败：" + e.Message; return false; }
+
+            var refreshed = SaveSystem.LoadAllCharts(true);
+            ChartData persisted = created;
+            for (int i = 0; i < refreshed.Count; i++) if (refreshed[i] != null && refreshed[i].id == id) { persisted = refreshed[i]; break; }
+            SelectedChart = persisted;
+            SaveSystem.SelectedChartId = persisted.id;
+            Ui.ClearOverlay();
+            EnterEditor(persisted.Clone());
+            _editorOpenedFromSongSelect = true;
+            Debug.Log("[LumenLeap] v46 newDifficulty id=" + persisted.id + " name=" + persisted.difficulty + " key=" + persisted.difficultyKey +
+                      " value=" + persisted.difficultyValue.ToString("0.0") + " from=" + src.id + " file=" + persisted.filePath);
+            return true;
+        }
+
+        private static bool HasDifficultyKey(List<ChartData> all, string groupKey, string key)
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                var c = all[i]; if (c == null) continue;
+                string g = string.IsNullOrEmpty(c.songId) ? c.id : c.songId;
+                if (g == groupKey && string.Equals(c.difficultyKey ?? "", key, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        private static bool HasChartId(List<ChartData> all, string id)
+        {
+            for (int i = 0; i < all.Count; i++) if (all[i] != null && string.Equals(all[i].id, id, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         /// <summary>v9: the chart-lab entry shows the whole chart library first (pick any chart to edit, or create a new one).</summary>
@@ -1058,6 +1167,11 @@ namespace LumenLeap
                     if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) OpenSongSelect();
                     break;
                 case AppState.SongSelect:
+                    if (Ui != null && Ui.IsEditChartPromptOpen)
+                    {
+                        if (Input.GetKeyDown(KeyCode.Escape)) Ui.CloseEditChartPrompt();
+                        break;
+                    }
                     Ui.UpdateSongScroll(Time.unscaledDeltaTime);
                     // whole left half of the screen is the scroll surface
                     if (Input.mousePosition.x < Screen.width * 0.5f && Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
@@ -1584,6 +1698,81 @@ namespace LumenLeap
             Application.Quit();
         }
 
+        /// <summary>--v46qa=&lt;dir&gt;: exercise the edit-current/create-new-difficulty chooser and a real new difficulty roundtrip, then clean up its QA file.</summary>
+        private IEnumerator V46QARoutine()
+        {
+            Directory.CreateDirectory(_devV46QADir);
+            _devShotsDir = _devV46QADir;
+            yield return new WaitForSecondsRealtime(1.5f);
+            if (State != AppState.Menu) yield break;
+            var original = SelectedChart;
+            string originalId = SaveSystem.SelectedChartId;
+            var src = SaveSystem.GetChart("lumen-leap-high");
+            SelectedChart = src; State = AppState.SongSelect;
+            Ui.ShowSongSelect(SaveSystem.LoadAllCharts(true), src);
+            yield return new WaitForSecondsRealtime(0.6f);
+            int beforeCount = SaveSystem.LoadAllCharts().Count;
+            DevClickButton("EditSelected");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] v46 prompt open=" + Ui.IsEditChartPromptOpen + " state=" + State + " editor=" + (_editor != null) + " " + Ui.DevV46PromptProbe());
+            yield return Capture("v46_01_edit_choice_prompt");
+
+            DevClickButton("CreateNewDifficultyButton");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] v46 form " + Ui.DevV46PromptProbe());
+            yield return Capture("v46_02_create_new_difficulty_form");
+            var nf = GameObject.Find("NewDifficultyName"); var vf = GameObject.Find("NewDifficultyValue");
+            var nameField = nf != null ? nf.GetComponent<UnityEngine.UI.InputField>() : null;
+            var valueField = vf != null ? vf.GetComponent<UnityEngine.UI.InputField>() : null;
+            if (nameField != null) nameField.text = "High";
+            if (valueField != null) valueField.text = "8.8";
+            yield return null;
+            DevClickButton("ConfirmNewDifficultyButton");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] v46 duplicateRejected " + Ui.DevV46PromptProbe() + " state=" + State + " editor=" + (_editor != null) + " count=" + SaveSystem.LoadAllCharts().Count);
+            yield return Capture("v46_03_duplicate_name_rejected");
+
+            nf = GameObject.Find("NewDifficultyName"); vf = GameObject.Find("NewDifficultyValue");
+            nameField = nf != null ? nf.GetComponent<UnityEngine.UI.InputField>() : null;
+            valueField = vf != null ? vf.GetComponent<UnityEngine.UI.InputField>() : null;
+            string uniqueName = "QA 新难度 " + DateTime.Now.ToString("HHmmss");
+            if (nameField != null) nameField.text = uniqueName;
+            if (valueField != null) valueField.text = "9.8";
+            yield return null;
+            DevClickButton("ConfirmNewDifficultyButton");
+            yield return new WaitForSecondsRealtime(0.8f);
+            string newId = SelectedChart != null ? SelectedChart.id : "none";
+            string newPath = SelectedChart != null ? SelectedChart.filePath : "";
+            int afterCount = SaveSystem.LoadAllCharts(true).Count;
+            Debug.Log("[LumenLeap] v46 created state=" + State + " editor=" + (_editor != null) + " fromSelect=" + EditorOpenedFromSongSelect +
+                      " id=" + newId + " name=" + (SelectedChart != null ? SelectedChart.difficulty : "?") +
+                      " key=" + (SelectedChart != null ? SelectedChart.difficultyKey : "?") + " value=" + (SelectedChart != null ? SelectedChart.difficultyValue.ToString("0.0") : "?") +
+                      " count=" + beforeCount + "->" + afterCount + " file=" + newPath + " fileExists=" + (!string.IsNullOrEmpty(newPath) && File.Exists(newPath)));
+            yield return Capture("v46_04_editor_created_difficulty");
+            var again = SaveSystem.LoadAllCharts(true);
+            ChartData origAfter = null; for (int i = 0; i < again.Count; i++) if (again[i] != null && again[i].id == src.id) origAfter = again[i];
+            Debug.Log("[LumenLeap] v46 sourceUntouched id=" + src.id + " difficulty=" + (origAfter != null ? origAfter.difficulty : "MISSING") +
+                      " value=" + (origAfter != null ? origAfter.difficultyValue.ToString("0.0") : "?"));
+            DevClickButton("BackButton");
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] v46 afterBack state=" + State + " selected=" + (SelectedChart != null ? SelectedChart.id : "none") + " sameNew=" + ((SelectedChart != null ? SelectedChart.id : "") == newId));
+            yield return Capture("v46_05_songselect_new_difficulty");
+
+            bool cleaned = false;
+            try
+            {
+                if (!string.IsNullOrEmpty(newPath) && File.Exists(newPath) && newPath.IndexOf(newId, StringComparison.OrdinalIgnoreCase) >= 0)
+                { File.Delete(newPath); cleaned = true; }
+            }
+            catch { }
+            SaveSystem.LoadAllCharts(true);
+            SaveSystem.SelectedChartId = originalId;
+            if (original != null) SelectedChart = SaveSystem.GetChart(originalId);
+            Debug.Log("[LumenLeap] v46qa complete cleaned=" + cleaned + " finalCount=" + SaveSystem.LoadAllCharts(true).Count);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
         /// <summary>--v43qa=&lt;dir&gt;: capture the four built-in difficulty frame colours and log their RGB values.</summary>
         private IEnumerator V43QARoutine()
         {
@@ -2029,6 +2218,10 @@ namespace LumenLeap
             Debug.Log("[LumenLeap] v22 songselect state=" + State + " editLabel=\"" + editLabel + "\" " + Audio.DevMenuProbe());
             yield return Capture("v22_02_songselect_edit_button");
             DevClickButton("EditSelected");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] v22 editPrompt open=" + Ui.IsEditChartPromptOpen + " state=" + State + " " + Ui.DevV46PromptProbe());
+            yield return Capture("v22_02b_edit_prompt");
+            DevClickButton("EditCurrentDifficultyButton");
             yield return new WaitForSecondsRealtime(0.8f);
             Debug.Log("[LumenLeap] v22 afterEdit state=" + State + " editor=" + (_editor != null) + " fromSelect=" + EditorOpenedFromSongSelect +
                       " selectedId=" + (SelectedChart != null ? SelectedChart.id : "none"));

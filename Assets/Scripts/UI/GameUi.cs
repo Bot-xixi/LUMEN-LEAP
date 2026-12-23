@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace LumenLeap
 {
     /// <summary>Builds and presents every screen outside gameplay (menu, song select, modals).</summary>
-    public class GameUi
+    public partial class GameUi
     {
         private GameApp _app;
         private RectTransform _canvasRoot, _screenRoot, _overlayRoot, _hudHolder;
@@ -83,6 +83,8 @@ namespace LumenLeap
 
         public void ClearOverlay()
         {
+            _editChartPromptOpen = false;
+            _editPromptChart = null;
             UiKit.DestroyChildren(_overlayRoot);
         }
 
@@ -385,7 +387,8 @@ namespace LumenLeap
             if (k.Contains("low") || k.Contains("简单") || k.Contains("初")) return Palette.Green;
             if (k.Contains("high") || k.Contains("困难") || k.Contains("进阶")) return Palette.HotPink;
             if (k.Contains("max") || k.Contains("极难") || k.Contains("极限")) return Palette.H("#FFB454");
-            var fallbacks = new[] { Palette.Cyan, Palette.Violet, Palette.Gold, Palette.Green, Palette.Orange, Palette.Pink };
+            // Custom difficulty names get their own deterministic palette, disjoint from the four built-in families.
+            var fallbacks = new[] { Palette.Cyan, Palette.Violet, Palette.Blue, Palette.H("#C6E35C"), Palette.H("#FF8B5E"), Palette.Pink };
             int hash = 0; for (int i = 0; i < k.Length; i++) hash = (hash * 31 + k[i]) & 0x7fffffff;
             return fallbacks[hash % fallbacks.Length];
         }
@@ -597,12 +600,20 @@ namespace LumenLeap
                 UiKit.LabelTL(row, "Sub", (string.IsNullOrEmpty(any.subtitle) ? "ORIGINAL TRACK" : any.subtitle) + "  ·  " + any.artist, 196f, 78f, 600f, 28f, 19, accent,
                     TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
                 UiKit.LabelTL(row, "Bpm", Mathf.RoundToInt(any.bpm) + " BPM   ·   " + Mathf.RoundToInt(any.lengthBeats * 60f / any.bpm) + " 秒", 196f, 110f, 360f, 24f, 17, Palette.Muted);
-                for (int di = 0; di < g.charts.Count; di++)
+                int chipCount = g.charts.Count;
+                int chipCols = chipCount <= 4 ? Mathf.Max(1, chipCount) : Mathf.Min(6, Mathf.CeilToInt(chipCount / 2f));
+                float chipWidth = (viewW - 196f - 16f - (chipCols - 1) * 10f) / Mathf.Max(1, chipCols);
+                for (int di = 0; di < chipCount; di++)
                 {
                     var dc = g.charts[di];
                     bool dsel = dc.id == selected.id;
-                    UiKit.LabelTL(row, "DiffChip" + di, dc.difficulty + " " + dc.difficultyValue.ToString("0.0"), 196f + di * 112f, 158f, 108f, 34f, 24,
+                    int chipRow = di / chipCols, chipCol = di % chipCols;
+                    float chipFont = chipRow > 0 ? 21f : 24f;
+                    var chip = UiKit.LabelTL(row, "DiffChip" + di, dc.difficulty + " " + dc.difficultyValue.ToString("0.0"),
+                        196f + chipCol * (chipWidth + 10f), 158f + chipRow * 32f, chipWidth, 30f, chipFont,
                         dsel ? accent : Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+                    chip.resizeTextForBestFit = true; chip.resizeTextMinSize = 11; chip.resizeTextMaxSize = Mathf.RoundToInt(chipFont);
+                    chip.horizontalOverflow = HorizontalWrapMode.Wrap; chip.verticalOverflow = VerticalWrapMode.Truncate;
                 }
                 var btn = row.gameObject.AddComponent<Button>();
                 btn.targetGraphic = rowBg;
@@ -650,17 +661,30 @@ namespace LumenLeap
             // difficulty buttons for the selected song
             var curGroup = groups[Mathf.Max(0, selGroup)];
             float dbx = 946f, dby = 602f;
-            for (int di = 0; di < curGroup.charts.Count; di++)
+            int diffCount = curGroup.charts.Count;
+            int diffCols = diffCount <= 4 ? Mathf.Max(1, diffCount) : Mathf.Min(6, Mathf.CeilToInt(diffCount / 2f));
+            float diffWidth = (896f - (diffCols - 1) * 12f) / Mathf.Max(1, diffCols);
+            bool diffTwoRows = diffCount > diffCols;
+            for (int di = 0; di < diffCount; di++)
             {
                 var dc = curGroup.charts[di];
                 bool dsel = dc.id == selected.id;
                 Color da = DifficultyColor(dc);
                 Color dfill = dsel ? new Color(da.r * 0.26f, da.g * 0.26f, da.b * 0.26f, 0.98f) : new Color(0.065f, 0.092f, 0.19f, 0.96f);
                 Color dborder = dsel ? da : new Color(da.r * 0.68f, da.g * 0.68f, da.b * 0.68f, 0.80f);
-                UiKit.MakeButtonCustom(root, "DiffBtn" + di, dc.difficulty + "  ·  " + dc.difficultyValue.ToString("0.0"), 0, 1, 0, 1,
-                    dbx + di * 224f, -dby, 212f, 62f, () => _app.SelectChart(dc), dfill, dborder, dsel ? Palette.Text : da, 23);
+                int drow = di / diffCols, dcol = di % diffCols;
+                string dlabel = diffTwoRows ? dc.difficulty + "\n" + dc.difficultyValue.ToString("0.0")
+                                             : dc.difficulty + "  ·  " + dc.difficultyValue.ToString("0.0");
+                var diffBtn = UiKit.MakeButtonCustom(root, "DiffBtn" + di, dlabel, 0, 1, 0, 1,
+                    dbx + dcol * (diffWidth + 12f), -(dby + drow * 68f), diffWidth, 62f, () => _app.SelectChart(dc),
+                    dfill, dborder, dsel ? Palette.Text : da, diffTwoRows ? 18 : 23);
+                if (diffTwoRows && diffBtn != null)
+                {
+                    var dt = diffBtn.GetComponentInChildren<Text>();
+                    if (dt != null) { dt.resizeTextForBestFit = true; dt.resizeTextMinSize = 11; dt.resizeTextMaxSize = 18; dt.lineSpacing = 0.95f; }
+                }
             }
-            UiKit.LabelTL(root, "DiffHint", "每个难度有独立谱面与最佳成绩；切换难度会立刻试听对应 BPM 的曲目。", 946f, 680f, 900f, 28f, 18f, Palette.Dim);
+            if (!diffTwoRows) UiKit.LabelTL(root, "DiffHint", "每个难度有独立谱面与最佳成绩；切换难度会立刻试听对应 BPM 的曲目。", 946f, 680f, 900f, 28f, 18f, Palette.Dim);
 
             // ---- bottom corners ----
             UiKit.MakeButton(root, "BackMenu", "‹  返回主菜单", 0, 0, 0, 0, 60, 32, 240, 64,

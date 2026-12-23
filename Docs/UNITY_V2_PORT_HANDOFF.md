@@ -493,3 +493,8 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 
 ### v45
 - SortDir now shows exactly one arrow: cyan ↑ for asc, cyan ↓ for desc; same button click toggles via ToggleSongSortDir. SortBy dropdown unchanged. QA screenshots unity_v45_sort crop_up/crop_down; build 0/0, selftest94/94.
+
+### v46
+- GameUi partial EditDifficultyDialog.cs adds ShowEditChartPrompt (two cards: EditCurrentDifficultyButton, CreateNewDifficultyButton; Esc/Cancel/backdrop dismiss) and ShowNewDifficultyForm (name/value inputs, template summary, color preview, inline error, Back/Confirm). AppState remains SongSelect; GameApp.Update gates SongSelect input while IsEditChartPromptOpen.
+- GameApp.EditSelectedChartFromSongSelect now opens prompt. EditCurrentDifficultyFromSongSelect preserves prior direct edit flow. TryCreateNewDifficultyFromSelected validates name 1-24 no control, value .1-99.9, duplicate per song group; clones current chart (copies songId/title/audio/jacket/BPM/notes/holds/yellow/pads/tiles/fx/events/tempo), new unique difficultyKey/id, stars, saves separate custom JSON, selects it, enters editor (_editorOpenedFromSongSelect true). Original unchanged, new best empty. Custom name colors deterministic and disjoint from builtin palette. Song-select chips/difficulty buttons wrap+bss-fit for 5+ difficulties.
+- QA: --v46qa logs/player_v46_qa.log and screenshots/unity_v46; prompt open true SongSelect, form default 新难度 7.5, duplicate High rejected, QA 新难度 222333 value 9.8 created id lumen-leap-qa-222333 count13→14 in ChartEditor fromSelect true; source High still 6.5; back returns SongSelect selected new; test file cleaned true finalCount13. --v22shots updated to click EditCurrentDifficultyButton; selftest94/94, build0/0 size153.7MB.

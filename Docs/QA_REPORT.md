@@ -968,6 +968,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - SongSelect SortDir label changed from dual rich-text ↑↓ to one cyan arrow reflecting current state: asc → "↑", desc → "↓"; click still calls ToggleSongSortDir. SortBy dropdown untouched.
 - QA player_v45_sort.log sortTitle desc=False then desc=True; screenshots unity_v45_sort/crop_up.png & crop_down.png; build errors0 warnings0 size153.7MB; selftest94/94.
 
+### 8.50 v46：编辑该谱面的双选提示框 + 创建新难度
+
+- New partial GameUi EditDifficultyDialog.cs: ShowEditChartPrompt with two large buttons EditCurrentDifficultyButton / CreateNewDifficultyButton, Cancel/Esc. AppState remains SongSelect while prompt open; GameApp.Update gates scroll/Enter/Esc so modal cannot leak. GameApp.EditCurrentDifficultyFromSongSelect is old direct edit; EditSelectedChartFromSongSelect now just opens prompt.
+- Create form: NewDifficultyName (default suggestion), NewDifficultyValue (default current+1.0), template summary, color preview, BackToEditChoiceButton / ConfirmNewDifficultyButton / inline validation error. GameApp.TryCreateNewDifficultyFromSelected validates length/control chars/value .1–99.9/duplicate name per song group; clones current chart, keeps songId/audio/jacket/BPM etc, assigns unique difficultyKey + new id, sets difficulty/difficultyValue/stars, saves custom JSON, selects it, enters editor with _editorOpenedFromSongSelect=true. Original untouched; old best record stays with old id; new id fresh.
+- Layout: song-select difficulty chips and right difficulty buttons now auto-wrap with best-fit text (5+ difficulties no overflow); new custom palette excludes built-in family colours. Prompt hint moved below Cancel; footer/hint overlap fixed.
+- QA player_v46_qa.log: prompt open True state SongSelect editor False; form default 新难度/7.5; duplicate High rejected stays SongSelect count13; valid QA 新难度 222333 value9.8 created id lumen-leap-qa-222333, state ChartEditor fromSelect True, count13→14 file exists; original High remains6.5; BackButton returns SongSelect selected new sameNew True; QA removes temp file cleaned True finalCount13. v22shots regression logs editPrompt -> editor -> songselect sameId True. Selftest94/94, build errors0 warnings0 size153.7MB. Screenshots unity_v46 + unity_v46_regression.
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。
