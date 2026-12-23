@@ -1,4 +1,4 @@
-{
+﻿{
  "id": "neon-warmup",
  "title": "霓虹起跑",
  "subtitle": "NEON WARM-UP",
@@ -15,7 +15,7 @@
  "description": "适应双刃节奏：跟着蓝色与红色的灯光，一步一步跑进星海。",
  "rowStepBeats": 0.5,
  "jumpAirBeats": 2.0,
- "noteCount": 96,
+ "noteCount": 106,
  "padCount": 4,
  "rows": [
   {
@@ -1505,5 +1505,57 @@
  "songId": "neon-warmup",
  "difficultyValue": 4.5,
  "jacket": "jacket-neon-warmup",
- "songOrder": 0
+ "songOrder": 0,
+ "yellowNotes": [
+  {
+   "beat": 48.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 49.0,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 49.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 50.5,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 51.0,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 51.5,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 64.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 65.0,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 65.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 66.0,
+   "x": 1.0,
+   "height": 1.32
+  }
+ ]
 }

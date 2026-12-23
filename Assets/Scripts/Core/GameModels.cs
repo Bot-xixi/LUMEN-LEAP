@@ -37,6 +37,15 @@ namespace LumenLeap
         public float height; // world height of the crystal center, in meters
     }
 
+    /// <summary>v39: yellow Drag-like touch note. It has no click judgement and may sit between two lanes.</summary>
+    [Serializable]
+    public class YellowData
+    {
+        public float beat;
+        public float x; // world X, not lane index: seam notes lie halfway between LaneCenterX(lane) values
+        public float height = 1.32f;
+    }
+
     [Serializable]
     public class PadData
     {
@@ -118,6 +127,7 @@ namespace LumenLeap
         public int padCount;
         public RowData[] rows = new RowData[0];
         public NoteData[] notes = new NoteData[0];
+        public YellowData[] yellowNotes = new YellowData[0];
         public PadData[] pads = new PadData[0];
         // v17: optional explicit slide-tile motion config (row/from/to/startBeat/endBeat)
         public SlideData[] slides = new SlideData[0];
@@ -201,6 +211,7 @@ namespace LumenLeap
             NormalizePreviewRange();
             if (rows == null) rows = new RowData[0];
             if (notes == null) notes = new NoteData[0];
+            if (yellowNotes == null) yellowNotes = new YellowData[0];
             if (pads == null) pads = new PadData[0];
             if (slides == null) slides = new SlideData[0];
             if (tileEffects == null) tileEffects = new TileEffectData[0];

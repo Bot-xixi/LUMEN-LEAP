@@ -919,6 +919,14 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - 3D 角色、3D 剑和 2D 备用光刃的运行时材质/动态 Sprite 均在其 `OnDestroy` 中释放；移除机器专属 `csc.rsp`，改由 Unity 包模块引用网络请求/音频模块。
 - QA：`player_v38_selftest.log` 89/89；`player_v38_packagetest.log`、`player_v38_resultqa.log`、`player_v38_fallbackqa.log` 通过。
 
+### 8.44 反馈追加 38→39：黄色 Drag-like 触击音符（v39）
+
+- Data: YellowData {beat, x world, height}; ChartData.yellowNotes default empty; SaveSystem.noteCount + ChartPackage.Validate + import summary include it; autosave/undo/clone just work via existing JSON. ChartPackage bounds count and x/height/beat.
+- Gameplay: Build adds half-sized gold NoteCube(2)+smaller halo+note_yellow face at any x. UpdateYellowTouchNotes: at beat within +BadWindow, IsAutoplay or abs(playerX - x)<=1.15 registers a PERFECT (same combo/score/shatter gold SFX); otherwise after window registers MISS with fade (same NoteView-style 0.28s shrink). No click path required. _totalNotes includes yellow views. FxManager SpawnShatter extended gold for color2.
+- Editor: tool12 "yellow touch"; note-mode tools compact 4 columns (7 visible) to fit. Click snaps horizontal to half-lane centre/seam via YellowXFromLocal; centre x=0, seam x=+1. Toggle off, right-click and eraser clear yellow. RedrawGrid draws half-size note_yellow icons at free X. counts string includes 黄符. DevV39 hooks and --v39qa.
+- Charts edited: lumen-leap-low / neon-warmup / overclock-nebula-low each get 10 yellows at alternating centre/seam x=±1 (first at8.5..13.5 /48.5..66 /8.5..13.5); noteCount updated. BuildAutoRoute adds yellow targets to nearest lane.
+- QA: player_v39_yellowqa.log centre 10→11 at8.125/x0; seam 11→12 at8.625/x1; toggle12→11; erase11→10; route=True; beat9.102 yellow=10 hit=2 waiting=8 miss0 total68 perfect5; beat14.245 hit10 waiting0 missed0 total68 perfect14 miss0 fallingFalse. deepfishqa pass; selftest89/89; errors0 warnings0 size153.7MB. Screenshots unity_v39 + unity_v39_gameplay.
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

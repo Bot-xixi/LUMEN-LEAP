@@ -5,10 +5,29 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v38（2026-12-23）**
+> **当前版本：v39（2026-12-23）**
 > 下文的 v4–v37 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式或旧评级规则的描述不代表当前行为；发生冲突时以本 v38 章节和文末当前说明为准。
 
-## v38 修复与结算状态（当前版本）
+## v39 黄色触击音符（Drag）—— 第一项 Phigros / phiedit 灵感功能
+
+- **黄色音符（Drag-like）**：新增 `ChartData.yellowNotes` / `YellowData { beat, x, height }`；它是只有红蓝块一半视觉大小的金色六边晶体，
+  用 `note_yellow` 贴花与 `NoteCube(2)` 金色材质、较小光晕。它不用点击：当拍点到达时人物横向“碰到”（|x - _playerX| ≤ 1.15，
+  或自动演示）即登记 **PERFECT**，加连击、喷同款金色碎裂、播完美音效；超过 BadWindow 仍未碰到则 MISS（会断连）。没有额外按键分支。
+- **可以放在砖缝**：坐标是真实世界 X（不是轨道整数）；黄色笔刷（第 13 个工具，音符模式 4 列紧凑排版）点击格子时，
+  横向吸附到轨道中心或两列的缝：中心 x=…,-2,0,2,…, 缝 x=…,-3,-1,1,3,5…。点已有黄符即移除；右键与 ×擦除也能清。
+  放置/移除都走撤销栈；自动重算高度、计数、存档和 `.llchart` 数量/坐标校验。
+- **谱面实战**：给三首曲子各一张谱加了一小段黄符测试段（每张 10 个）：`lumen-leap-low` 8.5–13.5 拍（Low，用于 QA）、
+  `neon-warmup` 48.5–66 拍、`overclock-nebula-low` 8.5–13.5 拍；中心与缝位交替，共 30 个。`noteCount` 已同步
+  (58→68 / 96→106 / 112→122)。自动路线生成现在也把黄符加入路点（就近轨道），自动演示会经过它们。
+- **QA** `Logs/player_v39_yellowqa.log`：编辑器真实 `EditorClick` 路径 `yellowCentre count10→11 beat8.125 x0`、
+  `yellowSeam count11→12 beat8.625 x1`、再点 `→11`（toggle）、擦除 `→10`；autoplay beat9.10 时 `yellow=10 hit=2 waiting=8 missed=0 total=68 perfect=5`，
+  beat14.245 时 `yellow=10 hit=10 waiting=0 missed=0 total=68 perfect=14 miss=0 falling=False`，路线 `route=True`。
+  截图 `Screenshots/unity_v39`（编辑器黄符工具/砖缝与自动游玩），`Screenshots/unity_v39_gameplay`。
+  `SelfTest PASS 89/89`；构建 errors=0 warnings=0、size=153.7MB。v38 的修复与结算状态仍是基础。
+
+---
+
+## v38 修复与结算状态
 
 - **结算状态与评级彻底分开**：完整打完显示 `Complete`（黄色），中途跌落显示 `Failed`（红色）；字母评级始终按当前得分计算，跌落不再强制变成 `F`。完整打完但分数低于 600000 时，状态仍是 `Complete`，只是评级为 `F`。结算页新增独立状态徽章，评级说明改为“按当前得分”。
 - **歌曲替换改为事务式导入**：先解码私有临时副本，成功后才原子替换正式文件并更新缓存；损坏或无法解码的新文件不会覆盖旧歌，也不会再命中旧 `AudioClip` 缓存。谱面 JSON 同样改为临时文件写完再原子替换。

@@ -149,6 +149,21 @@ namespace LumenLeap
         public Transform ribbon;   // the long glowing band that runs from the held head towards the tail
     }
 
+    /// <summary>v39: half-size yellow Drag-like note. Touch only — no click judgement.</summary>
+    public class YellowView
+    {
+        public YellowData data;
+        public GameObject go;
+        public Transform tr;
+        public Transform cube;
+        public SpriteRenderer halo;
+        public SpriteRenderer core;
+        public int state; // 0 waiting, 1 auto-hit, 2 missed/fading
+        public float stateTime;
+        public float baseY;
+        public float phase;
+    }
+
     /// <summary>Pulsing arrows sitting on top of a jump pad tile.</summary>
     public class PadVisual
     {

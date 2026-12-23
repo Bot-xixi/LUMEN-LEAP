@@ -297,9 +297,12 @@ namespace LumenLeap
             string key = "notecube_" + color;
             Material m;
             if (_standardMats.TryGetValue(key, out m)) return m;
-            m = color == 0
-                ? MakeStandard(Palette.H("#1D40BB"), Palette.H("#2A83FF"), 0.32f, 0.78f, 1.65f)
-                : MakeStandard(Palette.H("#8D163D"), Palette.H("#FF2C54"), 0.32f, 0.78f, 1.65f);
+            if (color == 0)
+                m = MakeStandard(Palette.H("#1D40BB"), Palette.H("#2A83FF"), 0.32f, 0.78f, 1.65f);
+            else if (color == 1)
+                m = MakeStandard(Palette.H("#8D163D"), Palette.H("#FF2C54"), 0.32f, 0.78f, 1.65f);
+            else
+                m = MakeStandard(Palette.H("#8C6A12"), Palette.Gold, 0.28f, 0.80f, 1.85f); // v39 yellow Drag note
             _standardMats[key] = m;
             return m;
         }

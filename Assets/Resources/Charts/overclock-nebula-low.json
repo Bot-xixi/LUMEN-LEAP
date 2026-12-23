@@ -1,4 +1,4 @@
-{
+﻿{
  "id": "overclock-nebula-low",
  "title": "超频星海",
  "subtitle": "OVERCLOCK NEBULA",
@@ -15,7 +15,7 @@
  "description": "150 BPM 的高速星域。十六分连击、连续跳板与双色和弦，给反应力上满超频。",
  "rowStepBeats": 0.5,
  "jumpAirBeats": 2.0,
- "noteCount": 112,
+ "noteCount": 122,
  "padCount": 5,
  "rows": [
   {
@@ -2117,5 +2117,57 @@
  "songId": "overclock-nebula",
  "difficultyValue": 5.5,
  "jacket": "jacket-overclock-nebula",
- "songOrder": 2
+ "songOrder": 2,
+ "yellowNotes": [
+  {
+   "beat": 8.5,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 9.0,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 9.5,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 10.0,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 10.5,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 11.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 12.0,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 12.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 13.0,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 13.5,
+   "x": -1.0,
+   "height": 1.32
+  }
+ ]
 }

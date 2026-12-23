@@ -397,7 +397,8 @@ namespace LumenLeap
                 UiKit.LabelTL(row, "Sub", string.IsNullOrEmpty(c.subtitle) ? "ORIGINAL TRACK" : c.subtitle, 72, 34, 520, 18, 12, accent, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
                 UiKit.LabelTL(row, "Diff", c.difficulty + "  " + c.difficultyValue.ToString("0.0"), 620, 13, 150, 36, 23, accent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
                 UiKit.LabelTL(row, "Bpm", Mathf.RoundToInt(c.bpm) + " BPM", 790, 14, 140, 34, 22, Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-                int nn = (c.notes != null ? c.notes.Length : 0) + (c.holds != null ? c.holds.Length : 0);
+            int nn = (c.notes != null ? c.notes.Length : 0) + (c.holds != null ? c.holds.Length : 0) +
+                     (c.yellowNotes != null ? c.yellowNotes.Length : 0);
                 UiKit.LabelTL(row, "Stats", "光块 " + nn + "  ·  跳板 " + (c.pads != null ? c.pads.Length : 0) + "  ·  " + c.LaneCount + " 列", 950, 14, 340, 34, 20, Palette.Muted);
                 UiKit.LabelTL(row, "Origin", c.isBuiltIn ? "内置谱面" : "自定义谱面", 1310, 14, 170, 34, 20, c.isBuiltIn ? Palette.Dim : Palette.Gold);
                 UiKit.LabelTR(row, "EditTag", "编辑  ▸", 24, 14, 170, 34, 23, accent, TextAnchor.MiddleRight, FontStyle.Bold);
@@ -550,7 +551,7 @@ namespace LumenLeap
             var selTitle = UiKit.LabelTL(root, "SelTitle", selected.title, 1348f, 188f, 520f, 64f, 50f, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             selTitle.resizeTextForBestFit = true; selTitle.resizeTextMinSize = 28; selTitle.resizeTextMaxSize = 50;
             UiKit.LabelTL(root, "SelArtist", selected.artist, 1350f, 252f, 500f, 28f, 20f, Palette.Muted);
-            UiKit.LabelTL(root, "SelBpm", Mathf.RoundToInt(selected.bpm) + " BPM   ·   " + Mathf.RoundToInt(selected.lengthBeats * 60f / selected.bpm) + " 秒   ·   " + selected.notes.Length + " 光块 + " + selected.holds.Length + " 长条   ·   " + selected.pads.Length + " 跳板",
+            UiKit.LabelTL(root, "SelBpm", Mathf.RoundToInt(selected.bpm) + " BPM   ·   " + Mathf.RoundToInt(selected.lengthBeats * 60f / selected.bpm) + " 秒   ·   " + selected.notes.Length + " 光块 + " + selected.holds.Length + " 长条 + " + (selected.yellowNotes != null ? selected.yellowNotes.Length : 0) + " 黄符   ·   " + selected.pads.Length + " 跳板",
                 1350f, 286f, 520f, 28f, 18f, Palette.Muted);
             UiKit.LabelTL(root, "SelDiffLabel", "当前难度", 1350f, 324f, 160f, 28f, 20f, Palette.Muted);
             UiKit.LabelTL(root, "SelDiffName", selected.difficulty, 1350f, 346f, 250f, 58f, 44f, selAccent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);

@@ -190,7 +190,8 @@ namespace LumenLeap
                     string path = SaveSystem.SaveCustom(chart);
                     imported = chart;
                     createdAssets.Clear();
-                    int notes = (chart.notes != null ? chart.notes.Length : 0) + (chart.holds != null ? chart.holds.Length : 0);
+                    int notes = (chart.notes != null ? chart.notes.Length : 0) + (chart.holds != null ? chart.holds.Length : 0) +
+                                (chart.yellowNotes != null ? chart.yellowNotes.Length : 0);
                     message = "已导入「" + chart.title + "」 · " + chart.difficulty + " · " + notes + " 音符 / " +
                               (chart.pads != null ? chart.pads.Length : 0) + " 跳板" +
                               (missing > 0 ? " · 有 " + missing + " 个资源在包内缺失" : "") +
@@ -234,7 +235,7 @@ namespace LumenLeap
                 TooLong(c.difficultyKey) || TooLong(c.colorHex) || TooLong(c.description)) { error = "文字字段超过 512 字符上限"; return false; }
             if (TooLongPath(c.audioName) || TooLongPath(c.jacket)) { error = "资源路径过长"; return false; }
             if (!ValidPortableReference(c.audioName) || !ValidPortableReference(c.jacket)) { error = "资源引用包含不可移植的本机绝对路径"; return false; }
-            if (Count(c.rows) > MaxRows || Count(c.notes) > MaxNotes || Count(c.pads) > MaxPads || Count(c.holds) > MaxHolds ||
+            if (Count(c.rows) > MaxRows || Count(c.notes) > MaxNotes || Count(c.yellowNotes) > MaxNotes || Count(c.pads) > MaxPads || Count(c.holds) > MaxHolds ||
                 Count(c.slides) > MaxSlides || Count(c.tileEffects) > MaxTileEffects || Count(c.autoRoute) > MaxAutoRoute)
             { error = "谱面数组超过安全数量上限"; return false; }
             double neededRows = Math.Ceiling(c.lengthBeats / c.rowStepBeats) + 12d;
@@ -257,6 +258,14 @@ namespace LumenLeap
                     h.lane < c.LaneMin || h.lane > c.LaneMax || h.color < 0 || h.color > 1 ||
                     h.beat < -eps || h.beat + h.lengthBeats > c.lengthBeats + eps || h.lengthBeats <= 0f || h.height < 0f || h.height > 20f)
                 { error = "第 " + (i + 1) + " 个长条越界或参数无效"; return false; }
+            }
+            for (int i = 0; i < c.yellowNotes.Length; i++)
+            {
+                var y = c.yellowNotes[i];
+                if (y == null || !Finite(y.beat) || !Finite(y.x) || !Finite(y.height) ||
+                    y.beat < -eps || y.beat > c.lengthBeats + eps || y.x < -ChartData.MaxLanes * ChartData.LaneWidth ||
+                    y.x > ChartData.MaxLanes * ChartData.LaneWidth || y.height < 0f || y.height > 20f)
+                { error = "第 " + (i + 1) + " 个黄色音符含无效拍号、横坐标或高度"; return false; }
             }
             for (int i = 0; i < c.pads.Length; i++)
             {

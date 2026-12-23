@@ -174,7 +174,8 @@ namespace LumenLeap
         {
             chart.EnsureDefaults();
             if (string.IsNullOrEmpty(chart.id)) chart.id = "custom-" + DateTime.Now.ToString("MMdd-HHmmss");
-            chart.noteCount = (chart.notes != null ? chart.notes.Length : 0) + (chart.holds != null ? chart.holds.Length : 0);
+            chart.noteCount = (chart.notes != null ? chart.notes.Length : 0) + (chart.holds != null ? chart.holds.Length : 0) +
+                              (chart.yellowNotes != null ? chart.yellowNotes.Length : 0);
             chart.padCount = chart.pads != null ? chart.pads.Length : 0;
             if (string.IsNullOrEmpty(chart.audioName) || Mathf.Abs(chart.bpm - chart.sourceBpm) > 0.01f)
             {

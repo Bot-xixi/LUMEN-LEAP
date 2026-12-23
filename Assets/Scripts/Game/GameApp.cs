@@ -62,6 +62,7 @@ namespace LumenLeap
         private string _devV34QADir;
         private string _devV37QADir;
         private string _devV38QADir;
+        private string _devV39QADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -137,6 +138,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV34QADir)) { EnterMenu(); StartCoroutine(V34QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
             Directory.CreateDirectory(SaveSystem.CustomAssetsDir); // visible local store for imported audio / cover files
@@ -186,6 +188,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v34qa=")) { _devV34QADir = a.Substring("--v34qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v37qa=")) { _devV37QADir = a.Substring("--v37qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v38qa=")) { _devV38QADir = a.Substring("--v38qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v39qa=")) { _devV39QADir = a.Substring("--v39qa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -1550,6 +1553,57 @@ namespace LumenLeap
             while (Runner != null && Runner.DevV37Holding && total < 2f) { total += Time.unscaledDeltaTime; yield return null; }
             Debug.Log("[LumenLeap] v37 holdDone total=" + total.ToString("0.000") + " " + (Runner != null ? Runner.DevV37HoldProbe() : "no-runner"));
             Debug.Log("[LumenLeap] v37qa complete state=" + State + " runner=" + (Runner != null) + " avatar=" + (Runner != null ? Runner.DevV36AvatarProbe() : "no-runner"));
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
+        /// <summary>--v39qa=&lt;dir&gt;: exercise the yellow touch brush (centre/seam) and an autoplay chart with yellow notes.</summary>
+        private IEnumerator V39QARoutine()
+        {
+            Directory.CreateDirectory(_devV39QADir);
+            _devShotsDir = _devV39QADir;
+            yield return new WaitForSecondsRealtime(1.5f);
+            if (State != AppState.Menu) yield break;
+            var edit = SaveSystem.GetChart("lumen-leap-low").Clone();
+            EnterEditor(edit);
+            yield return new WaitForSecondsRealtime(0.5f);
+            _editor.DevV34Mode(false);
+            _editor.DevV34SelectTool(12);
+            _editor.DevV34NoteDiv(16);
+            yield return new WaitForSecondsRealtime(0.15f);
+            bool c1 = _editor.DevV39YellowClick(16, 5, 0.25f, 0.5f); // lane centre, x=0
+            yield return null;
+            Debug.Log("[LumenLeap] v39 yellowCentre click=" + c1 + " " + _editor.DevV39YellowProbe());
+            bool c2 = _editor.DevV39YellowClick(17, 5, 0.35f, 1.0f); // right seam, x=+1
+            yield return null;
+            Debug.Log("[LumenLeap] v39 yellowSeam click=" + c2 + " " + _editor.DevV39YellowProbe());
+            yield return Capture("v39_editor_yellow_seam");
+            bool c3 = _editor.DevV39YellowClick(17, 5, 0.35f, 1.0f); // same spot → toggle off
+            yield return null;
+            Debug.Log("[LumenLeap] v39 yellowToggle click=" + c3 + " " + _editor.DevV39YellowProbe());
+            _editor.DevV34SelectTool(3);
+            bool c4 = _editor.DevV39YellowClick(16, 5, 0.25f, 0.5f); // eraser also clears yellow
+            yield return null;
+            Debug.Log("[LumenLeap] v39 yellowErase click=" + c4 + " " + _editor.DevV39YellowProbe());
+            DestroyEditorAndEnterMenu();
+            yield return new WaitForSecondsRealtime(0.3f);
+
+            var chart = SaveSystem.GetChart("lumen-leap-low").Clone();
+            int authoredYellow = chart.yellowNotes != null ? chart.yellowNotes.Length : 0;
+            string routeErr = "";
+            bool routeOk = RunnerGame.RebuildAutoRoute(chart, out routeErr);
+            Debug.Log("[LumenLeap] v39 chartYellow=" + authoredYellow + " route=" + routeOk + " " + routeErr);
+            StartGame(chart, true, 0f, true);
+            float t = 0f;
+            while (Runner != null && Runner.Beat < 9.08f && t < 12f) { t += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v39 yellowPlaying " + (Runner != null ? Runner.DevV39YellowProbe() : "no-runner"));
+            yield return Capture("v39_yellow_contact");
+            t = 0f;
+            while (Runner != null && Runner.Beat < 14.2f && t < 15f) { t += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v39 yellowDone " + (Runner != null ? Runner.DevV39YellowProbe() : "no-runner") +
+                      " score=" + (Runner != null ? Runner.Score : -1) + " miss=" + (Runner != null ? Runner.MissCount : -1));
+            yield return Capture("v39_yellow_done");
+            Debug.Log("[LumenLeap] v39qa complete state=" + State + " runner=" + (Runner != null));
             yield return new WaitForSecondsRealtime(0.2f);
             Application.Quit();
         }

@@ -453,6 +453,10 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 
 ## v38 追加（2026-12-23）
 
+### v39 追加
+- Yellow Drag-like touch notes: ChartData.yellowNotes/YellowData {beat,x,height}; gold half-size views; no click → auto PERFECT if IsAutoplay or |playerX-x|<=1.15 at beat (till BadWindow), else MISS. _totalNotes and score include them; autoplay route adds nearest lane. Editor tool12 with compact 4-column note tools; click snaps to lane centre or seam; toggle/right-click/eraser removal; undo via PushUndo. Built-in test segments: lumen-leap-low 8.5..13.5, neon-warmup 48.5..66, overclock-nebula-low 8.5..13.5 (10 each, noteCount updated). QA --v39qa logs/player_v39_yellowqa.log + screenshots/unity_v39.
+- Next queued ideas still pending: #2 multi-select copy/paste/mirror/repeat, #3 timeline light/background/tile-colour events, #4 triplet/quintuplet snap + BPM events, #5 waveform/A-B preview, #6 static chart validator, #7 batch tile FX. Git history blob rewrite still separately pending user approval.
+
 - ResultData: `IsComplete = finished && !failed` / `OutcomeLabel`; `RankFromScore(score)` only depends on score even when the run fell. GameUi.ShowResult adds gold `Complete` / red `Failed` status pill and keeps the score grade independent.
 - Audio/custom chart transactions: `DecodeAudioFileRoutine` -> `SaveSystem.ReplaceFileAtomically` -> `AudioManager.CacheFileClip`; `CacheFileClip` releases the replaced AudioClip and `ForgetClip` removes QA/deleted entries. Failed imports leave the previous song/JSON untouched.
 - ChartPackage hardened: bounded entries/uncompressed bytes/text/JSON/arrays and validates chart coordinates; failed imports delete created custom assets. PackageTest includes invalid-BPM and 33-entry rejection cases.

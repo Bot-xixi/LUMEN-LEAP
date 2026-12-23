@@ -185,6 +185,7 @@ namespace LumenLeap
         private readonly List<KeyValuePair<float, TileView>> _fxEvents = new List<KeyValuePair<float, TileView>>();
         private int _fxCursor;
         private readonly List<NoteView> _noteViews = new List<NoteView>();
+        private readonly List<YellowView> _yellowViews = new List<YellowView>();
         private readonly List<PadVisual> _padVisuals = new List<PadVisual>();
         private readonly HashSet<int> _triggeredPads = new HashSet<int>();
         private readonly List<Transform> _motes = new List<Transform>();
@@ -450,7 +451,8 @@ namespace LumenLeap
             _tiles.Clear();
             _tileMap.Clear();
             _fxEvents.Clear();
-            _noteViews.Clear();
+        _noteViews.Clear();
+        _yellowViews.Clear();
             _padVisuals.Clear();
             _triggeredPads.Clear();
             _motes.Clear();
@@ -626,6 +628,27 @@ namespace LumenLeap
                     });
                 }
             }
+            // v39: yellow Drag-like tap notes — half-size, free X (including seam positions), touch-only.
+            if (Chart.yellowNotes != null)
+            {
+                for (int i = 0; i < Chart.yellowNotes.Length; i++)
+                {
+                    var yd = Chart.yellowNotes[i];
+                    if (yd == null || yd.beat < _startBeat - 0.35f || yd.beat > _lengthBeats + 0.01f) continue;
+                    float yy = yd.height > 0f ? yd.height : 1.32f;
+                    var root = new GameObject("Yellow_" + i);
+                    root.transform.SetParent(_noteRoot, false);
+                    root.transform.localPosition = new Vector3(yd.x, yy, Chart.ZOfBeat(yd.beat) * _runMul);
+                    var cube = ArtLib.Cube(root.transform, "YellowCube", ArtLib.NoteCube(2), Vector3.zero,
+                        new Vector3(0.28f, 0.28f, 0.28f), Quaternion.Euler(35f, 45f, 0f));
+                    var halo = ArtLib.AddSpriteChild(root.transform, "YellowHalo", "glow_soft", new Color(1f, 0.84f, 0.30f, 0.52f),
+                        new Vector3(0f, 0f, 0.05f), 1.95f, 10, ArtLib.GlowMat("glow_soft"));
+                    var core = ArtLib.AddSpriteChild(root.transform, "YellowFace", "note_yellow", Color.white,
+                        new Vector3(0f, 0f, -0.05f), 0.34f, 12);
+                    _yellowViews.Add(new YellowView { data = yd, go = root, tr = root.transform, cube = cube.transform,
+                        halo = halo, core = core, state = 0, baseY = yy, phase = i * 0.73f });
+                }
+            }
             // HOLD heads: one crystal at the head (the long ribbon is drawn separately in UpdateNotesVisuals).
             if (Chart.holds != null)
             {
@@ -663,7 +686,7 @@ namespace LumenLeap
                     UpdateHoldRibbon(holdView);
                 }
             }
-            _totalNotes = _noteViews.Count;
+            _totalNotes = _noteViews.Count + _yellowViews.Count;
 
             BuildDecor(firstRow, lastRow);
             if (_app.Hud != null) _app.Hud.SetChart(Chart);
@@ -781,6 +804,14 @@ namespace LumenLeap
                     if (h == null || h.beat < startBeat - 0.001f) continue;
                     temp.Add(new AutoRoutePoint { beat = h.beat, lane = h.lane, kind = "hold" });
                     temp.Add(new AutoRoutePoint { beat = h.beat + h.lengthBeats, lane = h.lane, kind = "hold-end" });
+                }
+            if (chart.yellowNotes != null)
+                for (int i = 0; i < chart.yellowNotes.Length; i++)
+                {
+                    var y = chart.yellowNotes[i];
+                    if (y == null || y.beat < startBeat - 0.001f) continue;
+                    int lane = Mathf.Clamp(Mathf.RoundToInt(y.x / ChartData.LaneWidth + ChartData.CenterLane), chart.LaneMin, chart.LaneMax);
+                    temp.Add(new AutoRoutePoint { beat = y.beat, lane = lane, kind = "yellow" });
                 }
             if (chart.pads != null)
                 for (int i = 0; i < chart.pads.Length; i++)
@@ -1135,6 +1166,9 @@ namespace LumenLeap
                 _fxCursor++;
             }
 
+            // ---- v39 yellow touch notes (Drag-like): no click; overlap = PERFECT ----
+            UpdateYellowTouchNotes(judgeNow);
+
             // ---- automatic misses ----
             if (!_falling)
             {
@@ -1441,6 +1475,41 @@ namespace LumenLeap
             if (_app.Hud != null) _app.Hud.ShowJudgement(Judgement.Miss, _combo);
         }
 
+        private void UpdateYellowTouchNotes(float judgeNow)
+        {
+            for (int i = 0; i < _yellowViews.Count; i++)
+            {
+                var yv = _yellowViews[i];
+                if (yv.state != 0) continue;
+                float nt = yv.data.beat * _spb;
+                if (judgeNow < nt - 0.06f) continue;
+                bool touching = IsAutoplay || Mathf.Abs(_playerX - yv.data.x) <= 1.15f;
+                if (touching && judgeNow <= nt + GameConstants.BadWindow)
+                {
+                    yv.state = 1;
+                    yv.stateTime = 0f;
+                    RegisterJudgement(Judgement.Perfect);
+                    var pos = new Vector3(yv.data.x, yv.data.height > 0f ? yv.data.height : 1.32f, Chart.ZOfBeat(yv.data.beat) * _runMul);
+                    _fx.SpawnShatter(pos, 2, Judgement.Perfect);
+                    _app.Audio.PlaySfx("sfx_hit_perfect", 0.78f);
+                    _hitPulse = 1f;
+                    yv.go.SetActive(false);
+                    if (_app.Hud != null) _app.Hud.ShowJudgement(Judgement.Perfect, _combo);
+                }
+                else if (judgeNow > nt + GameConstants.BadWindow)
+                {
+                    yv.state = 2;
+                    yv.stateTime = 0f;
+                    RegisterJudgement(Judgement.Miss);
+                    if (yv.halo != null) yv.halo.enabled = false;
+                    _fx.SpawnMiss(new Vector3(yv.data.x, yv.data.height > 0f ? yv.data.height : 1.32f, Chart.ZOfBeat(yv.data.beat) * _runMul));
+                    _app.Audio.PlaySfx("sfx_miss", 0.7f);
+                    _missFlash = 1f;
+                    if (_app.Hud != null) _app.Hud.ShowJudgement(Judgement.Miss, _combo);
+                }
+            }
+        }
+
         // ==================================================================
         // Falling / finishing
         // ==================================================================
@@ -1551,6 +1620,17 @@ namespace LumenLeap
         {
             return "beat=" + _beat.ToString("0.000") + " holding=" + (_holdNote != null) +
                    " shards=" + (_fx != null ? _fx.ActiveShardCount : -1);
+        }
+        public string DevV39YellowProbe()
+        {
+            int waiting = 0, hit = 0, missed = 0;
+            for (int i = 0; i < _yellowViews.Count; i++)
+            {
+                int s = _yellowViews[i].state;
+                if (s == 0) waiting++; else if (s == 1) hit++; else missed++;
+            }
+            return "beat=" + _beat.ToString("0.000") + " yellow=" + _yellowViews.Count + " hit=" + hit + " waiting=" + waiting +
+                   " missed=" + missed + " total=" + _totalNotes + " perfect=" + _perfect + " miss=" + _miss + " falling=" + _falling;
         }
 
         public string DevV34TileProbe(int row, int lane)
@@ -1807,6 +1887,35 @@ namespace LumenLeap
                         nv.state = 4;
                         nv.go.SetActive(false);
                     }
+                }
+            }
+            UpdateYellowVisuals(dt);
+        }
+
+        private void UpdateYellowVisuals(float dt)
+        {
+            for (int i = 0; i < _yellowViews.Count; i++)
+            {
+                var yv = _yellowViews[i];
+                if (yv.state == 0)
+                {
+                    float bobY = yv.baseY + Mathf.Sin(_stageTime * 3.2f + yv.phase) * 0.055f;
+                    yv.tr.localPosition = new Vector3(yv.data.x, bobY, Chart.ZOfBeat(yv.data.beat) * _runMul);
+                    if (yv.cube != null) yv.cube.localRotation = Quaternion.Euler(35f, 45f + _stageTime * 75f + yv.phase * 20f, 0f);
+                    if (yv.halo != null)
+                    {
+                        float sc = 1.95f + 0.12f * Mathf.Sin(_stageTime * 4.0f + yv.phase);
+                        yv.halo.transform.localScale = new Vector3(sc, sc, 1f);
+                        yv.halo.color = new Color(1f, 0.84f, 0.30f, 0.48f + 0.10f * Mathf.Sin(_stageTime * 4.2f + yv.phase));
+                    }
+                }
+                else if (yv.state == 2)
+                {
+                    yv.stateTime += dt;
+                    float u = Mathf.Clamp01(yv.stateTime / 0.28f);
+                    yv.tr.localScale = Vector3.one * Mathf.Lerp(1f, 0.25f, u);
+                    if (yv.cube != null) yv.cube.Rotate(0f, 260f * dt, 180f * dt, Space.Self);
+                    if (u >= 1f) { yv.state = 4; yv.go.SetActive(false); }
                 }
             }
         }

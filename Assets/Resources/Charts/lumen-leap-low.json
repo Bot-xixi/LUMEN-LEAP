@@ -1,4 +1,4 @@
-{
+﻿{
  "id": "lumen-leap-low",
  "title": "鲸跃光轨",
  "subtitle": "LUMEN LEAP",
@@ -15,7 +15,7 @@
  "description": "主题曲。蓝红双刃交替、跳板腾空斩击，在 128 BPM 里踏出你的节拍。",
  "rowStepBeats": 0.5,
  "jumpAirBeats": 2.0,
- "noteCount": 58,
+ "noteCount": 68,
  "padCount": 4,
  "rows": [
   {
@@ -1533,5 +1533,57 @@
  "songId": "lumen-leap",
  "difficultyValue": 4.0,
  "jacket": "jacket-lumen-leap",
- "songOrder": 1
+ "songOrder": 1,
+ "yellowNotes": [
+  {
+   "beat": 8.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 9.0,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 9.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 10.0,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 10.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 11.0,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 11.5,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 12.5,
+   "x": 1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 13.0,
+   "x": -1.0,
+   "height": 1.32
+  },
+  {
+   "beat": 13.5,
+   "x": 1.0,
+   "height": 1.32
+  }
+ ]
 }

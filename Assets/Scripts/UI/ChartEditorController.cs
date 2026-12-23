@@ -18,12 +18,12 @@ namespace LumenLeap
             "◆ 蓝块\n左手 · 蓝刃", "◆ 红块\n右手 · 红刃", "◇ 双色和弦\n蓝 + 红",
             "× 擦除\n清光块/跳板", "▲ 跳板\n自定腾空", "■ 地砖\n可设动效",
             "□ 虚空\n踩空失败", "↓ 掉落砖\n会坠入深渊", "↑ 飞天砖\n会升上星海",
-            "▮ 蓝长条\n点起点→终点", "▮ 红长条\n点起点→终点", "⇄ 平移砖\n自定起止"
+            "▮ 蓝长条\n点起点→终点", "▮ 红长条\n点起点→终点", "⇄ 平移砖\n自定起止", "● 黄色音符\n轻触即中"
         };
         private static readonly string[] ToolNames =
         {
             "蓝刃光块", "红刃光块", "双色和弦", "擦除", "跳板", "地砖", "虚空", "掉落砖", "飞天砖",
-            "蓝色长条（HOLD）", "红色长条（HOLD）", "平移砖"
+            "蓝色长条（HOLD）", "红色长条（HOLD）", "平移砖", "黄色音符（Drag）"
         };
         private static readonly string[] ToolDescs =
         {
@@ -38,12 +38,14 @@ namespace LumenLeap
             "飞天砖：跑过后旋转升入星海。",
             "蓝色长条：先点起点（打击位置），再点同列下方终点。按住左键到尾端。",
             "红色长条：先点起点（打击位置），再点同列下方终点。按住右键到尾端。",
-            "点格子放置/选中。右侧输入起轨、终轨、开始拍、结束拍；右键清除。"
+            "点格子放置/选中。右侧输入起轨、终轨、开始拍、结束拍；右键清除。",
+            "黄色音符：只有红蓝块的一半大；不用点击，人物经过/碰到即 PERFECT。可在格子中间点击贴在砖缝上。"
         };
         private static readonly Color[] ToolColors =
         {
             Palette.Cyan, Palette.Red, Palette.HotPink, Palette.Muted, Palette.Gold,
-            Palette.Cyan, Palette.H("#6C82BC"), Palette.Orange, Palette.Violet, Palette.Cyan, Palette.Red, Palette.H("#5AD8C8")
+            Palette.Cyan, Palette.H("#6C82BC"), Palette.Orange, Palette.Violet, Palette.Cyan, Palette.Red, Palette.H("#5AD8C8"),
+            Palette.Gold
         };
 
         private GameApp _app;
@@ -602,13 +604,25 @@ namespace LumenLeap
             bool tiles = _editMode == ChartEditMode.Tiles;
             if (_modeTileText != null) _modeTileText.color = tiles ? Palette.Cyan : Palette.Muted;
             if (_modeNoteText != null) _modeNoteText.color = tiles ? Palette.Muted : Palette.Cyan;
-            int[] visible = tiles ? new[] { 5, 6, 4 } : new[] { 0, 1, 2, 3, 9, 10 };
+            int[] visible = tiles ? new[] { 5, 6, 4 } : new[] { 0, 1, 2, 3, 9, 10, 12 };
             for (int i = 0; i < _toolRects.Count; i++) _toolRects[i].gameObject.SetActive(false);
             for (int slot = 0; slot < visible.Length; slot++)
             {
                 var rt = _toolRects[visible[slot]];
                 rt.gameObject.SetActive(true);
-                rt.anchoredPosition = new Vector2(18f + (slot % 3) * 122f, -(56f + (slot / 3) * 60f));
+                if (tiles)
+                {
+                    rt.sizeDelta = new Vector2(112f, 56f);
+                    rt.anchoredPosition = new Vector2(18f + (slot % 3) * 122f, -(56f + (slot / 3) * 60f));
+                    if (_toolTexts[visible[slot]] != null) _toolTexts[visible[slot]].fontSize = 16;
+                }
+                else
+                {
+                    // v39: seven note brushes (adds yellow) fit in two rows of four.
+                    rt.sizeDelta = new Vector2(84f, 56f);
+                    rt.anchoredPosition = new Vector2(12f + (slot % 4) * 92f, -(56f + (slot / 4) * 60f));
+                    if (_toolTexts[visible[slot]] != null) _toolTexts[visible[slot]].fontSize = 14;
+                }
             }
             if (_noteDivRoot != null) _noteDivRoot.gameObject.SetActive(!tiles);
             ApplyToolStyles();
@@ -891,6 +905,64 @@ namespace LumenLeap
             return removed;
         }
 
+        /// <summary>v39: snap the horizontal pointer position to a lane centre or the seam between two lanes.</summary>
+        private float YellowXFromLocal(Vector2 local)
+        {
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
+            float fx = (local.x - RulerWidth) / colW; // 0..11 columns; .5 offsets are centres, integers are seams
+            float half = Mathf.Floor(fx * 2f + 0.5f) * 0.5f;
+            half = Mathf.Clamp(half, 0.5f, EditorLaneCount - 0.5f);
+            return (half - (ChartData.CenterLane + 0.5f)) * ChartData.LaneWidth;
+        }
+
+        private YellowData YellowAt(float beat, float x)
+        {
+            if (_chart.yellowNotes == null) return null;
+            for (int i = 0; i < _chart.yellowNotes.Length; i++)
+            {
+                var y = _chart.yellowNotes[i];
+                if (y != null && Mathf.Abs(y.beat - beat) < 0.012f && Mathf.Abs(y.x - x) < 0.2f) return y;
+            }
+            return null;
+        }
+
+        private bool RemoveYellowAt(float beat, float x)
+        {
+            if (_chart.yellowNotes == null) return false;
+            var list = new List<YellowData>();
+            bool removed = false;
+            for (int i = 0; i < _chart.yellowNotes.Length; i++)
+            {
+                var y = _chart.yellowNotes[i];
+                if (y != null && Mathf.Abs(y.beat - beat) < 0.012f && Mathf.Abs(y.x - x) < 0.2f) { removed = true; continue; }
+                list.Add(y);
+            }
+            if (removed) _chart.yellowNotes = list.ToArray();
+            return removed;
+        }
+
+        /// <summary>v39: place/remove a yellow Drag note at the snapped centre-or-seam X for an exact sub-beat.</summary>
+        private bool ApplyYellowAt(int row, float beat, Vector2 local)
+        {
+            float x = YellowXFromLocal(local);
+            bool found = YellowAt(beat, x) != null;
+            if (found) RemoveYellowAt(beat, x);
+            if (found)
+            {
+                _isDirty = true;
+                AfterChartEdited("已移除第 " + beat.ToString("0.00") + " 拍 / X " + x.ToString("0.0") + " 的黄色音符。", Palette.Gold);
+                return true;
+            }
+            PushUndo();
+            var list = new List<YellowData>(_chart.yellowNotes ?? new YellowData[0]);
+            list.Add(new YellowData { beat = beat, x = x, height = _chart.NoteHeightForBeat(beat) });
+            _chart.yellowNotes = list.ToArray();
+            _isDirty = true;
+            string seam = Mathf.Abs(x - 2f * Mathf.Round(x * 0.5f)) > 0.01f ? "（砖缝）" : "（轨道中心）";
+            AfterChartEdited("已放置黄色音符：第 " + beat.ToString("0.00") + " 拍 · X " + x.ToString("0.0") + seam + " · 碰到即 PERFECT。", Palette.Gold);
+            return true;
+        }
+
         // ==================================================================
         // Header / counters / tools
         // ==================================================================
@@ -1064,9 +1136,10 @@ namespace LumenLeap
             if (_countsTop == null) return;
             int notes = _chart.notes != null ? _chart.notes.Length : 0;
             int holds = _chart.holds != null ? _chart.holds.Length : 0;
+            int yellows = _chart.yellowNotes != null ? _chart.yellowNotes.Length : 0;
             int pads = _chart.pads != null ? _chart.pads.Length : 0;
             int lmin = _chart.LaneMin, lmax = _chart.LaneMax;
-            _countsTop.text = "光块 " + (notes + holds) + " · 跳板 " + pads + " · " + _chart.LaneCount + " 列";
+            _countsTop.text = "光块 " + (notes + holds) + " · 黄符 " + yellows + " · 跳板 " + pads + " · " + _chart.LaneCount + " 列";
             int drop = 0, fly = 0, slide = 0, gapCells = 0, gapRows = 0;
             int rows = Mathf.Min(_chart.RowCount, Mathf.CeilToInt(_chart.lengthBeats / _chart.rowStepBeats));
             for (int r = 0; r < rows; r++)
@@ -1682,6 +1755,25 @@ namespace LumenLeap
                         }
                     }
 
+                    // v39: yellow Drag notes — half-size icons at arbitrary X (centre or seam).
+                    if (_chart.yellowNotes != null)
+                    {
+                        float sloth = NoteSlotHeight;
+                        float baseSz = _noteDivisions > 4 ? Mathf.Clamp(sloth - 2f, 10f, 34f) : Mathf.Clamp(ch - 22f, 26f, 38f);
+                        float ysz = Mathf.Max(7f, baseSz * 0.5f);
+                        for (int yi = 0; yi < _chart.yellowNotes.Length; yi++)
+                        {
+                            var yd = _chart.yellowNotes[yi];
+                            if (yd == null || yd.beat < _chart.BeatOfRow(row) - 0.0001f || yd.beat >= _chart.BeatOfRow(row + 1) - 0.0001f) continue;
+                            float fpy = Mathf.Clamp01((yd.beat - _chart.BeatOfRow(row)) / Mathf.Max(0.0001f, _chart.rowStepBeats));
+                            float fy = _noteDivisions > 4 ? Mathf.Clamp(ch * fpy + (sloth - ysz) * 0.5f, 0f, ch - ysz) : ch * 0.54f - ysz * 0.5f;
+                            float colF = yd.x / ChartData.LaneWidth + ChartData.CenterLane + 0.5f;
+                            float px = RulerWidth + colF * cw - ysz * 0.5f;
+                            var yicon = UiKit.TL(_gridVisuals, "YellowNoteIcon", px, y + fy, ysz, ysz);
+                            UiKit.AddImage(yicon, _tool == 12 ? Color.white : new Color(1f, 1f, 1f, 0.9f), false, false, ArtLib.Spr("note_yellow"));
+                        }
+                    }
+
                     // v2 HOLD cells: a colored bar + "长条 N拍" marker (bar sits above the note icon)
                     if (_chart.holds != null)
                     {
@@ -1910,6 +2002,7 @@ namespace LumenLeap
                 {
                     changed = _noteDivisions > 4 ? RemoveNotesAtBeat(exactBeat, lane) : RemoveNotesInCell(row, lane);
                     changed |= RemoveHoldsCoveringCell(row, lane);
+                    changed |= RemoveYellowAt(exactBeat, YellowXFromLocal(local));
                 }
                 else
                 {
@@ -1944,6 +2037,19 @@ namespace LumenLeap
             }
             if (_tool == 4 && TrySelectPadAt(row, lane)) return;
             if (_tool == 11 && TrySelectSlideAt(row, lane)) return;
+            if (notesMode && _tool == 12)
+            {
+                ApplyYellowAt(row, exactBeat, local);
+                UpdatePlayheadVisual();
+                return;
+            }
+            if (notesMode && _tool == 3 && RemoveYellowAt(exactBeat, YellowXFromLocal(local)))
+            {
+                _isDirty = true;
+                AfterChartEdited("已擦除第 " + exactBeat.ToString("0.00") + " 拍的黄色音符。", Palette.Muted);
+                UpdatePlayheadVisual();
+                return;
+            }
             if (_editMode == ChartEditMode.Tiles && _tool == 5 && _chart.HasTile(row, lane))
             {
                 TrySelectTileForFx(row, lane);
@@ -2347,6 +2453,14 @@ namespace LumenLeap
                 if (n == null) continue;
                 n.height = _chart.NoteHeightForBeat(n.beat);
             }
+            if (_chart.yellowNotes != null)
+            {
+                for (int i = 0; i < _chart.yellowNotes.Length; i++)
+                {
+                    var y = _chart.yellowNotes[i];
+                    if (y != null) y.height = _chart.NoteHeightForBeat(y.beat);
+                }
+            }
         }
 
         private void EnsureTilesForGroundNotes()
@@ -2689,7 +2803,8 @@ namespace LumenLeap
                 _chart.EnsureDefaults();
                 _chart.EnsureRowBuffer();
                 RecalculateNoteHeights();
-                _chart.noteCount = _chart.notes.Length + (_chart.holds != null ? _chart.holds.Length : 0);
+            _chart.noteCount = _chart.notes.Length + (_chart.holds != null ? _chart.holds.Length : 0) +
+                               (_chart.yellowNotes != null ? _chart.yellowNotes.Length : 0);
                 _chart.padCount = _chart.pads.Length;
                 string routeErr;
                 bool routeOk = RunnerGame.RebuildAutoRoute(_chart, out routeErr);
@@ -2888,6 +3003,35 @@ namespace LumenLeap
             float y = vr * _rowHeight + _previewFrac * _rowHeight + Mathf.Clamp01(cellFrac) * _rowHeight;
             EditorClick(new Vector2(x, -y), PointerEventData.InputButton.Left);
             return true;
+        }
+        /// <summary>v39 QA: click at any horizontal fraction of a lane (0.5 = centre, 1.0 = seam to the next lane).</summary>
+        public bool DevV39YellowClick(int row, int lane, float cellFrac, float colFrac)
+        {
+            if (_chart == null || row < 0 || row >= _chart.RowCount || lane < 0 || lane >= EditorLaneCount) return false;
+            _playheadBeat = Mathf.Clamp(_chart.BeatOfRow(row), 0f, MaxPlayheadBeat);
+            SnapScrollToPlayhead();
+            RedrawGrid();
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
+            int vr = _viewRowStart + (_visibleRows - 1) - row;
+            if (vr < 0 || vr >= _visibleRows) return false;
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
+            float x = RulerWidth + (lane + Mathf.Clamp01(colFrac)) * colW;
+            float y = vr * _rowHeight + _previewFrac * _rowHeight + Mathf.Clamp01(cellFrac) * _rowHeight;
+            EditorClick(new Vector2(x, -y), PointerEventData.InputButton.Left);
+            return true;
+        }
+
+        public string DevV39YellowProbe()
+        {
+            int n = _chart.yellowNotes != null ? _chart.yellowNotes.Length : 0;
+            string last = "none";
+            if (n > 0)
+            {
+                var y = _chart.yellowNotes[n - 1];
+                last = y.beat.ToString("0.000") + "/x" + y.x.ToString("0.0");
+            }
+            return "yellowCount=" + n + " last=" + last + " tool=" + _tool + " noteDiv=" + _noteDivisions;
         }
         public string DevV34Probe()
         {
@@ -3176,7 +3320,8 @@ namespace LumenLeap
         private void StartTestPlay()
         {
             StopPreview(false, false);
-            int noteCount = (_chart.notes != null ? _chart.notes.Length : 0) + (_chart.holds != null ? _chart.holds.Length : 0);
+            int noteCount = (_chart.notes != null ? _chart.notes.Length : 0) + (_chart.holds != null ? _chart.holds.Length : 0) +
+                            (_chart.yellowNotes != null ? _chart.yellowNotes.Length : 0);
             if (noteCount == 0)
             {
                 SetStatus("谱面里还没有光块或长条。先选择蓝块 / 红块 / 长条笔刷放置至少一个可打击物件再试玩。", Palette.Gold);
