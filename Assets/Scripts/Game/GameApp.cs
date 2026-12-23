@@ -58,6 +58,7 @@ namespace LumenLeap
         private string _devV22ShotsDir;
         private string _devJudgeQADir;
         private string _devDeepFishQADir;
+        private string _devV34QADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -129,6 +130,7 @@ namespace LumenLeap
                 return;
             }
             if (!string.IsNullOrEmpty(_devDeepFishQADir)) { EnterMenu(); StartCoroutine(DeepFishPlayQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV34QADir)) { EnterMenu(); StartCoroutine(V34QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
             Directory.CreateDirectory(SaveSystem.CustomAssetsDir); // visible local store for imported audio / cover files
@@ -175,6 +177,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v22shots=")) { _devV22ShotsDir = a.Substring("--v22shots=".Length).Trim('"'); }
                 else if (a.StartsWith("--judgeqa=")) { _devJudgeQADir = a.Substring("--judgeqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--deepfishqa=")) { _devDeepFishQADir = a.Substring("--deepfishqa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v34qa=")) { _devV34QADir = a.Substring("--v34qa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -1462,6 +1465,83 @@ namespace LumenLeap
             f.text = value;
             f.onEndEdit.Invoke(value);
             return true;
+        }
+
+        /// <summary>--v34qa=&lt;dir&gt;: exercise the tile/note modes, sub-beat note slots, tile FX panel and one runtime autoplay.</summary>
+        private IEnumerator V34QARoutine()
+        {
+            Directory.CreateDirectory(_devV34QADir);
+            _devShotsDir = _devV34QADir;
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            PlayerPrefs.SetInt("ll_editor_note_div", 16);
+            EnterEditor(SaveSystem.GetChart("lumen-leap-low").Clone());
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] v34 initial " + _editor.DevV34Probe());
+            yield return Capture("v34_01_notes_mode_16");
+            bool a = _editor.DevV34ClickSub(4, 4, 0.30f);
+            _editor.DevV34SelectTool(1); bool b = _editor.DevV34ClickSub(4, 4, 0.50f);
+            _editor.DevV34SelectTool(2); bool c2 = _editor.DevV34ClickSub(4, 3, 0.10f);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v34 notes16 clicks=" + a + "," + b + "," + c2 + " " + _editor.DevV34Probe());
+            yield return Capture("v34_02_notes_subdivided");
+            _editor.DevV34NoteDiv(24);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v34 notes24 " + _editor.DevV34Probe());
+            yield return Capture("v34_03_notes_24");
+            _editor.DevV34SelectTool(0); bool d = _editor.DevV34ClickSub(6, 6, 0.20f);
+            bool d2 = _editor.DevV34ClickSub(6, 6, 0.36f);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v34 notes24 click=" + d + "," + d2 + " " + _editor.DevV34Probe());
+            _editor.DevV34Mode(true);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] v34 tilesMode " + _editor.DevV34Probe());
+            yield return Capture("v34_04_tiles_mode");
+            bool sel = _editor.DevClickCellForQA(2, 5);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v34 tileSelected=" + sel + " " + _editor.DevV34Probe());
+            yield return Capture("v34_05_tile_move_default");
+            _editor.DevV34CycleEase(); _editor.DevV34ToggleLoop();
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v34 moveLoopEase " + _editor.DevV34Probe());
+            yield return Capture("v34_06_tile_move_loop_ease");
+            _editor.DevV34FxField("EndBeat", "3.50"); _editor.DevV34FxField("EndZ", "6");
+            Debug.Log("[LumenLeap] v34 moveFields " + _editor.DevV34Probe());
+            _editor.DevV34FxKind("flyup");
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v34 flyup " + _editor.DevV34Probe());
+            yield return Capture("v34_07_tile_flyup");
+            _editor.DevV34FxKind("fall");
+            Debug.Log("[LumenLeap] v34 fall " + _editor.DevV34Probe());
+            yield return Capture("v34_08_tile_fall");
+            _editor.DevV34FxKind("flyin");
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v34 flyin " + _editor.DevV34Probe());
+            yield return Capture("v34_09_tile_flyin");
+            // Add a second, fresh tile effect (default move) for the runtime check while the first tile stays a fly-in.
+            bool sel2 = _editor.DevClickCellForQA(2, 4);
+            _editor.DevV34CycleEase();
+            Debug.Log("[LumenLeap] v34 secondTile sel=" + sel2 + " " + _editor.DevV34Probe());
+            Debug.Log("[LumenLeap] v34 runtimeSetup " + _editor.DevV34Probe());
+            _autoPlay = true;
+            StartEditorTest(_editor.DevV34ChartCopy(), 0f);
+            yield return new WaitForSecondsRealtime(0.45f);
+            Debug.Log("[LumenLeap] v34 runtimeA state=" + State + " runner=" + (Runner != null));
+            Debug.Log("[LumenLeap] v34 tileA flyin=" + Runner.DevV34TileProbe(2, 5));
+            Debug.Log("[LumenLeap] v34 tileA move=" + Runner.DevV34TileProbe(2, 4));
+            yield return Capture("v34_10_runtime_move_a");
+            yield return new WaitForSecondsRealtime(0.45f);
+            Debug.Log("[LumenLeap] v34 tileB flyin=" + Runner.DevV34TileProbe(2, 5));
+            Debug.Log("[LumenLeap] v34 tileB move=" + Runner.DevV34TileProbe(2, 4));
+            yield return Capture("v34_11_runtime_move_b");
+            yield return new WaitForSecondsRealtime(0.45f);
+            Debug.Log("[LumenLeap] v34 tileC flyin=" + Runner.DevV34TileProbe(2, 5));
+            Debug.Log("[LumenLeap] v34 tileC move=" + Runner.DevV34TileProbe(2, 4));
+            yield return Capture("v34_12_runtime_move_c");
+            Debug.Log("[LumenLeap] v34qa complete state=" + State + " runner=" + (Runner != null));
+            PlayerPrefs.SetInt("ll_editor_note_div", 16);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
         }
 
         /// <summary>--deepfishqa=&lt;dir&gt;: screenshot the 3D avatar in menu and real autoplay gameplay.</summary>

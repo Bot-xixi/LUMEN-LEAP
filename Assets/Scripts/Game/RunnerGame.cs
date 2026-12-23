@@ -512,6 +512,7 @@ namespace LumenLeap
                     if (kind == 'D') ArtLib.TopQuad(root.transform, "DropMark", ArtLib.TileFace("D"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
                     if (kind == 'X') ArtLib.TopQuad(root.transform, "ShiftMark", ArtLib.TileFace("X"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
                     SlideData slideCfg = kind == 'X' ? Chart.SlideAt(r, lane) : null;
+                    TileEffectData tileFx = Chart.TileEffectAt(r, lane);
                     float slideDir = 0f;
                     if (kind == 'X' && slideCfg == null)
                     {
@@ -526,7 +527,7 @@ namespace LumenLeap
                     var tv = new TileView
                     {
                         go = root, tr = root.transform, row = r, lane = lane, kind = kind, basePos = basePos,
-                        seed = r * 0.731f + lane * 1.913f, slideDir = slideDir, slide = slideCfg
+                        seed = r * 0.731f + lane * 1.913f, slideDir = slideDir, slide = slideCfg, fx = tileFx
                     };
                     _tiles.Add(tv);
                     _tileMap[r * 11 + lane] = tv;
@@ -1535,6 +1536,18 @@ namespace LumenLeap
         public string FailReason => _failReason;
         public bool UsingMetronome => _usingMetronome;
 
+        /// <summary>Dev-QA v34: sample a tile's runtime transform after a custom tile effect is applied.</summary>
+        public string DevV34TileProbe(int row, int lane)
+        {
+            TileView tv;
+            if (_tileMap == null || !_tileMap.TryGetValue(row * 11 + lane, out tv) || tv == null) return "none";
+            string fx = tv.fx != null ? tv.fx.kind : "none";
+            return "beat=" + _beat.ToString("0.000") + " fx=" + fx + " active=" + tv.go.activeSelf +
+                   " base=" + tv.basePos.x.ToString("0.00") + "," + tv.basePos.y.ToString("0.00") + "," + tv.basePos.z.ToString("0.00") +
+                   " pos=" + tv.tr.localPosition.x.ToString("0.00") + "," + tv.tr.localPosition.y.ToString("0.00") + "," + tv.tr.localPosition.z.ToString("0.00") +
+                   " rot=" + tv.tr.localEulerAngles.x.ToString("0") + "," + tv.tr.localEulerAngles.y.ToString("0") + "," + tv.tr.localEulerAngles.z.ToString("0");
+        }
+
         /// <summary>Dev-QA: camera/FOV + avatar viewport bounds should stay identical when only runSpeed changes.</summary>
         public string DevCameraProbe()
         {
@@ -1612,6 +1625,7 @@ namespace LumenLeap
             {
                 var t = _tiles[i];
                 if (!t.active) continue;
+                if (t.fx != null) { ApplyCustomTileFx(t); continue; }
                 if (t.kind == 'X' && t.slide != null)
                 {
                     var s = t.slide;
@@ -1623,6 +1637,77 @@ namespace LumenLeap
                     continue;
                 }
                 if (t.triggered) t.Tick(dt);
+            }
+        }
+
+        /// <summary>v34: evaluate the editor-authored tile program at the current chart beat.</summary>
+        private void ApplyCustomTileFx(TileView t)
+        {
+            var fx = t.fx;
+            if (fx == null || t.go == null || t.tr == null) return;
+            Vector3 pos = t.basePos;
+            Quaternion rot = Quaternion.identity;
+            bool show = true;
+            float start = fx.startBeat;
+            if (fx.kind == "move")
+            {
+                float span = Mathf.Max(0.0001f, fx.endBeat - fx.startBeat);
+                float phase = _beat - start;
+                float u = phase < 0f ? 0f : (fx.loop != 0 ? Mathf.PingPong(phase / span, 1f) : Mathf.Clamp01(phase / span));
+                u = EaseTileFx(u, fx.easing);
+                Vector3 a = new Vector3(fx.startX, fx.startY, fx.startZ);
+                Vector3 b = new Vector3(fx.endX, fx.endY, fx.endZ);
+                pos = t.basePos + Vector3.LerpUnclamped(a, b, u);
+            }
+            else if (fx.kind == "flyup" || fx.kind == "fall")
+            {
+                float sec = Mathf.Max(0f, (_beat - start) * _spb);
+                Vector3 dir = TileFxDirection(fx.direction);
+                pos = t.basePos + dir * (Mathf.Max(0.1f, fx.speed) * sec);
+                if (fx.posture == 1) rot = Quaternion.AngleAxis(sec * 220f, Vector3.right);
+                show = !(pos.y < -16f || pos.y > 40f || Mathf.Abs(pos.z - t.basePos.z) > 240f);
+            }
+            else if (fx.kind == "flyin")
+            {
+                Vector3 a = new Vector3(fx.startX, fx.startY, fx.startZ);
+                float dist = a.magnitude;
+                float dur = Mathf.Max(0.05f, dist / Mathf.Max(0.1f, fx.speed));
+                float sec = (_beat - start) * _spb;
+                if (sec < 0f || dist < 0.01f) show = false;
+                else
+                {
+                    float u = Mathf.Clamp01(sec / dur);
+                    pos = t.basePos + Vector3.LerpUnclamped(a, Vector3.zero, u);
+                    if (fx.posture == 1) rot = Quaternion.AngleAxis(360f * (1f - u), Vector3.right);
+                }
+            }
+            t.tr.localPosition = pos;
+            t.tr.localRotation = rot;
+            t.tr.localScale = t.baseScale;
+            if (t.go.activeSelf != show) t.go.SetActive(show);
+        }
+
+        private static float EaseTileFx(float u, int easing)
+        {
+            u = Mathf.Clamp01(u);
+            switch (easing)
+            {
+                case 1: return u * u * u;                 // slow -> fast
+                case 2: return 1f - Mathf.Pow(1f - u, 3f); // fast -> slow
+                case 3: return u * u * (3f - 2f * u);     // ease-in-out
+                default: return u;                         // linear
+            }
+        }
+
+        private static Vector3 TileFxDirection(int direction)
+        {
+            switch (direction)
+            {
+                case 0: return Vector3.forward;
+                case 1: return Vector3.back;
+                case 2: return Vector3.up;
+                case 3: return Vector3.down;
+                default: return Vector3.up;
             }
         }
 

@@ -56,6 +56,26 @@ namespace LumenLeap
         public float endBeat;      // movement ends (absolute chart beat)
     }
 
+    /// <summary>v34: per-tile motion program for the editor's "设置地砖" mode. All positions are world-unit offsets
+    /// from the tile's normal base position, so speed settings / lane widths never invalidate saved effects.</summary>
+    [Serializable]
+    public class TileEffectData
+    {
+        public int row;
+        public int lane;
+        public string kind = "move"; // move / flyup / fall / flyin
+        public float startBeat;
+        public float endBeat;
+        // move: start/end offsets; flyin: start offset only; flyup/fall use speed+direction.
+        public float startX, startY, startZ;
+        public float endX, endY, endZ;
+        public float speed = 4f;
+        public int direction = 2; // 0 forward(+Z), 1 backward(-Z), 2 up(+Y), 3 down(-Y)
+        public int posture = 0; // 0 keep horizontal, 1 flip/tumble
+        public int loop = 0; // 0 once, 1 ping-pong loop (move)
+        public int easing = 0; // 0 linear, 1 slow->fast, 2 fast->slow, 3 ease-in-out
+    }
+
     [Serializable]
     public class HoldData
     {
@@ -101,6 +121,7 @@ namespace LumenLeap
         public PadData[] pads = new PadData[0];
         // v17: optional explicit slide-tile motion config (row/from/to/startBeat/endBeat)
         public SlideData[] slides = new SlideData[0];
+        public TileEffectData[] tileEffects = new TileEffectData[0];
         public HoldData[] holds = new HoldData[0];
         public int format = 0;
         public int leftExtra = 0;
@@ -182,6 +203,7 @@ namespace LumenLeap
             if (notes == null) notes = new NoteData[0];
             if (pads == null) pads = new PadData[0];
             if (slides == null) slides = new SlideData[0];
+            if (tileEffects == null) tileEffects = new TileEffectData[0];
             if (holds == null) holds = new HoldData[0];
             if (string.IsNullOrEmpty(colorHex)) colorHex = "#3EDCFF";
             if (string.IsNullOrEmpty(difficulty)) difficulty = "自定义";
@@ -313,6 +335,17 @@ namespace LumenLeap
             {
                 var s = slides[i];
                 if (s != null && s.row == row && s.fromLane == fromLane) return s;
+            }
+            return null;
+        }
+
+        public TileEffectData TileEffectAt(int row, int lane)
+        {
+            if (tileEffects == null) return null;
+            for (int i = 0; i < tileEffects.Length; i++)
+            {
+                var e = tileEffects[i];
+                if (e != null && e.row == row && e.lane == lane) return e;
             }
             return null;
         }

@@ -16,13 +16,13 @@ namespace LumenLeap
         private static readonly string[] ToolLabels =
         {
             "◆ 蓝块\n左手 · 蓝刃", "◆ 红块\n右手 · 红刃", "◇ 双色和弦\n蓝 + 红",
-            "× 擦除\n清光块/跳板", "▲ 跳板\n自定腾空", "■ 实心砖\n保留地砖",
+            "× 擦除\n清光块/跳板", "▲ 跳板\n自定腾空", "■ 地砖\n可设动效",
             "□ 虚空\n踩空失败", "↓ 掉落砖\n会坠入深渊", "↑ 飞天砖\n会升上星海",
             "▮ 蓝长条\n点起点→终点", "▮ 红长条\n点起点→终点", "⇄ 平移砖\n自定起止"
         };
         private static readonly string[] ToolNames =
         {
-            "蓝刃光块", "红刃光块", "双色和弦", "擦除", "跳板", "实心砖", "虚空", "掉落砖", "飞天砖",
+            "蓝刃光块", "红刃光块", "双色和弦", "擦除", "跳板", "地砖", "虚空", "掉落砖", "飞天砖",
             "蓝色长条（HOLD）", "红色长条（HOLD）", "平移砖"
         };
         private static readonly string[] ToolDescs =
@@ -32,7 +32,7 @@ namespace LumenLeap
             "同格放蓝 + 红：左右键同时挥动命中。",
             "左键清除光块与跳板，地砖保留。",
             "点空格放跳板；点已有跳板可选中后单独调腾空时长。右键清除。",
-            "把该格变为实心砖，可正常站立。",
+            "点空格放普通地砖；点已有地砖可选中，在右侧设置移动 / 飞起 / 坠落 / 飞入动效。",
             "清空该格地砖与物件；踩到即失败。",
             "掉落砖：跑过后摇晃坠入深渊。",
             "飞天砖：跑过后旋转升入星海。",
@@ -51,6 +51,10 @@ namespace LumenLeap
         private bool _active;
         private bool _isDirty;
         private int _tool = 0;
+        private enum ChartEditMode { Tiles = 0, Notes = 1 }
+        private ChartEditMode _editMode = ChartEditMode.Notes;
+        private int _noteDivisions = 16; // v34: equal slots across TWO beats (16 => step 1/8 beat)
+        private int _selectedTileRow = -1, _selectedTileLane = -1;
         private float _playheadBeat = 0f;
         private int _viewRowStart = 0;
         private int _visibleRows = 14;
@@ -81,12 +85,20 @@ namespace LumenLeap
         private Text _routeBtnText, _importAudioText, _importCoverText;
         private Text _padAirText;
         private RectTransform _padAirRoot;
+        private RectTransform _modeRoot, _noteDivRoot, _tileFxPanel;
+        private Text _modeTileText, _modeNoteText, _noteDivHint;
+        private InputField _noteDivInput;
+        private readonly List<RectTransform> _toolRects = new List<RectTransform>();
+        private Text _fxTitle, _fxHint, _fxLoopText, _fxEaseText, _fxDirText, _fxPostureText;
+        private Button[] _fxKindButtons;
+        private InputField _fxStartBeat, _fxEndBeat, _fxStartX, _fxStartY, _fxStartZ, _fxEndX, _fxEndY, _fxEndZ, _fxSpeed;
         private RectTransform _slideRoot;
         private Text _slideTitle;
         private InputField _slideFromInput, _slideToInput, _slideStartInput, _slideEndInput;
         private int _selectedSlideIndex = -1;
         private bool _holdAnchorActive;
         private int _holdAnchorRow = -1, _holdAnchorLane = -1, _holdAnchorColor;
+        private float _holdAnchorBeat = -1f;
         private float _selectedPadBeat = -1f;
         private int _selectedPadLane = -1;
         private Text _toolInfoTitle, _toolInfoDesc;
@@ -142,6 +154,9 @@ namespace LumenLeap
             _chart.isBuiltIn = source != null && source.isBuiltIn;
             _isDirty = false;
             _tool = 0;
+            _editMode = ChartEditMode.Notes;
+            _noteDivisions = Mathf.Clamp(PlayerPrefs.GetInt("ll_editor_note_div", 16), 4, 48);
+            _selectedTileRow = _selectedTileLane = -1;
             _previewSpeed = Mathf.Clamp(PlayerPrefs.GetFloat("ll_editor_preview_speed", 1f), 0.1f, 1.2f);
             _selectedPadBeat = -1f;
             _selectedPadLane = -1;
@@ -152,6 +167,9 @@ namespace LumenLeap
             _playheadBeat = 0f;
             _viewRowStart = 0;
             _zoomIndex = 2;
+            _rowHeight = RowHeights[_zoomIndex];
+            _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
+            if (_noteDivisions >= 24) _zoomIndex = 5; else if (_noteDivisions >= 8) _zoomIndex = 4;
             _rowHeight = RowHeights[_zoomIndex];
             _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
             _viewRowStart = MinViewStart; // put beat 0 on the fixed blue line
@@ -218,6 +236,7 @@ namespace LumenLeap
         {
             if (_root != null) Destroy(_root.gameObject);
             _toolBgs.Clear(); _toolOutlines.Clear(); _toolTexts.Clear(); _toolFx.Clear(); _toolLabelsRuntime.Clear();
+            _toolRects.Clear();
             _gridPanel = null; _gridContent = null; _playheadLine = null; _hoverRect = null;
 
             _root = UiKit.Stretch(_app.Ui.CanvasRoot, "ChartEditorUI");
@@ -407,8 +426,10 @@ namespace LumenLeap
             _rightPanel = UiKit.TL(_root, "RightBar", 1496, 112, 400, 944);
             UiKit.Round(_rightPanel, new Color(0.040f, 0.062f, 0.155f, 0.98f), false);
             UiKit.AddOutline(_rightPanel, new Color(0.22f, 0.31f, 0.56f, 0.8f));
-            Lbl(_rightPanel, "ToolsTitle", "笔 刷", 20, 14, 150, 30, 23, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Lbl(_rightPanel, "ToolsSub", "左键落笔 · 右键清除", 158, 18, 224, 24, 16, Palette.Muted, TextAnchor.MiddleRight);
+            var modeTile = Btn(_rightPanel, "ModeTiles", "◈ 设置地砖", 18, 10, 178, 40, () => SetEditMode(ChartEditMode.Tiles), BtnStyle.Secondary, 20);
+            var modeNote = Btn(_rightPanel, "ModeNotes", "♪ 设置音符", 204, 10, 178, 40, () => SetEditMode(ChartEditMode.Notes), BtnStyle.Secondary, 20);
+            _modeTileText = modeTile.transform.Find("Label") != null ? modeTile.transform.Find("Label").GetComponent<Text>() : null;
+            _modeNoteText = modeNote.transform.Find("Label") != null ? modeNote.transform.Find("Label").GetComponent<Text>() : null;
 
             for (int i = 0; i < ToolLabels.Length; i++)
             {
@@ -417,6 +438,7 @@ namespace LumenLeap
                 float x = 18 + col * 122;
                 float y = 56 + row * 60;
                 var rt = UiKit.TL(_rightPanel, "Tool_" + i, x, y, 112, 56);
+                _toolRects.Add(rt);
                 var bg = UiKit.Round(rt, Palette.PanelAlt, true);
                 var outline = UiKit.AddOutline(rt, new Color(0.24f, 0.33f, 0.58f, 0.8f));
                 var txt = UiKit.AddText(UiKit.Stretch(rt, "Label", 3, 1, 3, 1), ToolLabels[i], 16, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -482,6 +504,391 @@ namespace LumenLeap
             UiKit.Separator(_rightPanel, 18, 810, 364, new Color(0.26f, 0.36f, 0.62f, 0.4f));
             Lbl(_rightPanel, "SecShortcut", "快 捷 键", 20, 822, 240, 24, 18, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             Lbl(_rightPanel, "ShortcutInfo", "滚轮 / ▲▼：滚动网格\n空格：试听 · F5：试玩 · Ctrl+S：保存\nCtrl+Z：撤销 · Esc：返回主菜单", 18, 852, 364, 80, 17, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+
+            BuildNoteDivUI();
+            BuildTileFxPanel();
+        }
+
+        // ==================================================================
+        // v34: "设置地砖 / 设置音符" modes, note subdivisions, tile motion editor
+        // ==================================================================
+
+        private void BuildNoteDivUI()
+        {
+            _noteDivRoot = UiKit.TL(_rightPanel, "NoteDivRoot", 16, 184, 368, 106);
+            UiKit.Round(_noteDivRoot, new Color(0.028f, 0.048f, 0.122f, 0.92f), false);
+            UiKit.AddOutline(_noteDivRoot, new Color(0.24f, 0.34f, 0.62f, 0.75f));
+            Lbl(_noteDivRoot, "NoteDivTitle", "音符细分 · 每 2 拍等分", 12, 4, 340, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Btn(_noteDivRoot, "NoteDivMinus", "−", 10, 34, 38, 34, () => SetNoteDivisions(_noteDivisions - 1), BtnStyle.Ghost, 22);
+            _noteDivInput = UiKit.MakeInput(_noteDivRoot, "NoteDivInput", 0, 1, 0, 1, 54, -34, 76, 34, "16", OnNoteDivEdited, 19);
+            Btn(_noteDivRoot, "NoteDivPlus", "＋", 136, 34, 38, 34, () => SetNoteDivDivisions(_noteDivisions + 1), BtnStyle.Ghost, 22);
+            Btn(_noteDivRoot, "NoteDiv16", "16 等分", 188, 34, 78, 34, () => SetNoteDivisions(16), BtnStyle.Ghost, 15);
+            Btn(_noteDivRoot, "NoteDiv24", "24 等分", 272, 34, 78, 34, () => SetNoteDivisions(24), BtnStyle.Ghost, 15);
+            _noteDivHint = Lbl(_noteDivRoot, "NoteDivHint", "", 12, 74, 350, 24, 13, Palette.Muted, TextAnchor.MiddleLeft);
+        }
+
+        private void BuildTileFxPanel()
+        {
+            _tileFxPanel = UiKit.TL(_rightPanel, "TileFxPanel", 10, 398, 380, 536);
+            UiKit.Round(_tileFxPanel, new Color(0.026f, 0.046f, 0.118f, 0.99f), true);
+            UiKit.AddOutline(_tileFxPanel, new Color(0.32f, 0.62f, 0.86f, 0.95f));
+            _fxTitle = Lbl(_tileFxPanel, "FxTitle", "地砖动效", 14, 8, 270, 30, 22, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Btn(_tileFxPanel, "FxClose", "关闭", 304, 8, 64, 30, CloseTileFxSelection, BtnStyle.Ghost, 15);
+            _fxHint = Lbl(_tileFxPanel, "FxHint", "", 14, 42, 348, 40, 14, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
+
+            string[] kinds = { "move", "flyup", "fall", "flyin" };
+            string[] labels = { "移动", "飞起", "坠落", "飞入" };
+            _fxKindButtons = new Button[kinds.Length];
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                int k = i;
+                _fxKindButtons[i] = Btn(_tileFxPanel, "FxKind" + i, labels[i], 8 + i * 91, 88, 85, 34,
+                    () => SetTileFxKind(kinds[k]), BtnStyle.Secondary, 17);
+            }
+            // Column 1: start beat / end beat / speed.
+            Lbl(_tileFxPanel, "FxStartBeatL", "开始拍", 12, 132, 112, 20, 13, Palette.Muted);
+            _fxStartBeat = UiKit.MakeInput(_tileFxPanel, "FxStartBeat", 0, 1, 0, 1, 12, -151, 112, 32, "0", raw => OnFxFieldEdited(FxFieldId.StartBeat, raw), 17);
+            Lbl(_tileFxPanel, "FxEndBeatL", "结束拍（移动）", 128, 132, 112, 20, 13, Palette.Muted);
+            _fxEndBeat = UiKit.MakeInput(_tileFxPanel, "FxEndBeat", 0, 1, 0, 1, 128, -151, 112, 32, "", raw => OnFxFieldEdited(FxFieldId.EndBeat, raw), 17);
+            Lbl(_tileFxPanel, "FxSpeedL", "速度（米/秒）", 244, 132, 114, 20, 13, Palette.Muted);
+            _fxSpeed = UiKit.MakeInput(_tileFxPanel, "FxSpeed", 0, 1, 0, 1, 244, -151, 112, 32, "4", raw => OnFxFieldEdited(FxFieldId.Speed, raw), 17);
+
+            Lbl(_tileFxPanel, "FxStartL", "起点偏移 X / Y / Z（米）", 12, 190, 344, 20, 13, Palette.Muted);
+            _fxStartX = UiKit.MakeInput(_tileFxPanel, "FxStartX", 0, 1, 0, 1, 12, -210, 106, 32, "0", raw => OnFxFieldEdited(FxFieldId.StartX, raw), 17);
+            _fxStartY = UiKit.MakeInput(_tileFxPanel, "FxStartY", 0, 1, 0, 1, 127, -210, 106, 32, "0", raw => OnFxFieldEdited(FxFieldId.StartY, raw), 17);
+            _fxStartZ = UiKit.MakeInput(_tileFxPanel, "FxStartZ", 0, 1, 0, 1, 242, -210, 106, 32, "0", raw => OnFxFieldEdited(FxFieldId.StartZ, raw), 17);
+
+            Lbl(_tileFxPanel, "FxEndL", "终点偏移 X / Y / Z（米，移动）", 12, 246, 344, 20, 13, Palette.Muted);
+            _fxEndX = UiKit.MakeInput(_tileFxPanel, "FxEndX", 0, 1, 0, 1, 12, -266, 106, 32, "0", raw => OnFxFieldEdited(FxFieldId.EndX, raw), 17);
+            _fxEndY = UiKit.MakeInput(_tileFxPanel, "FxEndY", 0, 1, 0, 1, 127, -266, 106, 32, "0", raw => OnFxFieldEdited(FxFieldId.EndY, raw), 17);
+            _fxEndZ = UiKit.MakeInput(_tileFxPanel, "FxEndZ", 0, 1, 0, 1, 242, -266, 106, 32, "0", raw => OnFxFieldEdited(FxFieldId.EndZ, raw), 17);
+
+            _fxLoopText = Btn(_tileFxPanel, "FxLoop", "循环：单次", 12, 304, 172, 36, ToggleFxLoop, BtnStyle.Secondary, 16).transform.Find("Label").GetComponent<Text>();
+            _fxEaseText = Btn(_tileFxPanel, "FxEase", "速度：线性", 196, 304, 172, 36, CycleFxEase, BtnStyle.Secondary, 16).transform.Find("Label").GetComponent<Text>();
+            _fxDirText = Btn(_tileFxPanel, "FxDir", "方向：竖直向上", 12, 346, 172, 36, CycleFxDir, BtnStyle.Secondary, 16).transform.Find("Label").GetComponent<Text>();
+            _fxPostureText = Btn(_tileFxPanel, "FxPosture", "姿态：始终水平", 196, 346, 172, 36, ToggleFxPosture, BtnStyle.Secondary, 16).transform.Find("Label").GetComponent<Text>();
+
+            Lbl(_tileFxPanel, "FxFootNote", "坐标为相对地砖原位的偏移（米）；飞入的方向自动由起点指向原位。\n循环=在起止点之间往返；翻转=边移动边翻滚。", 14, 394, 350, 44, 13, Palette.Dim, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            Btn(_tileFxPanel, "FxClear", "清除这块地砖的动效", 12, 460, 222, 38, ClearSelectedTileFx, BtnStyle.Ghost, 16);
+            Btn(_tileFxPanel, "FxDone", "完成", 242, 460, 126, 38, CloseTileFxSelection, BtnStyle.Primary, 18);
+            _tileFxPanel.gameObject.SetActive(false);
+        }
+
+        private enum FxFieldId { StartBeat, EndBeat, Speed, StartX, StartY, StartZ, EndX, EndY, EndZ }
+
+        private void SetEditMode(ChartEditMode mode)
+        {
+            if (_editMode == mode) return;
+            StopPreview(false, false);
+            ClearHoldAnchor();
+            ClearCellSelection();
+            _selectedTileRow = _selectedTileLane = -1;
+            _selectedSlideIndex = -1;
+            _editMode = mode;
+            SelectTool(mode == ChartEditMode.Tiles ? 5 : 0, false);
+            if (mode == ChartEditMode.Notes) EnsureNoteZoom();
+            ApplyEditModeUI();
+            RefreshToolInfo();
+            RefreshTileFxUI();
+            UpdateNoteDivUI();
+            RedrawGrid();
+            SetStatus(mode == ChartEditMode.Tiles
+                ? "设置地砖：可选 地砖 / 虚空 / 跳板。用「地砖」点已有地砖 → 打开右侧动效面板（移动 / 飞起 / 坠落 / 飞入）。"
+                : "设置音符：地砖列保留作参考；按每 2 拍等分选择落点，蓝/红/和弦/长条均可放在细分格上。", Palette.Cyan);
+        }
+
+        private void ApplyEditModeUI()
+        {
+            bool tiles = _editMode == ChartEditMode.Tiles;
+            if (_modeTileText != null) _modeTileText.color = tiles ? Palette.Cyan : Palette.Muted;
+            if (_modeNoteText != null) _modeNoteText.color = tiles ? Palette.Muted : Palette.Cyan;
+            int[] visible = tiles ? new[] { 5, 6, 4 } : new[] { 0, 1, 2, 3, 9, 10 };
+            for (int i = 0; i < _toolRects.Count; i++) _toolRects[i].gameObject.SetActive(false);
+            for (int slot = 0; slot < visible.Length; slot++)
+            {
+                var rt = _toolRects[visible[slot]];
+                rt.gameObject.SetActive(true);
+                rt.anchoredPosition = new Vector2(18f + (slot % 3) * 122f, -(56f + (slot / 3) * 60f));
+            }
+            if (_noteDivRoot != null) _noteDivRoot.gameObject.SetActive(!tiles);
+            ApplyToolStyles();
+        }
+
+        private void EnsureNoteZoom()
+        {
+            if (_editMode != ChartEditMode.Notes) return;
+            int desired = _noteDivisions >= 24 ? 5 : 4;
+            if (_zoomIndex >= desired) return;
+            _zoomIndex = desired;
+            _rowHeight = RowHeights[_zoomIndex];
+            _visibleRows = Mathf.Max(4, Mathf.FloorToInt(GridViewMaxHeight / _rowHeight));
+            SnapScrollToPlayhead();
+        }
+
+        private float NoteStepBeats => 2f / Mathf.Max(1, _noteDivisions);
+
+        private void UpdateNoteDivUI()
+        {
+            if (_noteDivInput != null && !_noteDivInput.isFocused) _noteDivInput.SetTextWithoutNotify(_noteDivisions.ToString());
+            if (_noteDivHint != null)
+            {
+                float step = NoteStepBeats;
+                _noteDivHint.text = "步长 " + step.ToString("0.000", CultureInfo.InvariantCulture) + " 拍 · 每拍 " +
+                                    (step > 0.0001f ? (1f / step).ToString("0.##", CultureInfo.InvariantCulture) : "1") + " 格 · 点击细分格落点";
+            }
+        }
+
+        private void OnNoteDivEdited(string raw)
+        {
+            int n;
+            if (!int.TryParse((raw ?? "").Trim(), out n)) { UpdateNoteDivUI(); SetStatus("等分请输入 4–48 的整数。", Palette.Red); return; }
+            SetNoteDivisions(n);
+        }
+
+        private void SetNoteDivDivisions(int n) { SetNoteDivisions(n); }
+
+        private void SetNoteDivisions(int n)
+        {
+            n = Mathf.Clamp(n, 4, 48);
+            _noteDivisions = n;
+            PlayerPrefs.SetInt("ll_editor_note_div", n);
+            ClearHoldAnchor();
+            ClearCellSelection();
+            if (_editMode == ChartEditMode.Notes) EnsureNoteZoom();
+            UpdateNoteDivUI();
+            if (_editMode == ChartEditMode.Notes)
+            {
+                SnapScrollToPlayhead();
+                RedrawGrid();
+                SetStatus("音符细分：每 2 拍等分 " + n + "（步长 " + NoteStepBeats.ToString("0.000", CultureInfo.InvariantCulture) + " 拍），点细分格放置。", Palette.Cyan);
+            }
+        }
+
+        private float NoteBeatAtLocal(Vector2 local, int row, int vr)
+        {
+            float rowTop = vr * _rowHeight + _previewFrac * _rowHeight;
+            float frac = Mathf.Clamp01(((-local.y) - rowTop) / Mathf.Max(1f, _rowHeight));
+            float lo = _chart.BeatOfRow(row), hi = _chart.BeatOfRow(row + 1);
+            float raw = lo + frac * _chart.rowStepBeats;
+            float step = NoteStepBeats;
+            float snapped = Mathf.Round(raw / step) * step;
+            float maxSnap = Mathf.Floor((hi - 0.0001f) / step) * step;
+            if (snapped > maxSnap + 0.0001f) snapped = maxSnap;
+            if (snapped < lo - 0.0001f) snapped = Mathf.Ceil(lo / step) * step;
+            return Mathf.Clamp(snapped, lo, Mathf.Max(lo, hi - 0.0001f));
+        }
+
+        private float NoteSlotHeight => _rowHeight * Mathf.Clamp01(NoteStepBeats / Mathf.Max(0.0001f, _chart.rowStepBeats));
+
+        private TileEffectData SelectedTileFx()
+        {
+            if (_chart == null || _selectedTileRow < 0) return null;
+            return _chart.TileEffectAt(_selectedTileRow, _selectedTileLane);
+        }
+
+        private void CloseTileFxSelection()
+        {
+            _selectedTileRow = _selectedTileLane = -1;
+            RefreshTileFxUI();
+            RedrawGrid();
+            SetStatus("已关闭地砖动效面板。", Palette.Muted);
+        }
+
+        private void RefreshTileFxUI()
+        {
+            if (_tileFxPanel == null) return;
+            var e = SelectedTileFx();
+            if (e == null)
+            {
+                if (_selectedTileRow >= 0) { _selectedTileRow = _selectedTileLane = -1; }
+                _tileFxPanel.gameObject.SetActive(false);
+                SetRightLowerVisible(true);
+                return;
+            }
+            _tileFxPanel.gameObject.SetActive(true);
+            SetRightLowerVisible(false);
+            _fxTitle.text = "地砖动效 · 第 " + _chart.BeatOfRow(_selectedTileRow).ToString("0.0") + " 拍 / 轨 " + (_selectedTileLane + 1);
+            bool move = e.kind == "move", flyin = e.kind == "flyin", fly = e.kind == "flyup" || e.kind == "fall";
+            string kindLabel = e.kind == "flyup" ? "飞起" : (e.kind == "fall" ? "坠落" : (e.kind == "flyin" ? "飞入" : "移动"));
+            if (_fxHint != null) _fxHint.text = e.kind == "move"
+                ? "从开始拍到结束拍，按缓动从起点偏移移动到终点偏移；循环在起止点之间往返。"
+                : (fly ? kindLabel + "：从开始拍起按速度（米/秒）沿方向离开；翻转=边移动边翻滚，始终水平=不旋转。"
+                       : "飞入：开始拍前隐藏，从起点偏移（三维，米）按速度飞回地砖原位；方向自动由起点指向原位。");
+            string[] kinds = { "move", "flyup", "fall", "flyin" };
+            for (int i = 0; i < _fxKindButtons.Length; i++)
+            {
+                var t = _fxKindButtons[i].transform.Find("Label")?.GetComponent<Text>();
+                if (t != null) t.color = e.kind == kinds[i] ? Palette.Cyan : Palette.Muted;
+            }
+            _fxStartBeat.interactable = true;
+            _fxEndBeat.interactable = move;
+            _fxSpeed.interactable = !move;
+            _fxStartX.interactable = move || flyin;
+            _fxStartY.interactable = move || flyin;
+            _fxStartZ.interactable = move || flyin;
+            _fxEndX.interactable = move;
+            _fxEndY.interactable = move;
+            _fxEndZ.interactable = move;
+            if (!_fxStartBeat.isFocused) _fxStartBeat.SetTextWithoutNotify(e.startBeat.ToString("0.00", CultureInfo.InvariantCulture));
+            if (!_fxEndBeat.isFocused) _fxEndBeat.SetTextWithoutNotify(e.endBeat.ToString("0.00", CultureInfo.InvariantCulture));
+            if (!_fxSpeed.isFocused) _fxSpeed.SetTextWithoutNotify(e.speed.ToString("0.00", CultureInfo.InvariantCulture));
+            if (!_fxStartX.isFocused) _fxStartX.SetTextWithoutNotify(e.startX.ToString("0.00", CultureInfo.InvariantCulture));
+            if (!_fxStartY.isFocused) _fxStartY.SetTextWithoutNotify(e.startY.ToString("0.00", CultureInfo.InvariantCulture));
+            if (!_fxStartZ.isFocused) _fxStartZ.SetTextWithoutNotify(e.startZ.ToString("0.00", CultureInfo.InvariantCulture));
+            if (!_fxEndX.isFocused) _fxEndX.SetTextWithoutNotify(e.endX.ToString("0.00", CultureInfo.InvariantCulture));
+            if (!_fxEndY.isFocused) _fxEndY.SetTextWithoutNotify(e.endY.ToString("0.00", CultureInfo.InvariantCulture));
+            if (!_fxEndZ.isFocused) _fxEndZ.SetTextWithoutNotify(e.endZ.ToString("0.00", CultureInfo.InvariantCulture));
+            _fxLoopText.text = e.loop != 0 ? "循环：往返循环" : "循环：单次";
+            _fxLoopText.color = move ? Palette.Text : Palette.Dim;
+            string[] easeLabels = { "速度：线性", "速度：先缓后快", "速度：先快后缓", "速度：缓入缓出" };
+            _fxEaseText.text = easeLabels[Mathf.Clamp(e.easing, 0, 3)];
+            _fxEaseText.color = (move || flyin) ? Palette.Text : Palette.Dim;
+            string[] dirLabels = { "方向：向前 +Z", "方向：向后 −Z", "方向：竖直向上", "方向：竖直向下" };
+            _fxDirText.text = flyin ? "方向：自动指向原位" : dirLabels[Mathf.Clamp(e.direction, 0, 3)];
+            _fxDirText.color = fly ? Palette.Text : Palette.Dim;
+            _fxPostureText.text = e.posture == 1 ? "姿态：会翻转" : "姿态：始终水平";
+            _fxPostureText.color = (fly || flyin) ? Palette.Text : Palette.Dim;
+        }
+
+        private void SetRightLowerVisible(bool visible)
+        {
+            if (_rightPanel == null) return;
+            string[] names = { "SecTest", "AutoRouteBtn", "TestFromHere", "TestFromStart", "ResetCursor", "SecStatus", "StatusText", "AutosaveNote", "SecShortcut", "ShortcutInfo" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                var t = _rightPanel.Find(names[i]);
+                if (t != null && t.gameObject.activeSelf != visible) t.gameObject.SetActive(visible);
+            }
+        }
+
+        private TileEffectData CreateDefaultTileFx(int row, int lane)
+        {
+            float beat = _chart.BeatOfRow(row);
+            char f = _chart.FxAt(row)[lane];
+            var e = new TileEffectData { row = row, lane = lane, kind = "move", startBeat = beat, endBeat = Mathf.Min(_chart.lengthBeats, beat + 2f), endZ = 4f, speed = 4f };
+            if (f == 'D') { e.kind = "fall"; e.direction = 3; e.speed = 6f; e.posture = 1; }
+            else if (f == 'U') { e.kind = "flyup"; e.direction = 2; e.speed = 4f; e.posture = 1; }
+            else if (f == 'X')
+            {
+                var s = _chart.SlideAt(row, lane);
+                if (s != null)
+                {
+                    e.kind = "move"; e.startBeat = s.startBeat; e.endBeat = s.endBeat;
+                    e.endX = (s.toLane - s.fromLane) * ChartData.LaneWidth;
+                    e.endZ = 0f;
+                }
+            }
+            return e;
+        }
+
+        private bool TrySelectTileForFx(int row, int lane)
+        {
+            if (!_chart.HasTile(row, lane)) return false;
+            _selectedTileRow = row; _selectedTileLane = lane;
+            if (_chart.TileEffectAt(row, lane) == null)
+            {
+                PushUndo();
+                var list = new List<TileEffectData>(_chart.tileEffects ?? new TileEffectData[0]);
+                list.Add(CreateDefaultTileFx(row, lane));
+                _chart.tileEffects = list.ToArray();
+                _isDirty = true;
+                RefreshTileFxUI();
+                AfterChartEdited("已选中第 " + _chart.BeatOfRow(row).ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的地砖，并添加默认动效；在右侧面板改类型和参数。", Palette.H("#5AD8C8"));
+            }
+            else
+            {
+                RefreshTileFxUI();
+                RedrawGrid();
+                SetStatus("已选中地砖：第 " + _chart.BeatOfRow(row).ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + "。右侧修改移动 / 飞起 / 坠落 / 飞入。", Palette.H("#5AD8C8"));
+            }
+            return true;
+        }
+
+        private void SetTileFxKind(string kind)
+        {
+            var e = SelectedTileFx(); if (e == null || e.kind == kind) return;
+            PushUndo();
+            e.kind = kind;
+            if (kind == "flyup") { e.direction = 2; e.speed = Mathf.Max(0.1f, e.speed); }
+            else if (kind == "fall") { e.direction = 3; e.speed = Mathf.Max(0.1f, e.speed); }
+            else if (kind == "flyin" && e.startX == 0f && e.startY == 0f && e.startZ == 0f) { e.startY = 6f; e.startZ = 18f; e.speed = 8f; }
+            else if (kind == "move" && e.endBeat <= e.startBeat + 0.001f) { e.endBeat = Mathf.Min(_chart.lengthBeats, e.startBeat + 2f); }
+            _isDirty = true;
+            AfterChartEdited("地砖动效类型改为「" + (kind == "flyup" ? "飞起" : kind == "fall" ? "坠落" : kind == "flyin" ? "飞入" : "移动") + "」。", Palette.H("#5AD8C8"));
+            RefreshTileFxUI();
+        }
+
+        private void ToggleFxLoop() { var e = SelectedTileFx(); if (e == null || e.kind != "move") return; PushUndo(); e.loop = e.loop == 0 ? 1 : 0; _isDirty = true; AfterChartEdited(e.loop != 0 ? "地砖移动已设为往返循环。" : "地砖移动已设为单次。", Palette.H("#5AD8C8")); RefreshTileFxUI(); }
+        private void CycleFxEase() { var e = SelectedTileFx(); if (e == null || !(e.kind == "move" || e.kind == "flyin")) return; PushUndo(); e.easing = (e.easing + 1) & 3; _isDirty = true; AfterChartEdited("地砖速度曲线：" + new[] { "线性", "先缓后快", "先快后缓", "缓入缓出" }[e.easing] + "。", Palette.H("#5AD8C8")); RefreshTileFxUI(); }
+        private void CycleFxDir() { var e = SelectedTileFx(); if (e == null || !(e.kind == "flyup" || e.kind == "fall")) return; PushUndo(); e.direction = (e.direction + 1) & 3; _isDirty = true; AfterChartEdited("地砖飞离方向：" + new[] { "向前 +Z", "向后 -Z", "竖直向上", "竖直向下" }[e.direction] + "。", Palette.H("#5AD8C8")); RefreshTileFxUI(); }
+        private void ToggleFxPosture() { var e = SelectedTileFx(); if (e == null || e.kind == "move") return; PushUndo(); e.posture = e.posture == 0 ? 1 : 0; _isDirty = true; AfterChartEdited(e.posture == 1 ? "地砖姿态：会翻转。" : "地砖姿态：始终水平。", Palette.H("#5AD8C8")); RefreshTileFxUI(); }
+
+        private void OnFxFieldEdited(FxFieldId field, string raw)
+        {
+            var e = SelectedTileFx();
+            if (e == null) return;
+            float v;
+            if (!float.TryParse((raw ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) || float.IsNaN(v) || float.IsInfinity(v))
+            { RefreshTileFxUI(); SetStatus("请输入有效的数字。", Palette.Red); return; }
+            if (field == FxFieldId.Speed && (e.kind == "move" || v < 0.1f || v > 60f)) { RefreshTileFxUI(); SetStatus("速度请输入 0.1–60 米/秒。", Palette.Red); return; }
+            if (field == FxFieldId.EndBeat && (e.kind != "move" || v <= e.startBeat + 0.0001f || v > _chart.lengthBeats)) { RefreshTileFxUI(); SetStatus("结束拍需大于开始拍且不超过总拍数（仅移动用）。", Palette.Red); return; }
+            float old = 0f;
+            switch (field)
+            {
+                case FxFieldId.StartBeat: old = e.startBeat; break; case FxFieldId.EndBeat: old = e.endBeat; break; case FxFieldId.Speed: old = e.speed; break;
+                case FxFieldId.StartX: old = e.startX; break; case FxFieldId.StartY: old = e.startY; break; case FxFieldId.StartZ: old = e.startZ; break;
+                case FxFieldId.EndX: old = e.endX; break; case FxFieldId.EndY: old = e.endY; break; case FxFieldId.EndZ: old = e.endZ; break;
+            }
+            if (Mathf.Abs(v - old) < 0.0001f) { RefreshTileFxUI(); return; }
+            if (field == FxFieldId.StartBeat) { if (v < 0f || v > _chart.lengthBeats || (e.kind == "move" && v >= e.endBeat - 0.0001f)) { RefreshTileFxUI(); SetStatus("开始拍无效（移动需早于结束拍）。", Palette.Red); return; } }
+            else if (field != FxFieldId.Speed) v = Mathf.Clamp(v, -200f, 200f);
+            PushUndo();
+            switch (field)
+            {
+                case FxFieldId.StartBeat: e.startBeat = v; break; case FxFieldId.EndBeat: e.endBeat = v; break; case FxFieldId.Speed: e.speed = Mathf.Clamp(v, 0.1f, 60f); break;
+                case FxFieldId.StartX: e.startX = v; break; case FxFieldId.StartY: e.startY = v; break; case FxFieldId.StartZ: e.startZ = v; break;
+                case FxFieldId.EndX: e.endX = v; break; case FxFieldId.EndY: e.endY = v; break; case FxFieldId.EndZ: e.endZ = v; break;
+            }
+            _isDirty = true;
+            AfterChartEdited("地砖动效参数已更新。", Palette.H("#5AD8C8"));
+            RefreshTileFxUI();
+        }
+
+        private void ClearSelectedTileFx()
+        {
+            if (_selectedTileRow < 0) return;
+            PushUndo();
+            int row = _selectedTileRow, lane = _selectedTileLane;
+            var list = new List<TileEffectData>();
+            foreach (var e in _chart.tileEffects ?? new TileEffectData[0]) if (e != null && !(e.row == row && e.lane == lane)) list.Add(e);
+            _chart.tileEffects = list.ToArray();
+            char f = _chart.FxAt(row)[lane];
+            if (f == 'D' || f == 'U' || f == 'X') SetFx(row, lane, 'S');
+            if (_chart.slides != null && _chart.slides.Length > 0)
+            {
+                var sl = new List<SlideData>();
+                foreach (var s in _chart.slides) if (s == null || !(s.row == row && s.fromLane == lane)) sl.Add(s);
+                _chart.slides = sl.ToArray();
+            }
+            _selectedTileRow = _selectedTileLane = -1;
+            _isDirty = true;
+            RefreshTileFxUI();
+            AfterChartEdited("已清除该地砖的动效，恢复为普通地砖。", Palette.Muted);
+        }
+
+        private bool RemoveNotesAtBeat(float beat, int lane)
+        {
+            if (_chart.notes == null) return false;
+            var list = new List<NoteData>();
+            bool removed = false;
+            for (int i = 0; i < _chart.notes.Length; i++)
+            {
+                var n = _chart.notes[i];
+                if (n != null && n.lane == lane && Mathf.Abs(n.beat - beat) < 0.0005f) { removed = true; continue; }
+                list.Add(n);
+            }
+            if (removed) _chart.notes = list.ToArray();
+            return removed;
         }
 
         // ==================================================================
@@ -491,8 +898,11 @@ namespace LumenLeap
         private void RefreshEverything()
         {
             RefreshHeaderFields();
+            ApplyEditModeUI();
             ApplyToolStyles();
             RefreshToolInfo();
+            UpdateNoteDivUI();
+            RefreshTileFxUI();
             RedrawGrid();
             UpdatePlayheadVisual();
             RefreshPadAirUI();
@@ -715,6 +1125,12 @@ namespace LumenLeap
         private void SelectTool(int idx, bool announce)
         {
             _tool = Mathf.Clamp(idx, 0, ToolLabels.Length - 1);
+            if (_editMode == ChartEditMode.Tiles && _tool != 5 && _selectedTileRow >= 0)
+            {
+                _selectedTileRow = _selectedTileLane = -1;
+                RefreshTileFxUI();
+                RedrawGrid();
+            }
             if (_tool != 4) ClearPadSelection();
             if (_tool != 11) _selectedSlideIndex = -1;
             if (_holdAnchorActive) { ClearHoldAnchor(); RedrawGrid(); }
@@ -956,19 +1372,22 @@ namespace LumenLeap
             _holdAnchorActive = false;
             _holdAnchorRow = -1;
             _holdAnchorLane = -1;
+            _holdAnchorBeat = -1f;
         }
 
         /// <summary>v17: two-click hold authoring — first click sets the hit position, second (same column, below) sets the end.</summary>
-        private void HandleHoldClick(int row, int lane)
+        private void HandleHoldClick(int row, int lane, float clickBeat = -1f)
         {
+            float beatAtClick = clickBeat >= 0f ? clickBeat : _chart.BeatOfRow(row);
             if (!_holdAnchorActive)
             {
                 _holdAnchorActive = true;
                 _holdAnchorRow = row;
                 _holdAnchorLane = lane;
+                _holdAnchorBeat = beatAtClick;
                 _holdAnchorColor = _tool == 10 ? 1 : 0;
                 RedrawGrid();
-                SetStatus("长条起点（打击位置）已定：第 " + _chart.BeatOfRow(row).ToString("0.0") + " 拍 / 轨道 " + (lane + 1) +
+                SetStatus("长条起点（打击位置）已定：第 " + beatAtClick.ToString("0.00") + " 拍 / 轨道 " + (lane + 1) +
                           "。再点同一列下方任意格设置结束位置；右键可取消。", _holdAnchorColor == 0 ? Palette.Cyan : Palette.Red);
                 return;
             }
@@ -977,19 +1396,20 @@ namespace LumenLeap
                 SetStatus("长条目前只支持同一列：请点轨道 " + (_holdAnchorLane + 1) + " 的格子作为结束位置，或右键取消后重新选起点。", Palette.Red);
                 return;
             }
-            if (row < _holdAnchorRow)
+            float startBeat = _holdAnchorBeat >= 0f ? _holdAnchorBeat : _chart.BeatOfRow(_holdAnchorRow);
+            if (beatAtClick <= startBeat + 0.0001f)
             {
-                SetStatus("结束位置要在起点下方（更晚的拍）。当前起点：第 " + _chart.BeatOfRow(_holdAnchorRow).ToString("0.0") + " 拍。", Palette.Red);
+                SetStatus("结束位置要在起点下方（更晚的拍）。当前起点：第 " + startBeat.ToString("0.00") + " 拍。", Palette.Red);
                 return;
             }
             PushUndo();
-            float startBeat = _chart.BeatOfRow(_holdAnchorRow);
             int lastRow = Mathf.Min(row, _chart.RowCount - 1);
-            float endBeat = _chart.BeatOfRow(lastRow) + _chart.rowStepBeats;
-            float len = Mathf.Max(_chart.rowStepBeats, endBeat - startBeat);
+            float slot = _editMode == ChartEditMode.Notes && _noteDivisions > 4 ? NoteStepBeats : _chart.rowStepBeats;
+            float endBeat = clickBeat >= 0f ? Mathf.Min(_chart.lengthBeats, beatAtClick + slot) : _chart.BeatOfRow(lastRow) + _chart.rowStepBeats;
+            float len = Mathf.Max(slot, endBeat - startBeat);
             int color = _holdAnchorColor;
             int startRow = _holdAnchorRow;
-            RemoveNotesInCell(startRow, lane);
+            if (clickBeat >= 0f) RemoveNotesAtBeat(startBeat, lane); else RemoveNotesInCell(startRow, lane);
             var hl = new List<HoldData>(_chart.holds ?? new HoldData[0]);
             hl.Add(new HoldData { beat = startBeat, lane = lane, color = color, lengthBeats = len, height = 1.32f });
             _chart.holds = hl.ToArray();
@@ -997,7 +1417,7 @@ namespace LumenLeap
             _isDirty = true;
             ClearHoldAnchor();
             AfterChartEdited("已放置" + (color == 0 ? "蓝" : "红") + "色长条：起点（打击位置）第 " + startBeat.ToString("0.0") + " 拍 → 结束第 " +
-                              endBeat.ToString("0.0") + " 拍（" + (lastRow - startRow + 1) + " 格，共 " + len.ToString("0.0") + " 拍）。按住并留在本列到尾端；右键可清除。",
+                              endBeat.ToString("0.0") + " 拍（共 " + len.ToString("0.00") + " 拍）。按住并留在本列到尾端；右键可清除。",
                               color == 0 ? Palette.Cyan : Palette.Red);
         }
 
@@ -1121,6 +1541,19 @@ namespace LumenLeap
                 var rowLine = UiKit.TL(_gridVisuals, "RowLine", RulerWidth, y + rowH - 1, GridWidth - RulerWidth, 1);
                 UiKit.AddImage(rowLine, new Color(0.26f, 0.36f, 0.62f, 0.28f), false, false);
 
+                // v34: note-mode equal subdivisions inside every row (16 / 24 / any N across two beats).
+                if (_editMode == ChartEditMode.Notes && _noteDivisions > 4)
+                {
+                    float rowLo = _chart.BeatOfRow(row), rowHi = rowLo + _chart.rowStepBeats;
+                    float step = NoteStepBeats;
+                    for (float sb = Mathf.Ceil((rowLo + 0.0001f) / step) * step; sb < rowHi - 0.0001f; sb += step)
+                    {
+                        float fy = (sb - rowLo) / _chart.rowStepBeats;
+                        var subLine = UiKit.TL(_gridVisuals, "SubBeatLine", RulerWidth, y + fy * rowH, GridWidth - RulerWidth, 1);
+                        UiKit.AddImage(subLine, new Color(0.30f, 0.48f, 0.80f, 0.22f), false, false);
+                    }
+                }
+
                 int mask = _chart.MaskAtRow(row);
                 string fx = _chart.FxAt(row);
                 for (int lane = 0; lane < EditorLaneCount; lane++)
@@ -1217,21 +1650,35 @@ namespace LumenLeap
 
                     if (cellNotes != null && cellNotes.Count > 0)
                     {
-                        float sz = Mathf.Clamp(ch - 22f, 26f, 38f);
-                        bool chord = cellNotes.Count >= 2;
-                        for (int ni = 0; ni < cellNotes.Count && ni < 2; ni++)
+                        // v34: place icons at their exact sub-beat slot; two colours at the same beat stay a side-by-side chord.
+                        cellNotes.Sort((a, b) => { int cb = a.beat.CompareTo(b.beat); return cb != 0 ? cb : a.color.CompareTo(b.color); });
+                        int ng = 0;
+                        while (ng < cellNotes.Count)
                         {
-                            var n = cellNotes[ni];
-                            float ix = cw * 0.5f - sz * 0.5f;
-                            if (chord) ix += ni == 0 ? -21f : 21f;
-                            float iy = ch * 0.54f - sz * 0.5f;
-                            var icon = UiKit.TL(cell, "NoteIcon", ix, iy, sz, sz);
-                            UiKit.AddImage(icon, Color.white, false, false, ArtLib.Spr(n.color == 0 ? "note_blue" : "note_red"));
-                            if (ni == 0 && n.height >= 1.9f)
+                            var gn = cellNotes[ng];
+                            int ge = ng + 1;
+                            while (ge < cellNotes.Count && Mathf.Abs(cellNotes[ge].beat - gn.beat) < 0.0005f) ge++;
+                            bool chordGroup = ge - ng >= 2;
+                            float slotH = NoteSlotHeight;
+                            float sz = _noteDivisions > 4 ? Mathf.Clamp(slotH - 2f, 10f, 34f) : Mathf.Clamp(ch - 22f, 26f, 38f);
+                            float frac = Mathf.Clamp01((gn.beat - _chart.BeatOfRow(row)) / Mathf.Max(0.0001f, _chart.rowStepBeats));
+                            float iy = _noteDivisions > 4
+                                ? Mathf.Clamp(ch * frac + (slotH - sz) * 0.5f, 0f, Mathf.Max(0f, ch - sz))
+                                : Mathf.Clamp(ch * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, ch - sz));
+                            for (int ni = ng; ni < ge && ni < ng + 2; ni++)
+                            {
+                                var n = cellNotes[ni];
+                                float ix = cw * 0.5f - sz * 0.5f;
+                                if (chordGroup) ix += ni == ng ? -21f : 21f;
+                                var icon = UiKit.TL(cell, "NoteIcon", ix, iy, sz, sz);
+                                UiKit.AddImage(icon, Color.white, false, false, ArtLib.Spr(n.color == 0 ? "note_blue" : "note_red"));
+                            }
+                            if (gn.height >= 1.9f)
                             {
                                 var air = UiKit.BL(cell, "AirLbl", 8, 1, 60, 18);
                                 UiKit.AddText(air, "AIR", 13, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
                             }
+                            ng = ge;
                         }
                     }
 
@@ -1307,8 +1754,19 @@ namespace LumenLeap
             }
             _hoverRect.gameObject.SetActive(true);
             float colW = (GridWidth - RulerWidth) / EditorLaneCount;
-            _hoverRect.sizeDelta = new Vector2(colW - 4f, _rowHeight - 4f);
-            _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * colW + 2f, -(vr * _rowHeight + _previewFrac * _rowHeight + 2f));
+            if (_editMode == ChartEditMode.Notes)
+            {
+                float beat = NoteBeatAtLocal(local, row, vr);
+                float topFrac = Mathf.Clamp01((beat - _chart.BeatOfRow(row)) / _chart.rowStepBeats);
+                _hoverRect.sizeDelta = new Vector2(colW - 4f, Mathf.Max(4f, NoteSlotHeight - 2f));
+                _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * colW + 2f,
+                    -(vr * _rowHeight + _previewFrac * _rowHeight + topFrac * _rowHeight + 1f));
+            }
+            else
+            {
+                _hoverRect.sizeDelta = new Vector2(colW - 4f, _rowHeight - 4f);
+                _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * colW + 2f, -(vr * _rowHeight + _previewFrac * _rowHeight + 2f));
+            }
         }
 
         public void EditorPointerExit()
@@ -1370,6 +1828,8 @@ namespace LumenLeap
         public void EditorDragBegin(Vector2 local, PointerEventData.InputButton button)
         {
             if (!_active || _previewing || button != PointerEventData.InputButton.Left || !_dragStartValid) return;
+            // v34: with note subdivisions each row holds many note slots; a row-rectangle selection would be ambiguous.
+            if (_editMode == ChartEditMode.Notes && _noteDivisions > 4) return;
             if (_holdAnchorActive) { ClearHoldAnchor(); RedrawGrid(); }
             _dragSelecting = true;
             _hasCellSelection = true;
@@ -1423,6 +1883,9 @@ namespace LumenLeap
                 return;
             }
             float clickedBeat = _chart.BeatOfRow(row); // clicking edits that row; the blue line never jumps to it
+            bool notesMode = _editMode == ChartEditMode.Notes;
+            float exactBeat = notesMode ? NoteBeatAtLocal(local, row, vr) : clickedBeat;
+            string shownBeat = notesMode ? exactBeat.ToString("0.00") : clickedBeat.ToString("0.0");
             if (button == PointerEventData.InputButton.Right)
             {
                 if (_hasCellSelection)
@@ -1442,19 +1905,29 @@ namespace LumenLeap
                     return;
                 }
                 PushUndo();
-                bool changed = RemoveNotesInCell(row, lane);
-                changed |= RemovePadAt(row, lane);
-                changed |= ClearSlideAt(row, lane);
-                changed |= RemoveHoldsCoveringCell(row, lane);
+                bool changed;
+                if (notesMode)
+                {
+                    changed = _noteDivisions > 4 ? RemoveNotesAtBeat(exactBeat, lane) : RemoveNotesInCell(row, lane);
+                    changed |= RemoveHoldsCoveringCell(row, lane);
+                }
+                else
+                {
+                    changed = RemoveNotesInCell(row, lane);
+                    changed |= RemovePadAt(row, lane);
+                    changed |= ClearSlideAt(row, lane);
+                    changed |= RemoveHoldsCoveringCell(row, lane);
+                }
                 if (changed)
                 {
                     _isDirty = true;
-                    AfterChartEdited("已清除第 " + clickedBeat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的光块、跳板或平移砖。", Palette.Muted);
+                    AfterChartEdited(notesMode ? "已清除第 " + shownBeat + " 拍 / 轨道 " + (lane + 1) + " 的音符（地砖保留）。"
+                                                : "已清除第 " + clickedBeat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的光块、跳板或平移砖。", Palette.Muted);
                 }
                 else
                 {
                     PopUndoIfUnchanged();
-                    SetStatus("该格没有可清除的光块、跳板或平移砖。", Palette.Dim);
+                    SetStatus(notesMode ? "这个细分格没有可清除的音符。" : "该格没有可清除的光块、跳板或平移砖。", Palette.Dim);
                 }
                 UpdatePlayheadVisual();
                 return;
@@ -1471,8 +1944,19 @@ namespace LumenLeap
             }
             if (_tool == 4 && TrySelectPadAt(row, lane)) return;
             if (_tool == 11 && TrySelectSlideAt(row, lane)) return;
-            if (_tool == 9 || _tool == 10) { HandleHoldClick(row, lane); UpdatePlayheadVisual(); return; }
-            ApplyToolAt(row, lane);
+            if (_editMode == ChartEditMode.Tiles && _tool == 5 && _chart.HasTile(row, lane))
+            {
+                TrySelectTileForFx(row, lane);
+                UpdatePlayheadVisual();
+                return;
+            }
+            if (_editMode == ChartEditMode.Tiles && _tool == 5 && _selectedTileRow >= 0)
+            {
+                _selectedTileRow = _selectedTileLane = -1;
+                RefreshTileFxUI();
+            }
+            if (_tool == 9 || _tool == 10) { HandleHoldClick(row, lane, notesMode ? exactBeat : -1f); UpdatePlayheadVisual(); return; }
+            ApplyToolAt(row, lane, notesMode ? exactBeat : -1f);
             UpdatePlayheadVisual();
         }
 
@@ -1490,8 +1974,11 @@ namespace LumenLeap
                 for (int l = l0; l <= l1; l++)
                 {
                     changed |= RemoveNotesInCell(r, l);
-                    changed |= RemovePadAt(r, l);
-                    changed |= ClearSlideAt(r, l);
+                    if (_editMode != ChartEditMode.Notes)
+                    {
+                        changed |= RemovePadAt(r, l);
+                        changed |= ClearSlideAt(r, l);
+                    }
                     changed |= RemoveHoldsCoveringCell(r, l);
                 }
             }
@@ -1615,10 +2102,12 @@ namespace LumenLeap
             UpdatePlayheadVisual();
             UpdatePositionInfo();
             RefreshPadAirUI();
+            RefreshTileFxUI();
+            UpdateNoteDivUI();
             SetStatus(message, color);
         }
 
-        private void ApplyToolAt(int row, int lane)
+        private void ApplyToolAt(int row, int lane, float exactBeat = -1f)
         {
             if (!_batchApplyingTool) PushUndo();
             // All 11 lanes are visible/editable. Painting in an outer lane automatically enables it
@@ -1627,37 +2116,43 @@ namespace LumenLeap
             string msg = "";
             Color msgCol = Palette.Muted;
             float beat = _chart.BeatOfRow(row);
+            bool exact = exactBeat >= 0f;
+            float useBeat = exact ? exactBeat : beat;
             if (_tool == 3) // eraser
             {
-                bool changed = RemoveNotesInCell(row, lane);
-                changed |= RemovePadAt(row, lane);
-                changed |= ClearSlideAt(row, lane);
+                bool changed = exact ? RemoveNotesAtBeat(useBeat, lane) : RemoveNotesInCell(row, lane);
                 changed |= RemoveHoldsCoveringCell(row, lane);
+                if (_editMode != ChartEditMode.Notes)
+                {
+                    changed |= RemovePadAt(row, lane);
+                    changed |= ClearSlideAt(row, lane);
+                }
                 if (!changed)
                 {
                     PopUndoIfUnchanged();
-                    SetStatus("该格没有光块、跳板或平移砖可擦除。右键也可以清除。", Palette.Dim);
+                    SetStatus(_editMode == ChartEditMode.Notes ? "这个细分格没有音符可擦除。右键也可以清除。" : "该格没有光块、跳板或平移砖可擦除。右键也可以清除。", Palette.Dim);
                     return;
                 }
-                msg = "已擦除第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的光块、跳板或平移砖。";
+                msg = _editMode == ChartEditMode.Notes ? "已擦除第 " + useBeat.ToString("0.00") + " 拍 / 轨道 " + (lane + 1) + " 的音符。"
+                                                       : "已擦除第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 的光块、跳板或平移砖。";
             }
             else if (_tool == 0 || _tool == 1 || _tool == 2)
             {
                 EnsureTileSolid(row, lane);
-                RemoveNotesInCell(row, lane);
-                float h = _chart.NoteHeightForBeat(beat);
+                if (exact) RemoveNotesAtBeat(useBeat, lane); else RemoveNotesInCell(row, lane);
+                float h = _chart.NoteHeightForBeat(useBeat);
                 var list = new List<NoteData>(_chart.notes);
-                if (_tool == 0) list.Add(new NoteData { beat = beat, lane = lane, color = 0, height = h });
-                else if (_tool == 1) list.Add(new NoteData { beat = beat, lane = lane, color = 1, height = h });
+                if (_tool == 0) list.Add(new NoteData { beat = useBeat, lane = lane, color = 0, height = h });
+                else if (_tool == 1) list.Add(new NoteData { beat = useBeat, lane = lane, color = 1, height = h });
                 else
                 {
-                    list.Add(new NoteData { beat = beat, lane = lane, color = 0, height = h });
-                    list.Add(new NoteData { beat = beat, lane = lane, color = 1, height = h });
+                    list.Add(new NoteData { beat = useBeat, lane = lane, color = 0, height = h });
+                    list.Add(new NoteData { beat = useBeat, lane = lane, color = 1, height = h });
                 }
                 _chart.notes = list.ToArray();
                 msgCol = _tool == 0 ? Palette.Cyan : (_tool == 1 ? Palette.Red : Palette.HotPink);
                 msg = (_tool == 2 ? "已放置双色和弦" : (_tool == 0 ? "已放置蓝色光块" : "已放置红色光块")) +
-                    " · 第 " + beat.ToString("0.0") + " 拍 · 轨道 " + (lane + 1) + (h > 1.9f ? "（空中）" : "（地面）") + "。";
+                    " · 第 " + (exact ? useBeat.ToString("0.00") : beat.ToString("0.0")) + " 拍 · 轨道 " + (lane + 1) + (h > 1.9f ? "（空中）" : "（地面）") + "。";
             }
             else if (_tool == 4) // jump pad
             {
@@ -2057,6 +2552,7 @@ namespace LumenLeap
             _holdAnchorActive = false;
             _holdAnchorRow = -1;
             _holdAnchorLane = -1;
+            _selectedTileRow = _selectedTileLane = -1;
             _playheadBeat = 0f;
             _viewRowStart = MinViewStart;
             _previewFrac = 0f;
@@ -2337,6 +2833,62 @@ namespace LumenLeap
         {
             if (_previewing) StopPreview(false, false);
             else StartPreview();
+        }
+
+        // ---- v34 dev QA hooks: drive the same SetEditMode / EditorClick / field handlers as the real UI ----
+        public void DevV34Mode(bool tiles) { SetEditMode(tiles ? ChartEditMode.Tiles : ChartEditMode.Notes); }
+        public void DevV34SelectTool(int idx) { SelectTool(idx, false); }
+        public void DevV34NoteDiv(int n) { SetNoteDivisions(n); }
+        public void DevV34FxKind(string kind) { SetTileFxKind(kind); }
+        public void DevV34FxField(string field, string raw)
+        {
+            FxFieldId id;
+            if (Enum.TryParse(field, true, out id)) OnFxFieldEdited(id, raw);
+        }
+        public void DevV34ToggleLoop() { ToggleFxLoop(); }
+        public void DevV34CycleEase() { CycleFxEase(); }
+        public void DevV34CycleDir() { CycleFxDir(); }
+        public void DevV34TogglePosture() { ToggleFxPosture(); }
+        public ChartData DevV34ChartCopy() { return _chart.Clone(); }
+        public void DevV34StartTestPlay() { _playheadBeat = 0f; SnapScrollToPlayhead(); RedrawGrid(); StartTestPlay(); }
+        public bool DevV34ClickSub(int row, int lane, float cellFrac)
+        {
+            if (_chart == null || row < 0 || row >= _chart.RowCount || lane < 0 || lane >= EditorLaneCount) return false;
+            _playheadBeat = Mathf.Clamp(_chart.BeatOfRow(row), 0f, MaxPlayheadBeat);
+            SnapScrollToPlayhead();
+            RedrawGrid();
+            UpdatePlayheadVisual();
+            UpdatePositionInfo();
+            int vr = _viewRowStart + (_visibleRows - 1) - row;
+            if (vr < 0 || vr >= _visibleRows) return false;
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
+            float x = RulerWidth + (lane + 0.5f) * colW;
+            float y = vr * _rowHeight + _previewFrac * _rowHeight + Mathf.Clamp01(cellFrac) * _rowHeight;
+            EditorClick(new Vector2(x, -y), PointerEventData.InputButton.Left);
+            return true;
+        }
+        public string DevV34Probe()
+        {
+            string s = "mode=" + _editMode + " tool=" + _tool + " zoom=" + _zoomIndex + " rowH=" + _rowHeight.ToString("0") +
+                       " visibleRows=" + _visibleRows + " noteDiv=" + _noteDivisions + " noteStep=" + NoteStepBeats.ToString("0.00000") +
+                       " notes=" + (_chart.notes != null ? _chart.notes.Length : 0) + " selectedRow=" + _selectedTileRow + " selectedLane=" + _selectedTileLane;
+            var e = SelectedTileFx();
+            if (e != null) s += " fx=" + e.kind + " start=" + e.startBeat.ToString("0.000") + " end=" + e.endBeat.ToString("0.000") +
+                                " startPos=" + e.startX.ToString("0.0") + "," + e.startY.ToString("0.0") + "," + e.startZ.ToString("0.0") +
+                                " endPos=" + e.endX.ToString("0.0") + "," + e.endY.ToString("0.0") + "," + e.endZ.ToString("0.0") +
+                                " speed=" + e.speed.ToString("0.0") + " dir=" + e.direction + " posture=" + e.posture + " loop=" + e.loop + " easing=" + e.easing;
+            if (_chart.notes != null)
+            {
+                float minStep = 999f;
+                for (int i = 1; i < _chart.notes.Length; i++)
+                {
+                    if (_chart.notes[i] == null || _chart.notes[i - 1] == null) continue;
+                    float db = Mathf.Abs(_chart.notes[i].beat - _chart.notes[i - 1].beat);
+                    if (db > 0.0001f && db < minStep) minStep = db;
+                }
+                if (minStep < 900f) s += " smallestNoteGap=" + minStep.ToString("0.00000");
+            }
+            return s;
         }
 
         // ---- internal QA hooks for the smooth preview (dev routines only) ----

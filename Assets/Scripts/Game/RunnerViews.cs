@@ -23,6 +23,7 @@ namespace LumenLeap
         public float seed;
         public float slideDir;    // v9: only slide into an empty neighbouring lane (never overlap an existing tile)
         public SlideData slide;   // v17: explicit configured motion; when set it overrides the legacy auto-slide visuals
+        public TileEffectData fx; // v34: generic move/fly/fall/fly-in program evaluated from the chart beat
 
         public void Trigger()
         {
