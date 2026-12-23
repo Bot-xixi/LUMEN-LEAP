@@ -1048,6 +1048,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Auto speed: ChartEditorController.StartTestPlay -> `_app.StartEditorTest(_chart,sb,autoplay,autoplay?_previewSpeed:1f)`. GameApp.StartGame adds optional playbackSpeed default1, stores `_lastRunPlaybackSpeed`, Runner.Initialize adds optional playbackSpeed. Auto only passes preview speed; manual test & normal play default1. RunnerGame `_playbackSpeed` clamps .1..1.2: dt*=speed at Update after frame clamp; _speed=Chart.RunSpeed*_runMul*_playbackSpeed; audio pitch set in SetupAudio and StartMusicNow, falling pitch multiplied; AnimSpeed=playbackSpeed for running and countdown. RetryRun passes stored speed. Pause/Resume leaves pitch; ReturnToEditor untouched preview speed restored by QA.
 - QA speed log: `--v55qa` after freeze ReturnToEditor, oldSpeed read, set.5, DevV42StartAutoPreview, wait .35 then log start/end across1.5163s: half playback.500 pitch.500 anim.500 worldRunSpeed4.254 base8.533 runMul.997 musicTime/runTime .171→.939 beat.364→2.002 z2.002→8.536. Restore to1.0 auto: playback1 pitch1 anim1 world8.508; runTime.341→1.856 beat.728→3.959 z3.454→16.340. Derived beat rates1.080 vs2.131=0.507; z rates4.309 vs8.498=0.507. Speed config properties exact 0.5; measured clock jitter ~1.4%. QA restored oldSpeed. Selftest PASS94/94, build errors0 warnings0 size175.1MB. v54 editor changes untouched (only added dev getter/setter).
 
+### 8.60 v56：音符实际拍点与图标坐标统一、批量清除
+
+- `RedrawGrid` 不再把图标放在细分槽中心；普通/黄色音符均以存储 `beat` 的精确 Y 为中心，拍号标签和精确拍点悬停短线同轴。
+- `DeleteSelectedCells` 改用拍区间 × 轨道区间直接过滤，一次清除选区内的普通音符、黄符和相交 HOLD，避免逐格 helper 造成漏删。
+- 制谱器右上角移除 `NewButton` / `TestButton`；右侧试玩、Auto 预览及 F5 保留。
+- QA: `player_v56_qa.log` 四槽悬停/图标中心 26/52/78px 完全一致，批量清除 4→0；`player_v56_v52qa.log`、`player_v56_v54qa.log` 回归通过；`player_v56_selftest.log` 94/94；build 0 errors / 0 warnings。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

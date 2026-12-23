@@ -481,6 +481,13 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 - Robustness: readable built-in covers for RoundedCover and cache eviction; yellow reachability/tile/selection/undo/batch; advanced active-lane/support/atomic shift/flyin reverse; validator Floor rows + yellow checks; wave texture cleanup; metronome last-bar loop; generator preserves yellow/stage/BPM layers.
 - QA: selftest93/93; `player_v42_qa.log` verifies 120→180 tempo at beat8=4.000s and autoplay preview 2/2 perfect; package roundtrip includes bpmChanges; v39/v40 QA rerun passes.
 
+## v56 追加（2026-12-24）
+
+- Removed the top-bar `NewButton` and `TestButton`; right-panel manual test, Auto preview and F5 shortcut remain.
+- Note icon Y centre is now the exact stored beat coordinate (`rowHeight * frac`) for normal and yellow notes. Beat labels share the same Y, hover is a short exact-target line. This removes the prior half-subdivision display/actual offset.
+- `DeleteSelectedCells` filters notes/yellow/holds directly by selection beat interval × lane interval before handling pads/slides, so batch clearing cannot miss subdivided or free-snap notes.
+- QA: `player_v56_qa.log` hover/icon centers 26/52/78 equal and notes4→0; v52/v54 regression logs pass; selftest94/94, build0/0.
+
 ### v43
 - SongSelect declutter: row Counts label removed; SelBpm only BPM + duration; removed SelDiffLabel/SelDiffName (difficulty value kept, moved to left).
 - GameUi.DifficultyColor: Off steel #93A6CB, Low green #58E6B2, High amber #FFB454, Max pink #FF5BAE; deterministic fallback for custom. Used for row/detail frames, stripes, covers, accents, difficulty buttons; unselected rows use same difficulty via PickChartPreservingDifficulty. Does not depend on song colorHex.

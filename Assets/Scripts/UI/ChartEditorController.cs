@@ -307,8 +307,6 @@ namespace LumenLeap
 
             // v13: slightly tighter right-side buttons to make room for the chart-package export button
             Btn(bar, "BackButton", "返回", 1830, 26, 66, 46, BackToMenu, BtnStyle.Ghost, 21);
-            Btn(bar, "TestButton", "▶ 试玩 F5", 1694, 24, 130, 48, StartTestPlay, BtnStyle.Primary, 21);
-            Btn(bar, "NewButton", "新建", 1624, 26, 66, 46, NewChart, BtnStyle.Secondary, 21);
             Btn(bar, "ExportButton", "导出谱面", 1520, 26, 100, 46, ExportChartPackage, BtnStyle.Cyan, 19);
             Btn(bar, "SaveButton", "保存", 1450, 26, 66, 46, () => SaveChart(false), BtnStyle.Secondary, 21);
             Btn(bar, "UndoButton", "撤销", 1380, 26, 66, 46, Undo, BtnStyle.Secondary, 21);
@@ -720,9 +718,7 @@ namespace LumenLeap
             return Mathf.Clamp(snapped, lo, Mathf.Max(lo, hi - 0.0001f));
         }
 
-        /// <summary>v52: fallback hit-test for erasing. Free-snap notes are drawn offset to the slot centre, so the
-        /// pointer's raw beat does not equal note.beat. Match the same icon rectangle that RedrawGrid draws and
-        /// return the stored beat of the closest icon under the pointer.</summary>
+        /// <summary>v56: hit-test against the same exact-beat Y formula used to draw every note icon.</summary>
         private bool TryHitExistingNoteIcon(Vector2 local, int row, int vr, int lane, out float beat)
         {
             beat = -1f;
@@ -738,10 +734,7 @@ namespace LumenLeap
                 var n = _chart.notes[i];
                 if (n == null || n.lane != lane || n.beat < lo - 0.0001f || n.beat >= hi - 0.0001f) continue;
                 float frac = Mathf.Clamp01((n.beat - lo) / Mathf.Max(0.0001f, _chart.rowStepBeats));
-                float iy = _noteDivisions > 4
-                    ? Mathf.Clamp(ch * frac + (slotH - sz) * 0.5f, 0f, Mathf.Max(0f, ch - sz))
-                    : Mathf.Clamp(ch * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, ch - sz));
-                float cy = 2f + iy + sz * 0.5f;
+                float cy = _rowHeight * frac;
                 float dist = Mathf.Abs(yInRow - cy);
                 if (dist <= sz * 0.5f + 3f && dist < best) { best = dist; beat = n.beat; }
             }
@@ -1660,21 +1653,9 @@ namespace LumenLeap
 
                 if (beatStart)
                 {
-                    // v42: put the beat number on the same slot centre as a note at that exact beat.
-                    float cellCh = rowH - 4f, noteCenter;
-                    if (_editMode == ChartEditMode.Notes && _noteDivisions > 4)
-                    {
-                        float slotH = NoteSlotHeight;
-                        float sz = Mathf.Clamp(slotH - 2f, 10f, 34f);
-                        noteCenter = 2f + Mathf.Clamp((slotH - sz) * 0.5f, 0f, Mathf.Max(0f, cellCh - sz)) + sz * 0.5f;
-                    }
-                    else
-                    {
-                        float sz = Mathf.Clamp(cellCh - 22f, 26f, 38f);
-                        noteCenter = 2f + Mathf.Clamp(cellCh * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, cellCh - sz)) + sz * 0.5f;
-                    }
+                    // v56: the number and a note at this beat share the exact beat-line Y coordinate.
                     float labelH = Mathf.Min(30f, rowH);
-                    var beatLbl = UiKit.TL(_gridVisuals, "BeatLbl", 4, y + noteCenter - labelH * 0.5f, RulerWidth - 12, labelH);
+                    var beatLbl = UiKit.TL(_gridVisuals, "BeatLbl", 4, y - labelH * 0.5f, RulerWidth - 12, labelH);
                     UiKit.AddText(beatLbl, Mathf.RoundToInt(row * _chart.rowStepBeats).ToString(), 18, Palette.Text, TextAnchor.MiddleRight, FontStyle.Bold, false, ArtLib.FontNum);
                     var line = UiKit.TL(_gridVisuals, "BeatLine", 0, y, GridWidth, 2);
                     UiKit.AddImage(line, new Color(0.33f, 0.48f, 0.86f, 0.46f), false, false);
@@ -1808,9 +1789,8 @@ namespace LumenLeap
                             float slotH = NoteSlotHeight;
                             float sz = _noteDivisions > 4 ? Mathf.Clamp(slotH - 2f, 10f, 34f) : Mathf.Clamp(ch - 22f, 26f, 38f);
                             float frac = Mathf.Clamp01((gn.beat - _chart.BeatOfRow(row)) / Mathf.Max(0.0001f, _chart.rowStepBeats));
-                            float iy = _noteDivisions > 4
-                                ? Mathf.Clamp(ch * frac + (slotH - sz) * 0.5f, 0f, Mathf.Max(0f, ch - sz))
-                                : Mathf.Clamp(ch * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, ch - sz));
+                            // v56: icon centre = exact stored beat Y. Never add half a subdivision slot.
+                            float iy = rowH * frac - 2f - sz * 0.5f;
                             for (int ni = ng; ni < ge && ni < ng + 2; ni++)
                             {
                                 var n = cellNotes[ni];
@@ -1839,7 +1819,7 @@ namespace LumenLeap
                             var yd = _chart.yellowNotes[yi];
                             if (yd == null || yd.beat < _chart.BeatOfRow(row) - 0.0001f || yd.beat >= _chart.BeatOfRow(row + 1) - 0.0001f) continue;
                             float fpy = Mathf.Clamp01((yd.beat - _chart.BeatOfRow(row)) / Mathf.Max(0.0001f, _chart.rowStepBeats));
-                            float fy = _noteDivisions > 4 ? Mathf.Clamp(ch * fpy + (sloth - ysz) * 0.5f, 0f, ch - ysz) : ch * 0.54f - ysz * 0.5f;
+                            float fy = rowH * fpy - ysz * 0.5f;
                             float colF = yd.x / ChartData.LaneWidth + ChartData.CenterLane + 0.5f;
                             float px = RulerWidth + colF * cw - ysz * 0.5f;
                             var yicon = UiKit.TL(_gridVisuals, "YellowNoteIcon", px, y + fy, ysz, ysz);
@@ -1935,9 +1915,10 @@ namespace LumenLeap
                 float beat = NoteBeatAtLocal(_lastGridPointer, row, vr);
                 _hoverBeat = beat; _hoverRow = row; _hoverLane = lane; _hoverVr = vr;
                 float topFrac = Mathf.Clamp01((beat - _chart.BeatOfRow(row)) / _chart.rowStepBeats);
-                _hoverRect.sizeDelta = new Vector2(colW - 4f, Mathf.Max(4f, NoteSlotHeight - 2f));
+                float hoverH = Mathf.Clamp(NoteSlotHeight * 0.22f, 4f, 10f);
+                _hoverRect.sizeDelta = new Vector2(colW - 4f, hoverH);
                 _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * colW + 2f,
-                    -(vr * _rowHeight + _previewFrac * _rowHeight + topFrac * _rowHeight + 1f));
+                    -(vr * _rowHeight + _previewFrac * _rowHeight + topFrac * _rowHeight - hoverH * 0.5f));
             }
             else
             {
@@ -2191,27 +2172,41 @@ namespace LumenLeap
             int r0 = _selMinRow, r1 = _selMaxRow, l0 = _selMinLane, l1 = _selMaxLane;
             PushUndo();
             bool changed = false;
-            for (int r = r0; r <= r1; r++)
+            // v56: clear by the selection's beat interval × lane interval in one pass. This cannot miss a note
+            // because of row helpers, duplicate beats, free snapping or an icon drawn on a subdivision boundary.
+            float b0 = _chart.BeatOfRow(r0), b1 = _chart.BeatOfRow(r1 + 1);
+            float pe = 0.0001f;
+            if (_chart.notes != null)
             {
-                for (int l = l0; l <= l1; l++)
-                {
-                    changed |= RemoveNotesInCell(r, l);
-                    if (_editMode != ChartEditMode.Notes)
+                int before = _chart.notes.Length;
+                var nl = new List<NoteData>(_chart.notes);
+                nl.RemoveAll(n => n != null && n.lane >= l0 && n.lane <= l1 && n.beat >= b0 - pe && n.beat < b1 - pe);
+                if (nl.Count != before) { _chart.notes = nl.ToArray(); changed = true; }
+            }
+            if (_chart.holds != null)
+            {
+                int before = _chart.holds.Length;
+                var hl = new List<HoldData>(_chart.holds);
+                hl.RemoveAll(h => h != null && h.lane >= l0 && h.lane <= l1 && h.beat < b1 - pe &&
+                                  h.beat + Mathf.Max(0.0001f, h.lengthBeats) > b0 + pe);
+                if (hl.Count != before) { _chart.holds = hl.ToArray(); changed = true; }
+            }
+            if (_chart.yellowNotes != null)
+            {
+                float minX = ChartData.LaneCenterX(l0) - 1f, maxX = ChartData.LaneCenterX(l1) + 1f;
+                var yl = new List<YellowData>(_chart.yellowNotes);
+                int before = yl.Count;
+                yl.RemoveAll(y => y != null && y.beat >= b0 - pe && y.beat < b1 - pe && y.x >= minX - pe && y.x <= maxX + pe);
+                if (yl.Count != before) { _chart.yellowNotes = yl.ToArray(); changed = true; }
+            }
+            if (_editMode != ChartEditMode.Notes)
+            {
+                for (int r = r0; r <= r1; r++)
+                    for (int l = l0; l <= l1; l++)
                     {
                         changed |= RemovePadAt(r, l);
                         changed |= ClearSlideAt(r, l);
                     }
-                    changed |= RemoveHoldsCoveringCell(r, l);
-                }
-            }
-            if (_chart.yellowNotes != null)
-            {
-                float b0 = _chart.BeatOfRow(r0), b1 = _chart.BeatOfRow(r1 + 1);
-                float minX = ChartData.LaneCenterX(l0) - 1f, maxX = ChartData.LaneCenterX(l1) + 1f;
-                var yl = new List<YellowData>(_chart.yellowNotes);
-                int before = yl.Count;
-                yl.RemoveAll(y => y != null && y.beat >= b0 - 0.0001f && y.beat < b1 - 0.0001f && y.x >= minX - 0.0001f && y.x <= maxX + 0.0001f);
-                if (yl.Count != before) { _chart.yellowNotes = yl.ToArray(); changed = true; }
             }
             if (changed)
             {
@@ -3153,13 +3148,10 @@ namespace LumenLeap
             if (_chart == null || _chart.notes == null || noteIndex < 0 || noteIndex >= _chart.notes.Length) return "none";
             var n = _chart.notes[noteIndex];
             int row = Mathf.FloorToInt(n.beat / _chart.rowStepBeats + 0.0001f);
-            float ch = _rowHeight - 4f, slotH = NoteSlotHeight;
-            float sz = _noteDivisions > 4 ? Mathf.Clamp(slotH - 2f, 10f, 34f) : Mathf.Clamp(ch - 22f, 26f, 38f);
             float frac = Mathf.Clamp01((n.beat - _chart.BeatOfRow(row)) / Mathf.Max(0.0001f, _chart.rowStepBeats));
-            float iy = _noteDivisions > 4 ? Mathf.Clamp(ch * frac + (slotH - sz) * 0.5f, 0f, Mathf.Max(0f, ch - sz)) : Mathf.Clamp(ch * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, ch - sz));
-            float centerFromRowTop = 2f + iy + sz * 0.5f;
+            float centerFromRowTop = _rowHeight * frac;
             return "idx=" + noteIndex + " beat=" + n.beat.ToString("0.0000") + " lane=" + n.lane + " row=" + row + " color=" + n.color +
-                   " rowH=" + _rowHeight.ToString("0.0") + " sz=" + sz.ToString("0.0") + " iconFrac=" + (centerFromRowTop / _rowHeight).ToString("0.00000");
+                   " rowH=" + _rowHeight.ToString("0.0") + " iconFrac=" + (centerFromRowTop / _rowHeight).ToString("0.00000");
         }
 
         public bool DevV52FocusNote(int noteIndex)
@@ -3180,11 +3172,8 @@ namespace LumenLeap
             int row = Mathf.FloorToInt(n.beat / _chart.rowStepBeats + 0.0001f);
             int vr = _viewRowStart + (_visibleRows - 1) - row;
             if (vr < 0 || vr >= _visibleRows) return false;
-            float ch = _rowHeight - 4f, slotH = NoteSlotHeight;
-            float sz = _noteDivisions > 4 ? Mathf.Clamp(slotH - 2f, 10f, 34f) : Mathf.Clamp(ch - 22f, 26f, 38f);
             float frac = Mathf.Clamp01((n.beat - _chart.BeatOfRow(row)) / Mathf.Max(0.0001f, _chart.rowStepBeats));
-            float iy = _noteDivisions > 4 ? Mathf.Clamp(ch * frac + (slotH - sz) * 0.5f, 0f, Mathf.Max(0f, ch - sz)) : Mathf.Clamp(ch * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, ch - sz));
-            float cy = vr * _rowHeight + _previewFrac * _rowHeight + 2f + iy + sz * 0.5f;
+            float cy = vr * _rowHeight + _previewFrac * _rowHeight + _rowHeight * frac;
             float colW = (GridWidth - RulerWidth) / EditorLaneCount;
             float cx = RulerWidth + (n.lane + 0.5f) * colW;
             EditorClick(new Vector2(cx, -cy), rightClick ? PointerEventData.InputButton.Right : PointerEventData.InputButton.Left);
@@ -3222,9 +3211,7 @@ namespace LumenLeap
                 var n = _chart.notes[i];
                 if (n == null || n.lane != lane || n.beat < _chart.BeatOfRow(row) - 0.0001f || n.beat >= _chart.BeatOfRow(row + 1) - 0.0001f) continue;
                 float frac = Mathf.Clamp01((n.beat - _chart.BeatOfRow(row)) / _chart.rowStepBeats);
-                float sz = _noteDivisions > 4 ? Mathf.Clamp(NoteSlotHeight - 2f, 10f, 34f) : 0f;
-                float iy = _noteDivisions > 4 ? Mathf.Clamp((_rowHeight - 4f) * frac + (NoteSlotHeight - sz) * 0.5f, 0f, Mathf.Max(0f, _rowHeight - 4f - sz)) : 0f;
-                placed = "beat=" + n.beat.ToString("0.0000") + " iconTopInRow=" + (2f + iy).ToString("0.00") + " iconCenterInRow=" + (2f + iy + sz * 0.5f).ToString("0.00");
+                placed = "beat=" + n.beat.ToString("0.0000") + " iconCenterInRow=" + (_rowHeight * frac).ToString("0.00");
             }
             float rowTop = vr * _rowHeight + _previewFrac * _rowHeight;
             return "cellFrac=" + cellFrac.ToString("0.000") + " hoverTopInRow=" + (hTop - rowTop).ToString("0.00") + " hoverCenterInRow=" + (hTop + hH * 0.5f - rowTop).ToString("0.00") + " hoverH=" + hH.ToString("0.00") +

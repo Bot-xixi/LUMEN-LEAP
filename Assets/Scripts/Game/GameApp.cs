@@ -65,6 +65,7 @@ namespace LumenLeap
         private string _devV53QADir;
         private string _devV54QADir;
         private string _devV55QADir;
+        private string _devV56QADir;
         private string _devV37QADir;
         private string _devV38QADir;
         private string _devV39QADir;
@@ -150,6 +151,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV53QADir)) { EnterMenu(); StartCoroutine(V53CombatQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV54QADir)) { EnterMenu(); StartCoroutine(V54HoverPlaceQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV55QADir)) { EnterMenu(); StartCoroutine(V55PlanarSwingAndAutoSpeedQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV56QADir)) { EnterMenu(); StartCoroutine(V56AlignAndBatchClearQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
@@ -214,6 +216,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v53qa=")) { _devV53QADir = a.Substring("--v53qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v54qa=")) { _devV54QADir = a.Substring("--v54qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v55qa=")) { _devV55QADir = a.Substring("--v55qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v56qa=")) { _devV56QADir = a.Substring("--v56qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
@@ -2127,6 +2130,35 @@ namespace LumenLeap
         }
 
         /// <summary>--v34qa=&lt;dir&gt;: exercise the tile/note modes, sub-beat note slots, tile FX panel and one runtime autoplay.</summary>
+        /// <summary>--v56qa=&lt;dir&gt;: note icon centre must equal stored-beat Y, and drag selection must batch-clear it.</summary>
+        private IEnumerator V56AlignAndBatchClearQARoutine()
+        {
+            Directory.CreateDirectory(_devV56QADir);
+            _devShotsDir = _devV56QADir;
+            yield return new WaitForSecondsRealtime(1.1f);
+            var ch = SaveSystem.CreateBlankChart();
+            ch.id = "qa-v56"; ch.title = "v56 QA"; ch.bpm = 120f; ch.sourceBpm = 120f; ch.lengthBeats = 16f; ch.EnsureDefaults();
+            EnterEditor(ch);
+            yield return new WaitForSecondsRealtime(0.4f);
+            _editor.DevV34Mode(false); _editor.DevV34SelectTool(0); _editor.DevV34NoteDiv(16); _editor.DevV54ZoomForQA(5);
+            yield return null;
+            Debug.Log("[LumenLeap] v56 align " + _editor.DevV54HoverPlace(20, 5, 0.37f, true));
+            _editor.DevV54HoverPlace(20, 5, 0.11f, true);
+            _editor.DevV54HoverPlace(20, 5, 0.62f, true);
+            _editor.DevV54HoverPlace(20, 5, 0.86f, true);
+            int before = _editor.DevV52NoteCount();
+            bool selected = _editor.DevDragSelectForQA(20, 5, 20, 5, false);
+            yield return null;
+            yield return Capture("v56_before_batch_clear");
+            _editor.DevDeleteSelectionForQA();
+            yield return null;
+            int after = _editor.DevV52NoteCount();
+            Debug.Log("[LumenLeap] v56 batchClear before=" + before + " selected=" + selected + " after=" + after + " " + _editor.DevV52ClearProbe());
+            yield return Capture("v56_after_batch_clear");
+            Debug.Log("[LumenLeap] v56qa complete");
+            Application.Quit();
+        }
+
         /// <summary>--v55qa=&lt;dir&gt;: freeze the new camera-aware 3D swing at several angles to measure its rear-view
         /// straightness, then verify editor Auto preview carries 试听倍速 into clock/audio/movement/animation.</summary>
         private IEnumerator V55PlanarSwingAndAutoSpeedQARoutine()
