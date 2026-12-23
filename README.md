@@ -5,8 +5,15 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v56（2026-12-24）**
-> 下文的 v4–v55 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v56 章节和文末当前说明为准。
+> **当前版本：v57（2026-12-24）**
+> 下文的 v4–v56 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v57 章节和文末当前说明为准。
+
+## v57 制谱器「点哪出哪」：修复静态拍线偏移与行边界归属
+
+- **为什么 v54/v56 的测试会“通过”但实际还是歪**：旧 QA 用 `anchoredPosition` 公式算的悬停中心，对着另一套公式算的图标“行内中心”，两个数不在同一坐标空间。真实渲染时 `SnapScrollToPlayhead`/缩放会在非播放状态留下 `_previewFrac∈(0,1)`；`LocateCell` 与青色 hover 一直加这个偏移，但 `RedrawGrid` 只在 `_previewing` 时移动 `_gridVisuals`。结果编辑时指针/高亮在正确行，已画出的音符（以及整张网格图）却整体少偏了 `previewFrac×rowH`（最多一行，即 3–4 个细分槽），正好出现“线上点、上面显示”。**v57 修复：`_gridVisuals.anchoredPosition.y` 恒为 `-_previewFrac*_rowHeight`，静态编辑、缩放、首拍/下一拍与预览使用同一个分数行偏移；hover、图标、命中检测现在同源。**
+- **行边界第二个洞**：自由拍在行底被 clamp 到 `hi-0.0001`，但旧 `NotesInRow` 用严格 `< BeatOfRow(row+1)-0.0001`，恰好把该值排到下一行，图标就画到上一行顶。**v57 修复：会员判定统一用 `ChartData.RowOfBeat(n.beat)==row`（含其 0.0001 容差）；普通/黄符绘制、图标命中与 `RemoveNotesInCell` 同规则。**存档里的 `beat` 不改写，游戏判定仍按同一 beat 走。
+- **最终屏幕坐标验收（不是公式估算）**：新增 v57 指针固定测试用 `RectTransformUtility.WorldToScreenPoint` 取 hover 与每个 NoteIcon RectTransform 的真实中心像素。zoom5/rowH104/div16，静态 `frac=.558 gridY=-58 previewing=False`（正是以前会歪的条件）。自由拍五次点击：hover `y=175.7/159.0/142.4/125.8/109.1`，对应新图标同 y，逐像素相等。边界 `.999/.1.0` 两连点：hover `100.9/100.8`，新图标 `13.9995→100.9`、`14.4999→100.8`；边界后再点：`14.0→100.8`。切回等分网格：hover121.6→图标17.375→121.6；网格底边界：hover100.8→图标17.0→100.8。`Screenshots/unity_v57_pointer_fix/v57_zoom_edge_after_click.png` 可见菱形中心正压在青色指针线上。QA期间禁用真实OS指针事件避免覆盖模拟hover。
+- 回归：`--v57qa` exit0，无异常；`SelfTest PASS94/94`；v56 align/batchClear、v54 subdivision placement、v52 icon clear 全部 exit0无异常；构建 errors=0 warnings=0 size175.1MB。用户已保存的谱面/偏好未被修改（v57 QA仍是临时空白谱`qa-v57`，不落盘）。
 
 ## v56 拍点坐标统一与批量清除修复
 

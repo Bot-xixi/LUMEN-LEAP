@@ -66,6 +66,7 @@ namespace LumenLeap
         private string _devV54QADir;
         private string _devV55QADir;
         private string _devV56QADir;
+        private string _devV57QADir;
         private string _devV37QADir;
         private string _devV38QADir;
         private string _devV39QADir;
@@ -152,6 +153,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV54QADir)) { EnterMenu(); StartCoroutine(V54HoverPlaceQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV55QADir)) { EnterMenu(); StartCoroutine(V55PlanarSwingAndAutoSpeedQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV56QADir)) { EnterMenu(); StartCoroutine(V56AlignAndBatchClearQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV57QADir)) { EnterMenu(); StartCoroutine(V57FreeSnapPlacementQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
@@ -217,6 +219,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v54qa=")) { _devV54QADir = a.Substring("--v54qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v55qa=")) { _devV55QADir = a.Substring("--v55qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v56qa=")) { _devV56QADir = a.Substring("--v56qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v57qa=")) { _devV57QADir = a.Substring("--v57qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
@@ -2130,6 +2133,67 @@ namespace LumenLeap
         }
 
         /// <summary>--v34qa=&lt;dir&gt;: exercise the tile/note modes, sub-beat note slots, tile FX panel and one runtime autoplay.</summary>
+        /// <summary>--v57qa=&lt;dir&gt;: placing in free-snap mode must keep the new icon exactly at the cyan target line.</summary>
+        private IEnumerator V57FreeSnapPlacementQARoutine()
+        {
+            Directory.CreateDirectory(_devV57QADir);
+            _devShotsDir = _devV57QADir;
+            yield return new WaitForSecondsRealtime(1.1f);
+            var ch = SaveSystem.CreateBlankChart();
+            ch.id = "qa-v57"; ch.title = "v57 QA"; ch.bpm = 120f; ch.sourceBpm = 120f; ch.lengthBeats = 20f; ch.EnsureDefaults();
+            EnterEditor(ch);
+            yield return new WaitForSecondsRealtime(0.4f);
+            // QA uses direct pointer calls; silence the real OS cursor so it cannot overwrite the deterministic hover.
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es != null) es.enabled = false;
+            _editor.DevV34Mode(false); _editor.DevV34SelectTool(0); _editor.DevV34NoteDiv(16); _editor.DevV54ZoomForQA(5);
+            yield return null;
+            _editor.DevV40SnapMode(2);
+            Debug.Log("[LumenLeap] v57 freeBefore " + _editor.DevV40Probe());
+            Debug.Log("[LumenLeap] v57 viewBefore " + _editor.DevPreviewProbe());
+            for (int i = 0; i < 5; i++)
+            {
+                float f = 0.10f + i * 0.20f;
+                Debug.Log("[LumenLeap] v57 freeHover " + i + " " + _editor.DevV54HoverPlace(20 + i, 5, f, false));
+                Debug.Log("[LumenLeap] v57 freeClick " + i + " " + _editor.DevV54HoverPlace(20 + i, 5, f, true));
+                yield return null;
+                Debug.Log("[LumenLeap] v57 freeScreen " + i + " " + _editor.DevV57HoverScreen() + " " + _editor.DevV57IconScreens());
+                if (i == 4) yield return Capture("v57_free_after_click");
+            }
+            Debug.Log("[LumenLeap] v57 freeNearBottom " + _editor.DevV54HoverPlace(26, 5, 0.992f, true));
+            yield return null;
+            yield return Capture("v57_free_near_bottom");
+            float[] edges = { 0.999f, 0.9999f, 1f };
+            for (int i = 0; i < edges.Length; i++)
+            {
+                Debug.Log("[LumenLeap] v57 freeEdgeHover " + i + " " + _editor.DevV54HoverState());
+                Debug.Log("[LumenLeap] v57 freeEdgeHoverCall " + i + " " + _editor.DevV54HoverPlace(27 + i, 5, edges[i], false));
+                Debug.Log("[LumenLeap] v57 freeEdgeState " + i + " " + _editor.DevV54HoverState());
+                Debug.Log("[LumenLeap] v57 freeEdgeClick " + i + " " + _editor.DevV54HoverPlace(27 + i, 5, edges[i], true));
+                Debug.Log("[LumenLeap] v57 freeEdgeAfter " + i + " " + _editor.DevV54HoverState());
+                Debug.Log("[LumenLeap] v57 notes " + i + " " + _editor.DevV57Notes());
+                yield return null;
+                Debug.Log("[LumenLeap] v57 freeEdgeScreen " + i + " " + _editor.DevV57HoverScreen() + " " + _editor.DevV57IconScreens());
+                if (i == 1) yield return Capture("v57_free_edge_after_click");
+            }
+            _editor.DevV40SnapMode(0);
+            yield return null;
+            Debug.Log("[LumenLeap] v57 gridBegin " + _editor.DevV40Probe() + " " + _editor.DevPreviewProbe());
+            _editor.DevV54HoverPlace(34, 5, 0.85f, false);
+            Debug.Log("[LumenLeap] v57 gridHover " + _editor.DevV54HoverState());
+            yield return null;
+            Debug.Log("[LumenLeap] v57 gridHoverScreen " + _editor.DevV57HoverScreen());
+            Debug.Log("[LumenLeap] v57 gridClick " + _editor.DevV54HoverPlace(34, 5, 0.85f, true));
+            yield return null;
+            Debug.Log("[LumenLeap] v57 gridScreen " + _editor.DevV57HoverScreen() + " " + _editor.DevV57IconScreens());
+            Debug.Log("[LumenLeap] v57 gridAtBoundary " + _editor.DevV54HoverPlace(35, 5, 1f, true));
+            yield return null;
+            Debug.Log("[LumenLeap] v57 gridBoundaryScreen " + _editor.DevV57HoverScreen() + " " + _editor.DevV57IconScreens());
+            Debug.Log("[LumenLeap] v57 notes final " + _editor.DevV57Notes());
+            Debug.Log("[LumenLeap] v57 freeEnd " + _editor.DevV52ClearProbe());
+            Application.Quit();
+        }
+
         /// <summary>--v56qa=&lt;dir&gt;: note icon centre must equal stored-beat Y, and drag selection must batch-clear it.</summary>
         private IEnumerator V56AlignAndBatchClearQARoutine()
         {

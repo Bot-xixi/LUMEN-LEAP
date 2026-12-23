@@ -122,7 +122,7 @@ namespace LumenLeap
         // ---- preview audio ----
         private AudioSource _previewAudio;
         private bool _previewing;
-        private float _previewFrac = 0f;   // v9: fractional row offset while the grid scrolls smoothly during preview
+        private float _previewFrac = 0f;   // v57: fractional row offset shared by preview scroll AND static playhead snapping
         private bool _previewUseMetro;
         private float _previewStartBeat;
         private float _previewStartRealtime;
@@ -718,12 +718,12 @@ namespace LumenLeap
             return Mathf.Clamp(snapped, lo, Mathf.Max(lo, hi - 0.0001f));
         }
 
-        /// <summary>v56: hit-test against the same exact-beat Y formula used to draw every note icon.</summary>
+        /// <summary>v56/v57: hit-test the exact-beat Y and canonical row of every drawn note icon.</summary>
         private bool TryHitExistingNoteIcon(Vector2 local, int row, int vr, int lane, out float beat)
         {
             beat = -1f;
             if (_chart == null || _chart.notes == null || _chart.notes.Length == 0) return false;
-            float lo = _chart.BeatOfRow(row), hi = lo + _chart.rowStepBeats;
+            float lo = _chart.BeatOfRow(row);
             float rowTop = vr * _rowHeight + _previewFrac * _rowHeight;
             float yInRow = (-local.y) - rowTop;
             float ch = _rowHeight - 4f, slotH = NoteSlotHeight;
@@ -732,7 +732,7 @@ namespace LumenLeap
             for (int i = 0; i < _chart.notes.Length; i++)
             {
                 var n = _chart.notes[i];
-                if (n == null || n.lane != lane || n.beat < lo - 0.0001f || n.beat >= hi - 0.0001f) continue;
+                if (n == null || n.lane != lane || _chart.RowOfBeat(n.beat) != row) continue;
                 float frac = Mathf.Clamp01((n.beat - lo) / Mathf.Max(0.0001f, _chart.rowStepBeats));
                 float cy = _rowHeight * frac;
                 float dist = Mathf.Abs(yInRow - cy);
@@ -1796,7 +1796,7 @@ namespace LumenLeap
                                 var n = cellNotes[ni];
                                 float ix = cw * 0.5f - sz * 0.5f;
                                 if (chordGroup) ix += ni == ng ? -21f : 21f;
-                                var icon = UiKit.TL(cell, "NoteIcon", ix, iy, sz, sz);
+                                var icon = UiKit.TL(cell, "NoteIcon@" + gn.beat.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture), ix, iy, sz, sz);
                                 UiKit.AddImage(icon, Color.white, false, false, ArtLib.Spr(n.color == 0 ? "note_blue" : "note_red"));
                             }
                             if (gn.height >= 1.9f)
@@ -1817,7 +1817,7 @@ namespace LumenLeap
                         for (int yi = 0; yi < _chart.yellowNotes.Length; yi++)
                         {
                             var yd = _chart.yellowNotes[yi];
-                            if (yd == null || yd.beat < _chart.BeatOfRow(row) - 0.0001f || yd.beat >= _chart.BeatOfRow(row + 1) - 0.0001f) continue;
+                            if (yd == null || _chart.RowOfBeat(yd.beat) != row) continue;
                             float fpy = Mathf.Clamp01((yd.beat - _chart.BeatOfRow(row)) / Mathf.Max(0.0001f, _chart.rowStepBeats));
                             float fy = rowH * fpy - ysz * 0.5f;
                             float colF = yd.x / ChartData.LaneWidth + ChartData.CenterLane + 0.5f;
@@ -1855,7 +1855,10 @@ namespace LumenLeap
             UpdateSelectionVisual();
             if (_hoverRect != null) { _hoverRect.SetAsLastSibling(); _hoverRect.gameObject.SetActive(false); }
             if (_playheadLine != null) _playheadLine.SetAsLastSibling();
-            if (_gridVisuals != null) _gridVisuals.anchoredPosition = new Vector2(0f, _previewing ? -_previewFrac * _rowHeight : 0f);
+            // v57: hover + LocateCell always use the previewFrac offset. The grid visuals must use the same
+            // fractional offset in editing too (SnapScrollToPlayhead/zoom can leave previewFrac nonzero without
+            // playback). Otherwise the cyan target line and placed note icons are shifted by up to one row.
+            if (_gridVisuals != null) _gridVisuals.anchoredPosition = new Vector2(0f, -_previewFrac * _rowHeight);
             UpdatePlayheadVisual();
             UpdateCounts();
             RefreshPointerHover();
@@ -2515,7 +2518,7 @@ namespace LumenLeap
             for (int i = 0; i < _chart.notes.Length; i++)
             {
                 var n = _chart.notes[i];
-                if (n.lane == lane && n.beat >= lo && n.beat < hi) { removed = true; continue; }
+                if (n.lane == lane && _chart.RowOfBeat(n.beat) == row) { removed = true; continue; }
                 list.Add(n);
             }
             if (removed) _chart.notes = list.ToArray();
@@ -3227,6 +3230,37 @@ namespace LumenLeap
             float top = -_hoverRect.anchoredPosition.y;
             return "active=" + _hoverRect.gameObject.activeSelf + " row=" + _hoverRow + " lane=" + _hoverLane + " beat=" + _hoverBeat.ToString("0.0000") +
                    " topAbs=" + top.ToString("0.0") + " centerAbs=" + (top + _hoverRect.sizeDelta.y * 0.5f).ToString("0.0") + " h=" + _hoverRect.sizeDelta.y.ToString("0.0");
+        }
+        public string DevV57Notes()
+        {
+            var sb = new System.Text.StringBuilder();
+            if (_chart.notes != null)
+                for (int i = 0; i < _chart.notes.Length; i++)
+                {
+                    var n = _chart.notes[i];
+                    if (n == null) continue;
+                    if (sb.Length > 0) sb.Append(" | ");
+                    sb.Append(n.beat.ToString("0.00000")).Append("@lane").Append(n.lane).Append(" row").Append(_chart.RowOfBeat(n.beat));
+                }
+            return "notes=" + (_chart.notes != null ? _chart.notes.Length : 0) + " [" + sb + "]";
+        }
+        private static Vector2 DevRectCenterScreen(RectTransform rt)
+        {
+            Vector3 local = new Vector3((0.5f - rt.pivot.x) * rt.rect.width, (0.5f - rt.pivot.y) * rt.rect.height, 0f);
+            return RectTransformUtility.WorldToScreenPoint(null, rt.TransformPoint(local));
+        }
+        public string DevV57HoverScreen() { return _hoverRect != null && _hoverRect.gameObject.activeSelf ? "hoverXY=" + DevRectCenterScreen(_hoverRect).ToString("0.0") + " h=" + _hoverRect.sizeDelta.y.ToString("0.00") : "hover=inactive"; }
+        public string DevV57IconScreens()
+        {
+            var sb = new System.Text.StringBuilder();
+            if (_gridVisuals != null)
+                foreach (var rt in _gridVisuals.GetComponentsInChildren<RectTransform>(true))
+                {
+                    if (!rt.name.StartsWith("NoteIcon@", System.StringComparison.Ordinal)) continue;
+                    if (sb.Length > 0) sb.Append(" | ");
+                    sb.Append(rt.name.Substring("NoteIcon@".Length)).Append(":y=").Append(DevRectCenterScreen(rt).y.ToString("0.0")).Append(" h=").Append(rt.rect.height.ToString("0.0"));
+                }
+            return "iconScreens=" + sb;
         }
 
         /// <summary>v39 QA: click at any horizontal fraction of a lane (0.5 = centre, 1.0 = seam to the next lane).</summary>

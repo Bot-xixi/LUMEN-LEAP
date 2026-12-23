@@ -492,12 +492,13 @@ namespace LumenLeap
         {
             var result = new List<NoteData>();
             if (notes == null) return result;
-            float lo = BeatOfRow(row) - 0.0001f;
-            float hi = BeatOfRow(row + 1) - 0.0001f;
             for (int i = 0; i < notes.Length; i++)
             {
                 var n = notes[i];
-                if (n != null && n.lane == lane && n.beat >= lo && n.beat < hi) result.Add(n);
+                // v57: the row that draws a note must be exactly the row the engine/editor uses for its beat.
+                // The old hi=BeatOfRow(row+1)-0.0001 strict test excluded a free-snap note clamped to hi-0.0001,
+                // so RedrawGrid drew it at the top of the NEXT row instead of under the pointer line.
+                if (n != null && n.lane == lane && RowOfBeat(n.beat) == row) result.Add(n);
             }
             return result;
         }
