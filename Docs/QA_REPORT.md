@@ -1,7 +1,7 @@
 # QA 报告 · 鲸跃光轨 v1.0
 
 日期：2026-12-20（初版）；2026-12-21（8.1–8.4 历史记录）；2026-12-23（v38 当前状态）（Asia/Shanghai）
-工程路径（交付）：`D:\github\鲸跃光轨`  
+工程路径（交付）：`D:\github\鲸跃光轨`
 工作副本：`C:\Users\13528\Documents\deepseek-harness\default-workspace\_build\鲸跃光轨`
 
 > **2026-12-23 v38 当前状态**：Unity 2022.3.56f1c1 可正常批处理构建，当前可执行文件由 `BuildWindows.bat` 生成；自检、谱面包往返、3D 缺失回退和 Complete/Failed 结算实窗验证见 `Logs/player_v38_*.log` 与 README 的 v38 章节。
@@ -765,7 +765,7 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
   → `scrollProbe previewStart ... metro=False bpm=202 sourceBpm=202 lengthBeats=527.5`；截图信息从 `93.1秒` 变 `156.7秒`，预览状态显示「（原曲）」；
   `bpmPlus1` → `bpm=203 sourceBpm=203 lengthBeats=530.5`；lineY一直682。
   磁盘上用户的 chart 文件 lastWrite 18:50:18 未变（测试没保存）；新版本加载时在内存修正，下次保存才落盘。
-  `player_v15_selftest.log`: SelfTest PASS79/79. Build errors0 warnings4 119.2MB. 
+  `player_v15_selftest.log`: SelfTest PASS79/79. Build errors0 warnings4 119.2MB.
   Screens `Screenshots/unity_v15_bpm_audio/scroll_00_initial.png` (156.7秒), `scroll_preview_start.png` (原曲).
 
 ### 8.21 反馈追加 16：跳板腾空时长可自定义（v16）
@@ -794,7 +794,7 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 
 - Root cause: ImportCover copied source bytes unchanged (any aspect ratio); ArtLib.Spr custom path used full texture rect; SongSelect coverImg preserveAspect=true留白，截图里出现大量原图缩略图/白边。
 - ArtLib.Spr custom file branch: side=min(w,h), rect=((w-side)/2,(h-side)/2,side,side) -> square Sprite (legacy non-square files display cropped without reimport). Add `ArtLib.WriteSquareCover(src,dest,outSize=512)`: LoadImage -> center side -> bilinear resample 512² RGBA32 -> EncodeToPNG -> File.WriteAllBytes; add `ArtLib.Forget(name)` to evict sprite cache when overwriting.
-- ChartEditor.ImportCover: validate png/jpg; dest = CustomAssetDir/<safe id>_cover.png; WriteSquareCover(src,dest,512); ArtLib.Forget(dest); ArtLib.Spr(dest); status says center-cropped 1:1 size. 
+- ChartEditor.ImportCover: validate png/jpg; dest = CustomAssetDir/<safe id>_cover.png; WriteSquareCover(src,dest,512); ArtLib.Forget(dest); ArtLib.Spr(dest); status says center-cropped 1:1 size.
 - QA new flag --coverqa=<dir> logs: legacy jacket currently C:/.../custom-1222-184217_cover.png texture=680x633 spriteRect=633x633; WriteSquareCover ok=True bytes=520547 texture=512x512 spriteRect=512x512. Screenshot `unity_v18_cover/coverqa_01_songselect_legacy_cropped.png` shows cover fills gold frame and thumbnail square. Selftest83/83 build errors0 warnings4.
 
 ### 8.24 反馈追加 19：制谱器预览时段 + 选曲界面循环与淡入淡出（v19）
@@ -806,21 +806,21 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 
 ### 8.25 反馈追加 20：曲绘金框圈住图片（v20）
 
-- 原因：ui_outline 9-slice 的可见描边位于 sprite rect 内侧（边框像素4..10/72），v18 将图片铺满整380 rect 后金线压在图像边缘内，四边露图。 
-- Fix: UiKit.AddOuterOutline(rt,color,pad=9) calls AddOutline then enlarges its rect offsets by -pad/+pad. Replace in GameUi all four jacket/cover outlines: loading cover (357,pad9), list thumb (534,pad7), SelectedJacket (573,pad9), ResultCover (1199,pad9). 
+- 原因：ui_outline 9-slice 的可见描边位于 sprite rect 内侧（边框像素4..10/72），v18 将图片铺满整380 rect 后金线压在图像边缘内，四边露图。
+- Fix: UiKit.AddOuterOutline(rt,color,pad=9) calls AddOutline then enlarges its rect offsets by -pad/+pad. Replace in GameUi all four jacket/cover outlines: loading cover (357,pad9), list thumb (534,pad7), SelectedJacket (573,pad9), ResultCover (1199,pad9).
 - QA: rebuilt, --coverqa on isolated copy, screenshot unity_v20_coverframe/coverqa_01_songselect_legacy_cropped.png. Pixel scan: image 756..1061 x 136..440; gold frame 753..1064 x 133..443 → outside image by ~2-3px each side, full wrap. selftest83/83.
 
 ### 8.26 反馈追加 21：制谱器左侧/右侧文字溢出、删滚动按钮与缩放说明、放大上限（v21）
 
 - ChartEditor.UpdatePositionInfo: removed "当前位置" prefix and extra double spaces, font 19→16 at creation, still center in 280 width. QA at preview beat53.96: screenshot line "第53.5拍·行107·试听中" fully inside left panel.
 - RefreshSlideUI no-selection title shortened from "⇄ 平移砖 · 点格子放置或选中" to "⇄ 平移砖 · 未选中"; SlideHint moved x224 w114 (was258 w94) so right-aligned "右键清除" ends at338 inside root352. Crop verified fully visible.
-- BuildLeftBar: deleted ScrollUp/ScrollDown Btn lines; deleted ZoomInfo label; compacted: ToStart/End y412, zoom buttons y460, sep520, SecListen534, prev/next566, preview616, PositionInfo672, sep708, SecPreviewCfg717, speed745, offset label778/buttons800, preview range844, KeyCheat892. _zoomInfo=null. 
+- BuildLeftBar: deleted ScrollUp/ScrollDown Btn lines; deleted ZoomInfo label; compacted: ToStart/End y412, zoom buttons y460, sep520, SecListen534, prev/next566, preview616, PositionInfo672, sep708, SecPreviewCfg717, speed745, offset label778/buttons800, preview range844, KeyCheat892. _zoomInfo=null.
 - RowHeights={48,54,62,72,88,104}; default zoom index2 row62 unchanged. QA 3x ZoomIn → zoom=5 rowH=104 visibleRows=8, extra click stays5. Screenshots kept 3 in unity_v21_layout; selftest83/83 build errors0.
 
 ### 8.28 反馈追加 22：主菜单开场曲/底部曲绘/去玩法说明/选曲页直接编辑（v22）
 
 - Menu theme: new Assets/Resources/Audio/menu_lumen_overture.wav (32s 120bpm D major, 5.4MB, generated Tools/generate_menu_theme.py; seam diff .0089 vs median adjacent .017; RMS .230 peak .860). AudioManager: `_menuTheme` source loop=true volume music*.52; PlayMenuTheme/StopMenuTheme/DevMenuProbe; Update stops when state outside Menu and not menu-return overlay; PlayPreview stops theme; ApplySettings updates volume. GameApp EnterMenu StopPreview+PlayMenuTheme (no longer plays selected chart preview on main menu); SelectChart in Menu preserves theme; OpenChartLibrary/EnterEditor/StartGame explicitly StopMenuTheme.
-- MainMenu: removed HowToButton; SettingsButton x84 y-574 w520 h64; selected chart card now CardJacket 126x126 at x434,y22 with ArtLib.Spr & AddOuterOutline(6), title width380/bestfit, subtitle380, artist230. 
+- MainMenu: removed HowToButton; SettingsButton x84 y-574 w520 h64; selected chart card now CardJacket 126x126 at x434,y22 with ArtLib.Spr & AddOuterOutline(6), title width380/bestfit, subtitle380, artist230.
 - Song select: EditSelected label "编辑该谱面" font25, calls new EditSelectedChartFromSongSelect (clone selected, EnterEditor then flag true); EnterEditor resets flag false; BackToMenu captures EditorOpenedFromSongSelect; DestroyEditorAndEnterMenu routes ReturnToSongSelect if true else EnterMenu; ChartEditor only calls OpenChartLibrary if not backToSongSelect.
 - QA v22shots log: menu theme playing time1.195→3.221 looptrue length32 previewfalse howtoFalse cardJacketTrue; songselect editLabel编辑该谱面 menufalse previewtrue; afterEdit ChartEditor fromSelectTrue; afterBack SongSelect sameIdTrue previewtrue; themeRestart playing true; settingsOverlay returnMenu playing true then settingsClosed still playing. Selftest83/83 errors0 warnings4. 5 screenshots in unity_v22_menu_edit.
 
@@ -835,12 +835,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 
 ### 8.31 反馈追加 25：主菜单按钮与标题对齐 + 去掉标题底块（v25）
 
-- Tools/generate_art.py: remove dark rounded plaque drawing in make_logo_and_icon; regenerate logo.png only (icon unchanged). New logo has transparent-free area with glow/text/blades but no dark rounded rectangle. 
+- Tools/generate_art.py: remove dark rounded plaque drawing in make_logo_and_icon; regenerate logo.png only (icon unchanged). New logo has transparent-free area with glow/text/blades but no dark rounded rectangle.
 - GameUi ShowMainMenu: BuildTag x194; Play x194 y560 w428; Tutorial x194 y662 w206; Lab x416 y662 w206; Settings x194 y744 w428; Quit x194 y822 w428. Wordmark glyph bbox original301..1178 /1480 scaled to720 => display194..622; buttons now same left/right extents. v24 y positions unchanged. QA v25 log menu BGM still playing, no card/HowTo; selftest83/83 errors0. Screenshot unity_v25_menu_align.
 
 ### 8.32 反馈追加 26：预览时段改用音频秒数（v26）
 
-- GameModels: add previewStartSec/previewEndSec (seconds, left-closed right-open); legacy previewStartBeat/EndBeat kept for migration only. NormalizePreviewRange now: if no valid seconds, converts legacy beats*60/bpm once, else full [0,PreviewDurationSec]; clamps to duration. PreviewDurationSec=lengthBeats*60/bpm. 
+- GameModels: add previewStartSec/previewEndSec (seconds, left-closed right-open); legacy previewStartBeat/EndBeat kept for migration only. NormalizePreviewRange now: if no valid seconds, converts legacy beats*60/bpm once, else full [0,PreviewDurationSec]; clamps to duration. PreviewDurationSec=lengthBeats*60/bpm.
 - ChartEditor: unit/label seconds, inputs 74px font13 formatting0.00; OnPreviewStartSecEdited / OnPreviewEndSecEdited validate & round2; reset full=0..PreviewDurationSec; status shows seconds and notes not affected by BPM/music offset. ImportSong/ChangeBpm detect "was full" by seconds and extend end only when full; a custom seconds range remains absolute. AudioManager.PlayPreview uses previewStartSec/EndSec directly (no spb, no musicOffset).
 - QA player_v26_rangeqa.log: chart 9..11 duration63.750; legacy 20..24 beats @128 =>9.375..11.250; editor input9.25/12.5 => previewSec9.25..12.50; invalid abc/4/999 restored; audio with musicOffset10 still range9.000..11.000; volume/time t0 9.085 .083, t1 9.640 .437, t2 10.515 .353, t3 9.085 .083 (loop), t4 9.427 .414. screenshots unity_v26_preview_seconds; selftest83/83 errors0.
 
@@ -850,8 +850,8 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 
 ### 8.34 反馈追加 28：删左扩右扩/统计框 + 制谱器纵向可点击进度条（v28）
 
-- Removed top `ExtendLeft`/`ExtendRight` buttons and field refs; removed StatsBox frame/Stats text; kept ImportAudioButton x26 y250 w134 and ImportCoverButton x162 y250 w132 direct on LeftPanel; compacted following sections up52 (see README). 
-- GridWidth 1094→1070; new ProgressRail x1086 y56 w20 h868 with bottom-up Fill + gold Knob; UpdatePositionInfo calls UpdateProgressVisual; EditorProgressInput handles pointer down/drag → AcceptProgressPointer uses RectTransformUtility → normalized y (bottom0 top last beat) → round to rowStep → JumpToBeat. 
+- Removed top `ExtendLeft`/`ExtendRight` buttons and field refs; removed StatsBox frame/Stats text; kept ImportAudioButton x26 y250 w134 and ImportCoverButton x162 y250 w132 direct on LeftPanel; compacted following sections up52 (see README).
+- GridWidth 1094→1070; new ProgressRail x1086 y56 w20 h868 with bottom-up Fill + gold Knob; UpdatePositionInfo calls UpdateProgressVisual; EditorProgressInput handles pointer down/drag → AcceptProgressPointer uses RectTransformUtility → normalized y (bottom0 top last beat) → round to rowStep → JumpToBeat.
 - QA log: layoutRemoved ExtendLeft/Right/StatsBox/Stats all True, imports true; progressClick25 → beat34.00, pos第34拍 00:15.94; progressClick80 → beat108.50, pos第109拍 00:50.86. Screenshots unity_v28_progress incl progressbar_25/80; selftest83/83 errors0 warnings4.
 
 ### 8.35 反馈追加 29：鼠标拖动框选砖格 + 批量清除（v29）
@@ -868,7 +868,7 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 
 ### 8.37 反馈追加 31：主菜单按键放大+保持标题中线/消除悬停错位（v31）
 
-- GameUi ShowMainMenu widths 520 for Play/Settings/Quit (x148..668, center408), Tutorial/Lab 252 each x148/416 gap16; heights96/76/76/72/62; font35/29/29/28/24. y positions unchanged560/662/744/822; bottom now884 giving balanced top/bottom whitespace. UiButtonFx.hoverScale new bool; set false on all five buttons so hover only brightens, not scales. 
+- GameUi ShowMainMenu widths 520 for Play/Settings/Quit (x148..668, center408), Tutorial/Lab 252 each x148/416 gap16; heights96/76/76/72/62; font35/29/29/28/24. y positions unchanged560/662/744/822; bottom now884 giving balanced top/bottom whitespace. UiButtonFx.hoverScale new bool; set false on all five buttons so hover only brightens, not scales.
 - QA player_v31_qa.log: v31 mainButton lines: Play/Settings/Quit size520x96/72/62 centerX326.4 (design408 at0.8 scale), Tutorial/Lab252x76 centers219.2/433.6 pair center326.4, all hoverScale=False. Screenshot unity_v31_menu_large. selftest83/83 errors0warnings4.
 
 ### 8.38 反馈追加 32：判定弹字只保留主词（v32）
@@ -891,7 +891,7 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 
 ### 8.41 反馈追加 35：3D 光剑跟手骨握持 + HOLD 不弹 HOLD（v35）
 
-- DeepFish3DModel caches HandLeft=hand_l/HandRight=hand_r after instantiate. PlayerAvatar.LateUpdate (after legacy Animation evaluates) places BladeBlue/BladeRed bottom pivot at matching hand bone world position, converted via root.InverseTransformPoint. FrontShowcase swaps targets (blue→hand_r/red→hand_l) so screen-left blue/right red stays as before; gameplay uses blue→hand_l/red→hand_r. 
+- DeepFish3DModel caches HandLeft=hand_l/HandRight=hand_r after instantiate. PlayerAvatar.LateUpdate (after legacy Animation evaluates) places BladeBlue/BladeRed bottom pivot at matching hand bone world position, converted via root.InverseTransformPoint. FrontShowcase swaps targets (blue→hand_r/red→hand_l) so screen-left blue/right red stays as before; gameplay uses blue→hand_l/red→hand_r.
 - Depth fix: glTF model writes depth, so rays to hand bone are moved 1.45 world toward camera (same screen point) and blade localScale *= (dist-1.45)/dist; draws fully in front (not hidden by hair/dress). SlashArc sprites pushed front similarly; trail/glow inherit blade depth. QA log shows handAttach with correct bones both modes; swing screenshots show blue slash visible.
 - HudUi.ShowHold now calls ClearJudgement (judgeT=9, alpha=0) instead of ApplyJudgementWord("HOLD"); tail judgement still shown. DevJudgementProbe includes visible; judgeQA hold row: word=BAD visible=False; prior misses/perfect etc visible=True. selftest83/83, errors0 warnings4, v35 deepfishqa/swings logs and screenshots.
 
@@ -1012,6 +1012,14 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - `PlayerAvatar`: fields `_winterBladeSpriteL/R`，Awake 及每帧 `_winterLook` 变化时调用 `ApplyMenuBladeSprites`；winter→`winter_blade_blue/red`，default→原 `_bladeSpriteL/R` 与 `blade_blue/red` 纹理；OnDestroy 释放新 Sprite。`DevV50ShowcaseProbe` 加 `blueArt/redArt` 名称。
 - **肖像内缩**：`GameUi.ShowSkinPicker` 将原 portrait 拆为 frame 330×330 at (85,14) + child `SkinPortrait` at(12,12) 306×306 `AddRoundedCover(...,16f)`，outline 仍画在 frame 上（后添加，位于子肖像之后）。新截图暗底bbox x854..1097,y259..503，橙框外沿 x848..1103；四周已留可见边距，且说明改回两行 `毛绒鲸鱼帽、浅蓝围巾与奶白冬装外套。/一蓝一红冰晶双刃，挥砍带同色弯月斩击。`，按钮不重叠。
 - QA `Logs/player_v51_winterqa.log`: menuDefault `blueArt=blade_blue redArt=blade_red`; menuAfterClickedWinter `winterLook=True sprite=fish_winter_idle_0 blueArt=winter_blade_blue redArt=winter_blade_red`，tag冬装； menuAfterClickedDefault `winterLook=False sprite=fish_idle_0 blueArt=blade_blue redArt=blade_red`，tag鲸鱼娘； final menuWinter 回冬装。仍 tints38ADFF/FF425C、slashWarmFalse/True，无异常。截图 unity_v51_winter 9张+3局部。Build errors0 warnings0 size175.1MB；player_v51_selftest PASS94/94。用户偏好 whale_winter 保留。
+
+### 8.56 v52：制谱器细分音符图标右键/橡皮擦清不掉
+
+- 用户反馈「明明有音符为什么清除不掉」，截图状态 `这个细分格没有可清除的音符。`，且网格有多个 ×虚空 槽位。复现 harness `--v52qa`（ChartEditorController.DevV52* hooks + GameApp.V52ClearQARoutine）实际右键第0个音符图标中心：修复前 log `before count=56 ... noteDiv=16 noteStep=.125 rowH=88`; target `idx=0 beat=8.0000 lane=5 row=16 color=0 rowH=88.0 sz=20.0 iconFrac=0.14773`; after count=56 status=「这个细分格没有可清除的音符。」。
+- 根因：`NoteBeatAtLocal` grid branch used `Mathf.Round(raw/step)*step`; icons centered in slot. At icon center row16/ lane5 raw=8+13/88*.5=8.07386, /0.125=64.591, Mathf.Round=65 → 8.125 ≠ stored8.0 → `RemoveNotesAtBeat` tolerance.0005 miss. Slot center lies half slot after stored beat, so round picks mostly adjacent boundary. Changed grid snapped to `Mathf.Floor(raw/step + 0.00001f)*step`, clamp first/max snap; pointer in interval returns slot start. Affects hover/placement/right-click/eraser consistently.
+- Off-grid: added `TryHitExistingNoteIcon(local,row,vr,lane,out beat)` using same icon y formula as RedrawGrid (slotH/sz/ch/frac; legacy 4-division y also handled). Right-click notes branch: if exact removal fails, find note icon rectangle ±(sz/2+3) under pointer, remove stored beat, update exactBeat and shownBeat. Eraser `_tool==3` left: before ApplyToolAt replace applyBeat with hitBeat. Normal non-eraser placement not overridden.
+- Final QA: v52 before notes56 note visible; right click icon count55 status 已清除8.00轨道6. Add four notes in row30 lane8 at fracs .10/.35/.60/.85 → stored beats15.0/15.125/15.25/15.375, counts56/57/58/59. Remove right icons idx58..55 → counts58/57/56/55, all four cleared. Eraser (tool3) note16.125 count55→56→55 status已擦除16.13. Free snap mode2 at frac.30 produces beat17.1500; switching to grid and right-clicking icon center → count56→55 status已清除17.15. No exceptions. Screenshot dir unity_v52_clear: v52_01..before/after, v52_03 four_subdiv_notes, v52_04 cleared, v52_05 after eraser/free.
+- Regressions: `--v34qa` exit0; initial notes56→notes16 clicks60 smallestGap.125→switch24→notes24 clicks62 smallestGap.08333. Build errors0 warnings0 size175.1MB; `player_v52_selftest.log PASS94/94`. No user save file changed; working on Clone. Editor PlayerPrefs noteDiv restored old value.
 
 ## 9. 结论
 

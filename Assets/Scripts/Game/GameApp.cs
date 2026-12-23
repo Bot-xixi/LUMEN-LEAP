@@ -60,6 +60,7 @@ namespace LumenLeap
         private string _devJudgeQADir;
         private string _devDeepFishQADir;
         private string _devV34QADir;
+        private string _devV52QADir;
         private string _devV37QADir;
         private string _devV38QADir;
         private string _devV39QADir;
@@ -141,6 +142,7 @@ namespace LumenLeap
             DeepFish3DModel.Prewarm(); // shared GLB import; gameplay instantiates it synchronously without a 2D flash
             if (!string.IsNullOrEmpty(_devDeepFishQADir)) { EnterMenu(); StartCoroutine(DeepFishPlayQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV34QADir)) { EnterMenu(); StartCoroutine(V34QARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV52QADir)) { EnterMenu(); StartCoroutine(V52ClearQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
@@ -201,6 +203,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v39qa=")) { _devV39QADir = a.Substring("--v39qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v40qa=")) { _devV40QADir = a.Substring("--v40qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v43qa=")) { _devV43QADir = a.Substring("--v43qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v52qa=")) { _devV52QADir = a.Substring("--v52qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
@@ -2111,6 +2114,78 @@ namespace LumenLeap
         }
 
         /// <summary>--v34qa=&lt;dir&gt;: exercise the tile/note modes, sub-beat note slots, tile FX panel and one runtime autoplay.</summary>
+        /// <summary>--v52qa=&lt;dir&gt;: clear visible subdivision note icons by right-clicking their drawn centres,
+        /// including all four slots, the eraser tool and a free-snap (off-grid) note.</summary>
+        private IEnumerator V52ClearQARoutine()
+        {
+            Directory.CreateDirectory(_devV52QADir);
+            _devShotsDir = _devV52QADir;
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            int oldDiv = PlayerPrefs.GetInt("ll_editor_note_div", 16);
+            PlayerPrefs.SetInt("ll_editor_note_div", 16);
+            EnterEditor(SaveSystem.GetChart("lumen-leap-low").Clone());
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] v52 before count=" + _editor.DevV52NoteCount() + " " + _editor.DevV52ClearProbe());
+            Debug.Log("[LumenLeap] v52 targetIcon " + _editor.DevV52NoteIconInfo(0));
+            _editor.DevV52FocusNote(0);
+            yield return null;
+            yield return Capture("v52_01_note_icon_before");
+            bool clicked = _editor.DevV52ClickNoteIcon(0, true);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] v52 afterRightClickIcon clicked=" + clicked + " count=" + _editor.DevV52NoteCount() + " " + _editor.DevV52ClearProbe());
+            yield return Capture("v52_02_note_icon_after_rightclick");
+
+            // Place one note in each of the four vertical subdivision slots of row 30 / lane 8, then clear by icon centre.
+            _editor.DevV34SelectTool(0);
+            float[] fracs = { 0.10f, 0.35f, 0.60f, 0.85f };
+            for (int i = 0; i < fracs.Length; i++)
+            {
+                bool placed = _editor.DevV34ClickSub(30, 8, fracs[i]);
+                yield return null;
+                int cnt = _editor.DevV52NoteCount();
+                Debug.Log("[LumenLeap] v52 slotAdd i=" + i + " placed=" + placed + " count=" + cnt + " " + _editor.DevV52NoteIconInfo(cnt - 1));
+            }
+            Debug.Log("[LumenLeap] v52 fourSlotsAfterAdd " + _editor.DevV52ClearProbe());
+            yield return Capture("v52_03_four_subdiv_notes");
+            for (int i = fracs.Length - 1; i >= 0; i--)
+            {
+                int idx = _editor.DevV52NoteCount() - 1;
+                bool c = _editor.DevV52ClickNoteIcon(idx, true);
+                yield return new WaitForSecondsRealtime(0.12f);
+                Debug.Log("[LumenLeap] v52 slotRemove i=" + i + " clicked=" + c + " count=" + _editor.DevV52NoteCount() + " " + _editor.DevV52ClearProbe());
+            }
+            yield return Capture("v52_04_after_four_slots_cleared");
+
+            // Left-click with the eraser brush at the icon centre.
+            _editor.DevV34SelectTool(0);
+            bool placedE = _editor.DevV34ClickSub(32, 9, 0.35f);
+            int eIdx = _editor.DevV52NoteCount() - 1;
+            Debug.Log("[LumenLeap] v52 eraserSetup placed=" + placedE + " count=" + _editor.DevV52NoteCount() + " " + _editor.DevV52NoteIconInfo(eIdx));
+            _editor.DevV34SelectTool(3);
+            bool clickedE = _editor.DevV52ClickNoteIcon(eIdx, false);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v52 eraserAfter clicked=" + clickedE + " count=" + _editor.DevV52NoteCount() + " " + _editor.DevV52ClearProbe());
+
+            // Free-snap note at 17.15 (off the .125 grid). The drawn icon is centred in its slot; clear after restoring grid snap.
+            _editor.DevV34SelectTool(0);
+            _editor.DevV40SnapMode(2);
+            bool placedF = _editor.DevV34ClickSub(34, 9, 0.30f);
+            int fIdx = _editor.DevV52NoteCount() - 1;
+            Debug.Log("[LumenLeap] v52 freeSetup placed=" + placedF + " count=" + _editor.DevV52NoteCount() + " " + _editor.DevV52NoteIconInfo(fIdx) + " " + _editor.DevV40Probe());
+            _editor.DevV40SnapMode(0);
+            bool clickedF = _editor.DevV52ClickNoteIcon(fIdx, true);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] v52 freeAfter clicked=" + clickedF + " count=" + _editor.DevV52NoteCount() + " " + _editor.DevV52ClearProbe());
+            yield return Capture("v52_05_after_eraser_and_free_note");
+            _editor.DevV34SelectTool(0);
+            _editor.DevV40SnapMode(0);
+            PlayerPrefs.SetInt("ll_editor_note_div", oldDiv);
+            Debug.Log("[LumenLeap] v52 clear QA complete");
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
         private IEnumerator V34QARoutine()
         {
             Directory.CreateDirectory(_devV34QADir);

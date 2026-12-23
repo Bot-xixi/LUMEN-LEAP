@@ -703,11 +703,42 @@ namespace LumenLeap
                 if (best >= 0f) return best;
             }
             float step = NoteStepBeats;
-            float snapped = Mathf.Round(raw / step) * step;
+            // v52: pick the slot whose interval CONTAINS the pointer (floor), not the nearest boundary.
+            // Icons are drawn centred inside each slot; rounding from their centre picks the next slot for most
+            // fraction positions (e.g. slot 0 centre 0.591 -> Mathf.Round -> 1), so visible notes could not be cleared.
+            float snapped = Mathf.Floor(raw / step + 0.00001f) * step;
             float maxSnap = Mathf.Floor((hi - 0.0001f) / step) * step;
             if (snapped > maxSnap + 0.0001f) snapped = maxSnap;
-            if (snapped < lo - 0.0001f) snapped = Mathf.Ceil(lo / step) * step;
+            if (snapped < lo - 0.0001f) snapped = Mathf.Min(maxSnap, Mathf.Ceil((lo - 0.0001f) / step) * step);
             return Mathf.Clamp(snapped, lo, Mathf.Max(lo, hi - 0.0001f));
+        }
+
+        /// <summary>v52: fallback hit-test for erasing. Free-snap notes are drawn offset to the slot centre, so the
+        /// pointer's raw beat does not equal note.beat. Match the same icon rectangle that RedrawGrid draws and
+        /// return the stored beat of the closest icon under the pointer.</summary>
+        private bool TryHitExistingNoteIcon(Vector2 local, int row, int vr, int lane, out float beat)
+        {
+            beat = -1f;
+            if (_chart == null || _chart.notes == null || _chart.notes.Length == 0) return false;
+            float lo = _chart.BeatOfRow(row), hi = lo + _chart.rowStepBeats;
+            float rowTop = vr * _rowHeight + _previewFrac * _rowHeight;
+            float yInRow = (-local.y) - rowTop;
+            float ch = _rowHeight - 4f, slotH = NoteSlotHeight;
+            float sz = _noteDivisions > 4 ? Mathf.Clamp(slotH - 2f, 10f, 34f) : Mathf.Clamp(ch - 22f, 26f, 38f);
+            float best = float.MaxValue;
+            for (int i = 0; i < _chart.notes.Length; i++)
+            {
+                var n = _chart.notes[i];
+                if (n == null || n.lane != lane || n.beat < lo - 0.0001f || n.beat >= hi - 0.0001f) continue;
+                float frac = Mathf.Clamp01((n.beat - lo) / Mathf.Max(0.0001f, _chart.rowStepBeats));
+                float iy = _noteDivisions > 4
+                    ? Mathf.Clamp(ch * frac + (slotH - sz) * 0.5f, 0f, Mathf.Max(0f, ch - sz))
+                    : Mathf.Clamp(ch * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, ch - sz));
+                float cy = 2f + iy + sz * 0.5f;
+                float dist = Mathf.Abs(yInRow - cy);
+                if (dist <= sz * 0.5f + 3f && dist < best) { best = dist; beat = n.beat; }
+            }
+            return beat >= 0f;
         }
 
         private float NoteSlotHeight => _rowHeight * Mathf.Clamp01(NoteStepBeats / Mathf.Max(0.0001f, _chart.rowStepBeats));
@@ -2036,6 +2067,16 @@ namespace LumenLeap
                 if (notesMode)
                 {
                     changed = _noteDivisions > 4 ? RemoveNotesAtBeat(exactBeat, lane) : RemoveNotesInCell(row, lane);
+                    if (!changed)
+                    {
+                        float hitBeat;
+                        if (TryHitExistingNoteIcon(local, row, vr, lane, out hitBeat) && RemoveNotesAtBeat(hitBeat, lane))
+                        {
+                            changed = true;
+                            exactBeat = hitBeat; // report the actual off-grid beat that was erased
+                            shownBeat = exactBeat.ToString("0.00");
+                        }
+                    }
                     changed |= RemoveHoldsCoveringCell(row, lane);
                     changed |= RemoveYellowAt(exactBeat, YellowXFromLocal(local));
                 }
@@ -2102,7 +2143,13 @@ namespace LumenLeap
                 RefreshTileFxUI();
             }
             if (_tool == 9 || _tool == 10) { HandleHoldClick(row, lane, notesMode ? exactBeat : -1f); UpdatePlayheadVisual(); return; }
-            ApplyToolAt(row, lane, notesMode ? exactBeat : -1f);
+            float applyBeat = notesMode ? exactBeat : -1f;
+            if (notesMode && _tool == 3)
+            {
+                float hitBeat;
+                if (TryHitExistingNoteIcon(local, row, vr, lane, out hitBeat)) applyBeat = hitBeat;
+            }
+            ApplyToolAt(row, lane, applyBeat);
             UpdatePlayheadVisual();
         }
 
@@ -3053,7 +3100,7 @@ namespace LumenLeap
         public void DevV34TogglePosture() { ToggleFxPosture(); }
         public ChartData DevV34ChartCopy() { return _chart.Clone(); }
         public void DevV34StartTestPlay() { _playheadBeat = 0f; SnapScrollToPlayhead(); RedrawGrid(); StartTestPlay(); }
-        public bool DevV34ClickSub(int row, int lane, float cellFrac)
+        public bool DevV34ClickSub(int row, int lane, float cellFrac, bool rightClick = false)
         {
             if (_chart == null || row < 0 || row >= _chart.RowCount || lane < 0 || lane >= EditorLaneCount) return false;
             _playheadBeat = Mathf.Clamp(_chart.BeatOfRow(row), 0f, MaxPlayheadBeat);
@@ -3066,9 +3113,59 @@ namespace LumenLeap
             float colW = (GridWidth - RulerWidth) / EditorLaneCount;
             float x = RulerWidth + (lane + 0.5f) * colW;
             float y = vr * _rowHeight + _previewFrac * _rowHeight + Mathf.Clamp01(cellFrac) * _rowHeight;
-            EditorClick(new Vector2(x, -y), PointerEventData.InputButton.Left);
+            EditorClick(new Vector2(x, -y), rightClick ? PointerEventData.InputButton.Right : PointerEventData.InputButton.Left);
             return true;
         }
+
+        /// <summary>v52 QA: right/left click the visual centre of an existing note icon, exactly as a player would.</summary>
+        public string DevV52NoteIconInfo(int noteIndex)
+        {
+            if (_chart == null || _chart.notes == null || noteIndex < 0 || noteIndex >= _chart.notes.Length) return "none";
+            var n = _chart.notes[noteIndex];
+            int row = Mathf.FloorToInt(n.beat / _chart.rowStepBeats + 0.0001f);
+            float ch = _rowHeight - 4f, slotH = NoteSlotHeight;
+            float sz = _noteDivisions > 4 ? Mathf.Clamp(slotH - 2f, 10f, 34f) : Mathf.Clamp(ch - 22f, 26f, 38f);
+            float frac = Mathf.Clamp01((n.beat - _chart.BeatOfRow(row)) / Mathf.Max(0.0001f, _chart.rowStepBeats));
+            float iy = _noteDivisions > 4 ? Mathf.Clamp(ch * frac + (slotH - sz) * 0.5f, 0f, Mathf.Max(0f, ch - sz)) : Mathf.Clamp(ch * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, ch - sz));
+            float centerFromRowTop = 2f + iy + sz * 0.5f;
+            return "idx=" + noteIndex + " beat=" + n.beat.ToString("0.0000") + " lane=" + n.lane + " row=" + row + " color=" + n.color +
+                   " rowH=" + _rowHeight.ToString("0.0") + " sz=" + sz.ToString("0.0") + " iconFrac=" + (centerFromRowTop / _rowHeight).ToString("0.00000");
+        }
+
+        public bool DevV52FocusNote(int noteIndex)
+        {
+            if (_chart == null || _chart.notes == null || noteIndex < 0 || noteIndex >= _chart.notes.Length) return false;
+            var n = _chart.notes[noteIndex];
+            int row = Mathf.FloorToInt(n.beat / _chart.rowStepBeats + 0.0001f);
+            if (row < 0 || row >= _chart.RowCount) return false;
+            _playheadBeat = Mathf.Clamp(_chart.BeatOfRow(row), 0f, MaxPlayheadBeat);
+            SnapScrollToPlayhead(); RedrawGrid(); UpdatePlayheadVisual(); UpdatePositionInfo();
+            return true;
+        }
+
+        public bool DevV52ClickNoteIcon(int noteIndex, bool rightClick)
+        {
+            if (!DevV52FocusNote(noteIndex)) return false;
+            var n = _chart.notes[noteIndex];
+            int row = Mathf.FloorToInt(n.beat / _chart.rowStepBeats + 0.0001f);
+            int vr = _viewRowStart + (_visibleRows - 1) - row;
+            if (vr < 0 || vr >= _visibleRows) return false;
+            float ch = _rowHeight - 4f, slotH = NoteSlotHeight;
+            float sz = _noteDivisions > 4 ? Mathf.Clamp(slotH - 2f, 10f, 34f) : Mathf.Clamp(ch - 22f, 26f, 38f);
+            float frac = Mathf.Clamp01((n.beat - _chart.BeatOfRow(row)) / Mathf.Max(0.0001f, _chart.rowStepBeats));
+            float iy = _noteDivisions > 4 ? Mathf.Clamp(ch * frac + (slotH - sz) * 0.5f, 0f, Mathf.Max(0f, ch - sz)) : Mathf.Clamp(ch * 0.54f - sz * 0.5f, 0f, Mathf.Max(0f, ch - sz));
+            float cy = vr * _rowHeight + _previewFrac * _rowHeight + 2f + iy + sz * 0.5f;
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
+            float cx = RulerWidth + (n.lane + 0.5f) * colW;
+            EditorClick(new Vector2(cx, -cy), rightClick ? PointerEventData.InputButton.Right : PointerEventData.InputButton.Left);
+            return true;
+        }
+
+        public string DevV52ClearProbe()
+        {
+            return DevV34Probe() + " status=\"" + (_statusText != null ? _statusText.text : "") + "\"";
+        }
+        public int DevV52NoteCount() { return _chart != null && _chart.notes != null ? _chart.notes.Length : 0; }
         /// <summary>v39 QA: click at any horizontal fraction of a lane (0.5 = centre, 1.0 = seam to the next lane).</summary>
         public bool DevV39YellowClick(int row, int lane, float cellFrac, float colFrac)
         {
