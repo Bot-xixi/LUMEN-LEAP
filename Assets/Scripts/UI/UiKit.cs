@@ -91,6 +91,19 @@ namespace LumenLeap
             return img;
         }
 
+        /// <summary>v41: full-bleed jacket image pre-clipped to the inner rounded shape of its outline frame.</summary>
+        public static Image AddRoundedCover(RectTransform rt, Sprite source, float radiusPx)
+        {
+            var img = rt.gameObject.AddComponent<Image>();
+            img.color = Color.white;
+            img.raycastTarget = false;
+            img.preserveAspect = true;
+            float display = Mathf.Max(rt.rect.width, rt.rect.height);
+            if (display <= 1f) display = Mathf.Max(rt.sizeDelta.x, rt.sizeDelta.y);
+            img.sprite = ArtLib.RoundedCover(source, radiusPx, display);
+            return img;
+        }
+
         /// <summary>v20: outer frame for covers. The 9-slice outline is drawn just INSIDE its rect, so the rect is
         /// expanded by <paramref name="pad"/> px to make the visible border wrap around the image instead of
         /// cutting across its edge.</summary>

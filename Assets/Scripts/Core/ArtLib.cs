@@ -46,6 +46,7 @@ namespace LumenLeap
     {
         private static readonly Dictionary<string, Texture2D> _textures = new Dictionary<string, Texture2D>();
         private static readonly Dictionary<string, Sprite> _sprites = new Dictionary<string, Sprite>();
+        private static readonly Dictionary<string, Sprite> _roundedCoverCache = new Dictionary<string, Sprite>();
         private static readonly Dictionary<string, Material> _glowMats = new Dictionary<string, Material>();
         private static readonly Dictionary<string, Material> _faceMats = new Dictionary<string, Material>();
         private static readonly Dictionary<string, Material> _standardMats = new Dictionary<string, Material>();
@@ -105,6 +106,43 @@ namespace LumenLeap
             s = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             s.name = name;
             _sprites[name] = s;
+            return s;
+        }
+
+        /// <summary>v41: a jacket sprite whose own alpha is rounded so it can never leak past its 9-slice frame.
+        /// radiusPx/displayPx are UI pixels, converted to source pixels for this sprite's resolution.</summary>
+        public static Sprite RoundedCover(Sprite src, float radiusPx, float displayPx)
+        {
+            if (src == null || src.texture == null) return src;
+            int w = Mathf.RoundToInt(src.rect.width), h = Mathf.RoundToInt(src.rect.height);
+            if (w <= 0 || h <= 0) return src;
+            string key = src.GetInstanceID() + "|" + w + "x" + h + "|" + radiusPx.ToString("0.0") + "/" + displayPx.ToString("0");
+            Sprite cached;
+            if (_roundedCoverCache.TryGetValue(key, out cached) && cached != null) return cached;
+            Color32[] srcPx;
+            try { srcPx = src.texture.GetPixels32(); } catch { return src; }
+            int sx = Mathf.RoundToInt(src.rect.x), sy = Mathf.RoundToInt(src.rect.y);
+            var outPx = new Color32[w * h];
+            float r = Mathf.Max(1f, radiusPx * w / Mathf.Max(1f, displayPx));
+            float rx = r, ry = Mathf.Max(1f, radiusPx * h / Mathf.Max(1f, displayPx));
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int si = Mathf.Clamp(sy + y, 0, src.texture.height - 1) * src.texture.width + Mathf.Clamp(sx + x, 0, src.texture.width - 1);
+                    var c = srcPx[si];
+                    float lx = x + 0.5f, ly = y + 0.5f;
+                    float nx = Mathf.Clamp(lx, rx, w - rx), ny = Mathf.Clamp(ly, ry, h - ry);
+                    float d = Mathf.Sqrt((lx - nx) * (lx - nx) + (ly - ny) * (ly - ny));
+                    float cov = Mathf.Clamp01(rx - d + 0.5f);
+                    c.a = (byte)Mathf.RoundToInt(c.a * cov);
+                    outPx[y * w + x] = c;
+                }
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = src.texture.filterMode; tex.wrapMode = TextureWrapMode.Clamp;
+            tex.SetPixels32(outPx); tex.Apply(false, true); tex.name = src.name + "_rounded";
+            var s = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            s.name = src.name + "_rounded";
+            _roundedCoverCache[key] = s;
             return s;
         }
 

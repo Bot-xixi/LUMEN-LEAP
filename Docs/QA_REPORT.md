@@ -936,6 +936,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Validator: out-of-range, duplicate same-colour note same cell, HOLD through void row, pad landing void, dense consecutive chords warnings. Valid low=0/0. Injected copy=errors3 warnings1 with row numbers (dup row17, HOLD row3, out-ofrange, chords rows61–63).
 - QA logs player_v40_advancedqa.log; screenshots/unity_v40; selftest89/89; build errors0 warnings1 size153.7MB.
 
+### 8.46 v41：曲绘圆角裁切（图片不超出图框）
+
+- Root cause: GameUi used square Image with preserveAspect inside rounded 9-slice AddOuterOutline; outline can't clip square corners.
+- Fix: ArtLib.RoundedCover builds cached RGBA32 clipped sprite from source pixels (rounded-rect distance coverage, antialias) and UiKit.AddRoundedCover applies it with preserveAspect. Used on selected 380/r18, list thumb150/r24, loading320/r18, result420/r18. No source texture mutation; cache by sprite instance + radius + display size.
+- QA: v22shots pass (v22 menu, editor round-trip); screenshots unity_v41/v22_02_songselect_edit_button.png + crop_selected_jacket/crop_thumb show clean rounded corners inside frames. Build errors0 warnings0 size153.7MB.
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

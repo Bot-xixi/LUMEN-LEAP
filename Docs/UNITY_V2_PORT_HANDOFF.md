@@ -463,6 +463,9 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 - Stage events brightness/background/tilecolor applied in RunnerGame via ArtLib.ApplyStageLook / ResetStageLook. Showcase events added to lumen-leap-high (9), neon-warmup (7), overclock-nebula-low (9). durations saved/validated but no easing yet. Segmented BPM still not implemented.
 - Validator with row numbers; v40qa covers valid+injected faults. Batch tile FX copy/jitter/reverse/clear on drag selection. QA logs player_v40_advancedqa.log; screenshots unity_v40; selftest89/89; build errors0 warnings1 size153.7MB.
 
+### v41 追加
+- Jacket rounded clip: ArtLib.RoundedCover + UiKit.AddRoundedCover; all four GameUi jacket frames use clipped cached sprite (selected 18/380, thumb24/150, load18/320, result18/420). Prevents square cover vertices leaking beyond 9-slice rounded outline. QA unity_v41 + v22shots, build errors0 warnings0 size153.7MB.
+
 - ResultData: `IsComplete = finished && !failed` / `OutcomeLabel`; `RankFromScore(score)` only depends on score even when the run fell. GameUi.ShowResult adds gold `Complete` / red `Failed` status pill and keeps the score grade independent.
 - Audio/custom chart transactions: `DecodeAudioFileRoutine` -> `SaveSystem.ReplaceFileAtomically` -> `AudioManager.CacheFileClip`; `CacheFileClip` releases the replaced AudioClip and `ForgetClip` removes QA/deleted entries. Failed imports leave the previous song/JSON untouched.
 - ChartPackage hardened: bounded entries/uncompressed bytes/text/JSON/arrays and validates chart coordinates; failed imports delete created custom assets. PackageTest includes invalid-BPM and 33-entry rejection cases.

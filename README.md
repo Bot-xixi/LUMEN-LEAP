@@ -5,8 +5,20 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v40（2026-12-23）**
+> **当前版本：v41（2026-12-23）**
 > 下文的 v4–v37 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式或旧评级规则的描述不代表当前行为；发生冲突时以本 v38 章节和文末当前说明为准。
+
+## v41 曲绘严丝合缝：圆角外的图片不再突出图框
+
+- **问题**：曲绘是方图，外框是 9-slice 圆角描边；方图的四个直角会从圆角描边外“探头”。仅靠 `Outline` 叠层不能裁剪图片。
+- **修复**：`ArtLib.RoundedCover(src, radiusPx, displayPx)` 读取源图 RGBA 像素，按 UI 圆角半径在源图分辨率下做抗锯齿 alpha 裁切（源图本身被缓存，不改原图）。
+  新增 `UiKit.AddRoundedCover` 取代 `AddImage`：图框内的图**本身就是圆角**，从透明度层面永远无法超框。
+- 覆盖全部四个曲绘框：选曲详情 380px（半径18）、曲库列表缩略图 150px（半径24）、入场加载 320px（半径18）、结算 420px（半径18）。
+  描边仍用原来的 `AddOuterOutline` 在外侧包边；缩略图半径与 `pad=7` 的内孔匹配，加载/详情/结算与 `pad=9` 匹配，照片和内置曲绘共用同一路径。
+- **QA**：v22 选曲截图 `Screenshots/unity_v41/v22_02_songselect_edit_button.png`，放大图 `crop_selected_jacket.png` / `crop_thumb.png`
+  四个角都收在圆角描边内；构建 errors=0 warnings=0、size=153.7MB。
+
+---
 
 ## v40 编辑器效率升级：多选变换 / 演出事件 / 吸附 / 波形 / 验证器 / 批量动效
 
