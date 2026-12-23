@@ -963,6 +963,11 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - SongSelect: ShowSongSelect clears sort-menu state; header now has SortBy dropdown text + SortDir rich-text arrow button (both ↑↓ visible, active cyan). Removed old SortOrder/SortDiff/SortTitle/SortNow controls. BuildSongSortMenu creates SortMenuRoot: dismiss layer, rounded panel, 3 options (default/difficulty/title) with ✓. SetSongSortMode/ToggleSongSortDir rebuild and close menu. SortDesc arrow active switches.
 - Desc label now only "N 首曲目". QA screenshot v44_sort_menu_open shows expanded three options; no layout collision with song list; selftest94/94; build errors0 warnings0 size153.7MB.
 
+### 8.49 v45：排序方向键只显示当前方向的单个箭头
+
+- SongSelect SortDir label changed from dual rich-text ↑↓ to one cyan arrow reflecting current state: asc → "↑", desc → "↓"; click still calls ToggleSongSortDir. SortBy dropdown untouched.
+- QA player_v45_sort.log sortTitle desc=False then desc=True; screenshots unity_v45_sort/crop_up.png & crop_down.png; build errors0 warnings0 size153.7MB; selftest94/94.
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

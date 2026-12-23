@@ -304,9 +304,8 @@ namespace LumenLeap
                 _songSortModeLabel.text = "排序依据：" + SongSortModeName(_songSortMode) + (_songSortMenuOpen ? "  ▴" : "  ▾");
             if (_songSortArrowLabel != null)
             {
-                string up = _songSortDesc ? "#7E90BA" : "#3EDCFF";
-                string down = _songSortDesc ? "#3EDCFF" : "#7E90BA";
-                _songSortArrowLabel.text = "<color=" + up + ">↑</color>  <color=" + down + ">↓</color>";
+                // v45: a single arrow reflects the current direction; clicking the same button toggles it.
+                _songSortArrowLabel.text = _songSortDesc ? "<color=#3EDCFF>↓</color>" : "<color=#3EDCFF>↑</color>";
             }
         }
 

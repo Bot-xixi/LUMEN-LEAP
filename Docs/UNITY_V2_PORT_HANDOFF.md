@@ -490,3 +490,6 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 - DifficultyColor swap: High -> Palette.HotPink (1.0,.357,.682); Max -> #FFB454 (1.0,.706,.329). Off/Low unchanged.
 - SongSelect header: replaced 3 mode buttons + text direction + current-sort hint with SortBy dropdown + SortDir rich-text ↑↓ button. SortBy opens SortMenuRoot with dismiss layer and three option buttons (默认顺序/按难度/按曲名, ✓ current); clicking option calls SetSongSortMode, closing by rebuild. SortDir toggles direction, active arrow cyan (#3EDCFF), inactive #7E90BA still visible. Desc line only groups.Count + " 首曲目". DevV44SortMenu/PickSort/ToggleSortDir/Probe QA hooks.
 - QA: player_v44_colors.log: rgb high pink/max amber confirmed; UI sort mode title and desc tests via V43QARoutine; screenshots unity_v44_colors includes menu_open, sort_by_title, sort_by_title_desc; selftest94/94; build errors0 warnings0 size153.7MB.
+
+### v45
+- SortDir now shows exactly one arrow: cyan ↑ for asc, cyan ↓ for desc; same button click toggles via ToggleSongSortDir. SortBy dropdown unchanged. QA screenshots unity_v45_sort crop_up/crop_down; build 0/0, selftest94/94.
