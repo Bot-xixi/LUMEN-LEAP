@@ -1579,6 +1579,31 @@ namespace LumenLeap
             yield return new WaitForSecondsRealtime(0.3f);
             Debug.Log("[LumenLeap] rangeQA selectionAfterDelete " + _editor.DevSelectionProbe());
             yield return Capture("rangeqa_09_after_batch_delete");
+            DevClickButton("Tool_0");
+            yield return new WaitForSecondsRealtime(0.1f);
+            Debug.Log("[LumenLeap] rangeQA noteRegionBefore " + _editor.DevRegionStats(100, 104, 3, 4));
+            bool dragForNotes = _editor.DevDragSelectForQA(100, 3, 104, 4, true);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] rangeQA dragForNotes=" + dragForNotes + " " + _editor.DevSelectionProbe());
+            _editor.DevClickCellForQA(102, 4, false); // left-click inside selection => apply current (blue note) brush to all 10 cells
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] rangeQA batchApplyNotes " + _editor.DevSelectionProbe() + " region " + _editor.DevRegionStats(100, 104, 3, 4));
+            yield return Capture("rangeqa_10_batch_apply_notes");
+            DevClickButton("Tool_6");
+            yield return new WaitForSecondsRealtime(0.1f);
+            bool dragForVoid = _editor.DevDragSelectForQA(100, 3, 102, 4, true);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Debug.Log("[LumenLeap] rangeQA dragForVoid=" + dragForVoid + " " + _editor.DevSelectionProbe());
+            _editor.DevClickCellForQA(101, 3, false); // left-click inside selection => set all 6 cells to void
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] rangeQA batchApplyVoid " + _editor.DevSelectionProbe() + " region " + _editor.DevRegionStats(100, 102, 3, 4));
+            yield return Capture("rangeqa_11_batch_apply_void");
+            DevClickButton("Tool_5");
+            yield return new WaitForSecondsRealtime(0.1f);
+            _editor.DevClickCellForQA(101, 3, false); // same selection still active => set all 6 back to solid
+            yield return new WaitForSecondsRealtime(0.3f);
+            Debug.Log("[LumenLeap] rangeQA batchApplySolid " + _editor.DevSelectionProbe() + " region " + _editor.DevRegionStats(100, 102, 3, 4));
+            yield return Capture("rangeqa_12_batch_apply_solid");
 
             var ac = SaveSystem.GetChart("lumen-leap-low").Clone();
             ac.previewStartSec = 9f; ac.previewEndSec = 11f; ac.musicOffsetMs = 10f; // offset must NOT shift a seconds-based range

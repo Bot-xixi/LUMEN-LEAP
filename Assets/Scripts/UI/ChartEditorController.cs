@@ -73,6 +73,7 @@ namespace LumenLeap
         private int _dragStartRow = -1, _dragStartLane = -1;
         private int _selMinRow, _selMaxRow, _selMinLane, _selMaxLane;
         private int _suppressGridClickFrame = -1;
+        private bool _batchApplyingTool;
         private RectTransform _laneHeaderRoot;
         private EditorGridInput _gridInput;
         private InputField _titleField, _artistField;
@@ -1397,7 +1398,7 @@ namespace LumenLeap
                 SetStatus("已框选 " + rows + " × " + cols + " = " + (rows * cols) +
                           " 格（拍 " + _chart.BeatOfRow(_selMinRow).ToString("0.0") + "–" + _chart.BeatOfRow(_selMaxRow).ToString("0.0") +
                           "，轨道 " + (_selMinLane + 1) + "–" + (_selMaxLane + 1) +
-                          "）。按 Delete / Backspace 或右键选区批量清除；Esc 取消选择。", Palette.Gold);
+                          "）。选好右侧笔刷后，左键点选区内任意格＝批量应用；Delete / 右键＝批量清除；Esc 取消选择。", Palette.Gold);
             }
         }
 
@@ -1459,7 +1460,15 @@ namespace LumenLeap
                 return;
             }
             if (button != PointerEventData.InputButton.Left) return;
-            if (_hasCellSelection) ClearCellSelection();
+            if (_hasCellSelection)
+            {
+                if (row >= _selMinRow && row <= _selMaxRow && lane >= _selMinLane && lane <= _selMaxLane)
+                {
+                    ApplyToolToSelection();
+                    return;
+                }
+                ClearCellSelection();
+            }
             if (_tool == 4 && TrySelectPadAt(row, lane)) return;
             if (_tool == 11 && TrySelectSlideAt(row, lane)) return;
             if (_tool == 9 || _tool == 10) { HandleHoldClick(row, lane); UpdatePlayheadVisual(); return; }
@@ -1488,15 +1497,46 @@ namespace LumenLeap
             }
             if (changed)
             {
-                ClearCellSelection();
                 _isDirty = true;
-                AfterChartEdited("已批量清除选区（" + rows + " × " + cols + " = " + (rows * cols) + " 格）内的光块、跳板、长条或平移砖。", Palette.Muted);
+                AfterChartEdited("已批量清除选区（" + rows + " × " + cols + " = " + (rows * cols) + " 格）内的光块、跳板、长条或平移砖。选区保留，可继续换笔刷批量应用；Esc 取消。", Palette.Muted);
             }
             else
             {
                 PopUndoIfUnchanged();
                 SetStatus("选区里没有可清除的光块、跳板、长条或平移砖。", Palette.Dim);
             }
+        }
+
+        /// <summary>v30: apply the currently selected brush to every cell of the drag rectangle in one undo step.</summary>
+        private void ApplyToolToSelection()
+        {
+            if (!_hasCellSelection) return;
+            if (_tool == 3) { DeleteSelectedCells(); return; }
+            int r0 = _selMinRow, r1 = _selMaxRow, l0 = _selMinLane, l1 = _selMaxLane;
+            int rows = r1 - r0 + 1, cols = l1 - l0 + 1;
+            PushUndo();
+            _batchApplyingTool = true;
+            try
+            {
+                // Replace conflicting per-cell objects first, so looping rows cannot erase a hold/pad just added above.
+                if (_tool == 4)
+                {
+                    for (int r = r0; r <= r1; r++) for (int l = l0; l <= l1; l++) RemovePadAt(r, l);
+                }
+                else if (_tool == 11)
+                {
+                    for (int r = r0; r <= r1; r++) for (int l = l0; l <= l1; l++) ClearSlideAt(r, l);
+                }
+                else if (_tool == 9 || _tool == 10)
+                {
+                    for (int r = r0; r <= r1; r++) for (int l = l0; l <= l1; l++) RemoveHoldsCoveringCell(r, l);
+                }
+                for (int r = r0; r <= r1; r++)
+                    for (int l = l0; l <= l1; l++) ApplyToolAt(r, l);
+            }
+            finally { _batchApplyingTool = false; }
+            _isDirty = true;
+            AfterChartEdited("已对选区（" + rows + " × " + cols + " = " + (rows * cols) + " 格）批量应用「" + ToolNames[_tool] + "」笔刷。选区保留，可继续换笔刷批量应用；Esc 取消。", ToolColors[_tool]);
         }
 
         /// <summary>v16: with the pad brush, left-clicking an existing pad selects it for individual airtime editing.</summary>
@@ -1580,7 +1620,7 @@ namespace LumenLeap
 
         private void ApplyToolAt(int row, int lane)
         {
-            PushUndo();
+            if (!_batchApplyingTool) PushUndo();
             // All 11 lanes are visible/editable. Painting in an outer lane automatically enables it
             // (default charts keep only the middle five lanes active).
             if (_tool != 3 && (lane < _chart.LaneMin || lane > _chart.LaneMax)) EnsureLaneActive(lane);
@@ -1637,6 +1677,8 @@ namespace LumenLeap
             else if (_tool == 5) // solid
             {
                 EnsureTileSolid(row, lane);
+                ClearSlideAt(row, lane);
+                SetFx(row, lane, 'S');
                 msg = "已把第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 设为实心砖。";
                 msgCol = Palette.Cyan;
             }
@@ -1646,6 +1688,7 @@ namespace LumenLeap
                 SetFx(row, lane, 'S');
                 RemoveNotesInCell(row, lane);
                 RemovePadAt(row, lane);
+                ClearSlideAt(row, lane);
                 msg = "已把第 " + beat.ToString("0.0") + " 拍 / 轨道 " + (lane + 1) + " 设为虚空（并清除了该格光块/跳板）。";
                 msgCol = Palette.Muted;
             }
@@ -1693,7 +1736,7 @@ namespace LumenLeap
                     " 拍（" + (r1 - row + 1) + " 格）；按住" + (color == 0 ? "左" : "右") + "键并留在本列，松手或移开会 MISS。";
             }
             _isDirty = true;
-            AfterChartEdited(msg, msgCol);
+            if (!_batchApplyingTool) AfterChartEdited(msg, msgCol);
         }
 
         private bool EnsureTileSolid(int row, int lane)
@@ -2435,6 +2478,24 @@ namespace LumenLeap
         }
 
         public void DevDeleteSelectionForQA() { DeleteSelectedCells(); }
+
+        public string DevRegionStats(int r0, int r1, int l0, int l1)
+        {
+            int present = 0, gap = 0, drop = 0, fly = 0, slide = 0;
+            r0 = Mathf.Clamp(r0, 0, _chart.RowCount - 1); r1 = Mathf.Clamp(r1, 0, _chart.RowCount - 1);
+            l0 = Mathf.Clamp(l0, 0, EditorLaneCount - 1); l1 = Mathf.Clamp(l1, 0, EditorLaneCount - 1);
+            for (int r = r0; r <= r1; r++)
+                for (int l = l0; l <= l1; l++)
+                {
+                    if (_chart.HasTile(r, l)) present++; else gap++;
+                    char f = _chart.FxAt(r)[l];
+                    if (f == 'D') drop++; else if (f == 'U') fly++; else if (f == 'X') slide++;
+                }
+            return "present=" + present + " gap=" + gap + " D=" + drop + " U=" + fly + " X=" + slide +
+                   " notes=" + (_chart.notes != null ? _chart.notes.Length : 0) +
+                   " pads=" + (_chart.pads != null ? _chart.pads.Length : 0) +
+                   " holds=" + (_chart.holds != null ? _chart.holds.Length : 0);
+        }
 
         public string DevSlideProbe()
         {

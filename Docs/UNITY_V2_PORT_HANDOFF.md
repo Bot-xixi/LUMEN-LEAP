@@ -368,6 +368,10 @@
 
 - EditorGridInput IBeginDrag/IDrag/IEndDrag → EditorDragBegin/Update/End in controller; gold selection rect overlay; selection state rows/lane bounds, cleared on load/undo/preview/Esc; Delete/Backspace and right-click inside selection batch clear (single undo); click guards both drag-active and drag-end frame. QA v29 log selection 7x3=21 cells, injected clicks suppressed, right-click batch deleted 1 note (56→55) undo1; screenshots unity_v29_dragselect; selftest83/83.
 
+## 追加改动 30（v30 · 选区批量应用笔刷）
+
+- EditorClick left inside selection → ApplyToolToSelection; ApplyToolAt guarded by `_batchApplyingTool` so batch uses one PushUndo and one AfterChartEdited; pre-clear pads/slides/holds; eraser→DeleteSelectedCells. Selection persists after apply/delete for chaining brushes. Tool5 always resets fx S (+ClearSlideAt), tool6 ClearSlideAt. QA v30: blue notes 55→65 on 10 cells undo2; void region10→0gap6 notes59 undo3; solid same selection present6 undo4; screenshots unity_v30_batchapply; selftest83/83 errors0 warnings4.
+
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
    超过 1+1/3 列宽拒绝；错色 `V2Demote` 降一级）；`RegisterJudgement` 统一计分（BAD 入 `_bad`、combo=0、acc=0 权重）；
    `ComputeV2Score = round(50000*maxCombo/total + 950000*acc)`，上限 1,000,000；HUD 每次判定重算。

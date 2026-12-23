@@ -861,6 +861,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - EditorClick guards `_dragSelecting || Time.frameCount==_suppressGridClickFrame`; left click clears selection before normal single-cell action; right-click inside selection calls DeleteSelectedCells (new: one PushUndo loops selected cells calling RemoveNotesInCell/RemovePadAt/ClearSlideAt/RemoveHoldsCoveringCell → AfterChartEdited; no changes→PopUndoIfUnchanged). Delete/Backspace also calls it. Esc clears selection instead of back-to-menu when selection exists. Status announces R×C count/range and actions.
 - QA v29: selectionBefore has=False notes56; DevDragSelectForQA(100,3→106,5, simulateReleaseClick) => dragSelect=True has=True rows100..106 lanes4..6 count21 rect344.7,-60 268.7x724 notes56; simulated both click orderings suppressed. Real EditorClick(103,4,Right) → afterDelete has=False notes55 undo1. Screenshot rangeqa_08_drag_selection.png shows gold rectangle around 21 cells. selftest83/83 errors0 warnings4.
 
+### 8.36 反馈追加 30：选区可批量应用任意笔刷（v30）
+
+- EditorClick: if selection exists & left click inside → ApplyToolToSelection; outside→ClearCellSelection+normal single edit. Right-click unchanged (inside→DeleteSelectedCells).
+- ApplyToolAt adds `_batchApplyingTool` skip per-cell PushUndo/After; ApplyToolToSelection does one PushUndo, pre-clears conflicting pads/tool11 slides/holds in selected cells, loops ApplyToolAt, then one AfterChartEdited. Eraser uses DeleteSelectedCells. Selection now persists after batch delete/apply (v29 cleared) so brushes can chain; status tells user. Tool5 now always SetFx S & ClearSlideAt; tool6 also ClearSlideAt.
+- QA v30: after v29 delete notes56→55 undo1 selection stays; Tool0 select5x2=10 & left-click inside → notes55→65 undo2 hasTrue count10; Tool6 select3x2=6 & click → region present10→0 gap0→6 notes65→59 undo3 hasTrue; Tool5 same selection → present0→6 gap6→0 undo4 hasTrue. Screenshots unity_v30_batchapply 10/11/12; selftest83/83 errors0 warnings4.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

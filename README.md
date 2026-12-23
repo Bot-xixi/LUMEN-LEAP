@@ -247,6 +247,24 @@
 
 ---
 
+## v30 制谱器：框选后可用任意笔刷一起批量编辑（音符/虚空/掉砖/跳板/长条等）
+
+- **选中后可编辑**：框选后，保持选区，右键「笔刷」里选一个笔刷（蓝/红块、双色和弦、擦除、跳板、实心砖、虚空、掉落砖、飞天砖、长条、平移砖），
+  再**左键点选区内任意一格** → `ApplyToolToSelection()` 对矩形内每个格子执行一次该笔刷效果；点选区外则取消选区并照常单格编辑。
+  （之前 v29 是左键清除选区，现在改为选区内批量应用；选区在应用/批量清除后**保留**，可继续换笔刷连续操作。）
+- 实现：`ApplyToolAt` 增加 `_batchApplyingTool` 分支（批量时不逐格 PushUndo/AfterChartEdited）；`ApplyToolToSelection` 一次 `PushUndo` 后逐格调用它，结束后只做一次
+  `AfterChartEdited`（一次 `Ctrl+Z` 整体撤销）。为了不让逐行循环把刚加的长条/跳板/平移砖又擦掉，先对选区预清除同类旧物件；
+  跳板/平移砖/长条默认各格放 1 个（长条每个选中格默认 1 拍）。擦除笔刷仍走 `DeleteSelectedCells` 批量清除。
+  同时修正实心砖在掉落/飞天/平移砖上不复位效果的问题：tool5 现在 `EnsureTileSolid + ClearSlideAt + SetFx('S')`；虚空也会清除该格遗留的平移砖配置。
+- QA `Logs/player_v30_rangeqa.log`：先框选 7×3=21 格 → 右键选区 → notes 56→55，undo=1，选区仍保留；
+  选蓝块笔刷，框选 5×2=10 格，左键点选区内 → `notes 55→65, undo=2, selection has=True, count=10`；
+  再选虚空笔刷，框选 3×2=6 格，左键选区 → `region present=10→0 gap=0→6, notes 65→59, undo=3`，选区保留；
+  同一 6 格选区立刻换「实心砖」再点选区 → `present=0→6 gap=6→0, undo=4`，证明选区不用重拉、可连续换笔刷批量编辑。
+- 截图：`Screenshots/unity_v30_batchapply/rangeqa_10_batch_apply_notes.png`（批量蓝光块）、`rangeqa_11_batch_apply_void.png`（批量虚空）、`rangeqa_12_batch_apply_solid.png`。
+  `SelfTest PASS 83/83`，构建 errors=0 warnings=4。
+
+---
+
 ## v29 制谱器：鼠标左键拖动框选多个砖格；可批量清除
 
 - **拖动框选**：在网格某格按下左键并拖到另一格 → 进入矩形框选（金色半透明蒙层 + 金框），覆盖起点格到当前格的连续行×列；
