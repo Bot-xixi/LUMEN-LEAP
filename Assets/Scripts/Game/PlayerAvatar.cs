@@ -45,6 +45,7 @@ namespace LumenLeap
         private SpriteRenderer _body;
         private DeepFish3DModel _model3d;
         private bool _logged3DBounds;
+        private bool _loggedHandAttach;
         private SpriteRenderer _bladeL, _bladeR;
         private SpriteRenderer _glowL, _glowR;
         private SpriteRenderer _slashArcL, _slashArcR;
@@ -407,6 +408,72 @@ namespace LumenLeap
                 _shadow.transform.localScale = new Vector3(Mathf.Lerp(0.6f, 1.15f, f), Mathf.Lerp(0.22f, 0.46f, f), 1f);
                 _shadow.transform.localPosition = new Vector3((transform.parent != null ? transform.parent.localPosition.x : 0f), 0.035f, 0f);
             }
+        }
+
+        /// <summary>
+        /// v35: the right/left blade sprites are children of the avatar root so they stay on the gameplay sorting layer.
+        /// After the legacy bone animation evaluates (Update → Animation → LateUpdate), move each blade's bottom grip
+        /// onto the matching DeepFish3D hand bone's world position (converted back into avatar-root space).
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (_model3d == null || !_model3d.Ready || _model3d.HandLeft == null || _model3d.HandRight == null) return;
+            // FrontShowcase turns the model 180° around Y, which swaps anatomical left/right on screen. Keep the
+            // established blue-blade-on-screen-left / red-on-screen-right layout by swapping the hand targets there.
+            Transform blueHand = FrontShowcase ? _model3d.HandRight : _model3d.HandLeft;
+            Transform redHand = FrontShowcase ? _model3d.HandLeft : _model3d.HandRight;
+            // The 3D avatar now writes depth. Keep the blade sprites on the same screen projection as the hand but a
+            // little closer to the camera, so the grip stays in the palm and the blade is not hidden by the model.
+            Vector3 leftLocal = transform.InverseTransformPoint(blueHand.position);
+            Vector3 rightLocal = transform.InverseTransformPoint(redHand.position);
+            float leftScaled = 1f, rightScaled = 1f;
+            if (_bladeL != null)
+            {
+                _bladeL.transform.position = blueHand.position;
+                leftScaled = PushBladeInFront(_bladeL.transform);
+                _bladeL.transform.localScale *= leftScaled;
+                leftLocal = _bladeL.transform.localPosition;
+            }
+            if (_bladeR != null)
+            {
+                _bladeR.transform.position = redHand.position;
+                rightScaled = PushBladeInFront(_bladeR.transform);
+                _bladeR.transform.localScale *= rightScaled;
+                rightLocal = _bladeR.transform.localPosition;
+            }
+            // Slash arcs are world-space sprites too; put them a little in front of the 3D mesh for the same reason.
+            if (_slashArcL != null && _slashArcL.gameObject.activeSelf)
+            {
+                float sk = PushBladeInFront(_slashArcL.transform);
+                _slashArcL.transform.localScale *= sk;
+            }
+            if (_slashArcR != null && _slashArcR.gameObject.activeSelf)
+            {
+                float sk = PushBladeInFront(_slashArcR.transform);
+                _slashArcR.transform.localScale *= sk;
+            }
+            if (!_loggedHandAttach)
+            {
+                _loggedHandAttach = true;
+                Debug.Log("[LumenLeap] v35 handAttach blueBone=" + blueHand.name + " blueBladeLocal=" + leftLocal.x.ToString("0.000") + "," + leftLocal.y.ToString("0.000") +
+                          " redBone=" + redHand.name + " redBladeLocal=" + rightLocal.x.ToString("0.000") + "," + rightLocal.y.ToString("0.000") +
+                          " depthScale=" + leftScaled.ToString("0.00") + "/" + rightScaled.ToString("0.00") + " " + _model3d.DevHandsProbe());
+            }
+        }
+
+        /// <summary>Move a sprite along the camera ray to the same screen point but nearer; return its perspective size compensation.</summary>
+        private float PushBladeInFront(Transform sprite)
+        {
+            var app = GameApp.Instance;
+            Camera cam = app != null ? app.MainCamera : Camera.main;
+            if (cam == null) return 1f;
+            Vector3 camPos = cam.transform.position;
+            Vector3 ray = sprite.position - camPos;
+            float dist = ray.magnitude;
+            if (dist < 0.2f) return 1f;
+            float k = Mathf.Clamp((dist - 1.45f) / dist, 0.5f, 1f);
+            sprite.localPosition = transform.InverseTransformPoint(camPos + ray * k);
+            return k;
         }
     }
 }

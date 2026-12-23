@@ -286,14 +286,24 @@ namespace LumenLeap
         {
             if (_judgeText == null || _judgeRt == null) return "null";
             return "word=" + _judgeText.text + " subLabel=" + (_judgeRt.Find("Points") != null) +
-                   " wordY=" + _judgeText.rectTransform.anchoredPosition.y.ToString("0.0") + " rgb=" +
+                   " wordY=" + _judgeText.rectTransform.anchoredPosition.y.ToString("0.0") + " visible=" + (_judgeT < 0.56f) + " rgb=" +
                    Mathf.RoundToInt(_judgeText.color.r * 255f) + "," + Mathf.RoundToInt(_judgeText.color.g * 255f) + "," + Mathf.RoundToInt(_judgeText.color.b * 255f);
         }
 
-        /// <summary>Shown when a HOLD starts (the actual judgement is deferred to the tail).</summary>
+        /// <summary>v35: HOLD start no longer prints a big HOLD word; clears the previous popup instead (tail still shows its verdict).</summary>
         public void ShowHold()
         {
-            ApplyJudgementWord("HOLD", Palette.Cyan, 68);
+            ClearJudgement();
+        }
+
+        public void ClearJudgement()
+        {
+            _judgeT = 9f;
+            if (_judgeRt != null)
+            {
+                var jg = _judgeRt.GetComponent<CanvasGroup>();
+                if (jg != null) jg.alpha = 0f;
+            }
         }
 
         public void ShowCountdown(string label)

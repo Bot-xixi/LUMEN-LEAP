@@ -890,6 +890,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Note subdivisions: NoteDivisions per two beats N=4..48 default16; NoteStep=2/N; rows auto-zoom 88 (16) /104 (24); subgrid lines; hover snapped to slot; NoteBeatAtLocal snap; ApplyToolAt exactBeat; RemoveNotesAtBeat; HandleHoldClick uses precise beat and slot length; drag select disabled when N>4. QA log: initial zoom4 rowH88 noteDiv16 notes56, after 3 sub-clicks notes60 smallestNoteGap0.125; set24 zoom5 rowH104 step0.08333 notes62 smallestNoteGap0.08333.
 - Runtime probes from v34qa: flyin hidden at beat.956, visible pos0,4.92,19.74 at1.957, 0,3.68,16.02 at3.004; move base z4.98 pos5.36 at1.957 pos8.74 at3.004; active true. Editor screenshots v34_01..12; selftest83/83; v22 QA passes; build errors0 warnings4 size153.5MB.
 
+### 8.41 反馈追加 35：3D 光剑跟手骨握持 + HOLD 不弹 HOLD（v35）
+
+- DeepFish3DModel caches HandLeft=hand_l/HandRight=hand_r after instantiate. PlayerAvatar.LateUpdate (after legacy Animation evaluates) places BladeBlue/BladeRed bottom pivot at matching hand bone world position, converted via root.InverseTransformPoint. FrontShowcase swaps targets (blue→hand_r/red→hand_l) so screen-left blue/right red stays as before; gameplay uses blue→hand_l/red→hand_r. 
+- Depth fix: glTF model writes depth, so rays to hand bone are moved 1.45 world toward camera (same screen point) and blade localScale *= (dist-1.45)/dist; draws fully in front (not hidden by hair/dress). SlashArc sprites pushed front similarly; trail/glow inherit blade depth. QA log shows handAttach with correct bones both modes; swing screenshots show blue slash visible.
+- HudUi.ShowHold now calls ClearJudgement (judgeT=9, alpha=0) instead of ApplyJudgementWord("HOLD"); tail judgement still shown. DevJudgementProbe includes visible; judgeQA hold row: word=BAD visible=False; prior misses/perfect etc visible=True. selftest83/83, errors0 warnings4, v35 deepfishqa/swings logs and screenshots.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

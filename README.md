@@ -247,6 +247,27 @@
 
 ---
 
+## v35 光剑真正握到 3D 手上；HOLD 开始不再弹「HOLD」
+
+- **原因**：v33 把主角换成 3D 后只换了身体，`BladeBlue/BladeRed` 仍是原来那套写死的 2D 手部偏移，
+  没有读取模型骨骼；而且 3D 角色会写深度，原 z=0 的笔刷反而被头发/衣服挡住。v35 两处都修了：
+  - `DeepFish3DModel` 加载后缓存 `hand_l` / `hand_r` 骨骼；`PlayerAvatar.LateUpdate` 在骨骼动画求值之后
+    把两把剑的剑柄底部放到手骨的世界位置，再换回角色根空间。因此待机、挥手、跳跃时剑会跟着手骨移动。
+  - 主菜单 `FrontShowcase` 把模型 Y 转 180°，屏幕左右是反的，因此菜单里蓝刃用 `hand_r`、红刃用 `hand_l`，
+    保持原来的**蓝刃在屏幕左、红刃在屏幕右**；游戏内背影不交换（蓝→hand_l、红→hand_r）。
+  - 模型 shader 写深度，所以光剑/光晕/拖尾不能再躺在 z=0。`PushBladeInFront` 沿相机射线把手骨投影点向相机推近
+    1.45 世界单位（屏幕坐标不变，深度一定在 3D 模型前），并按 `(dist-1.45)/dist` 缩小世界缩放做透视补偿；
+    挥砍用的 `SlashArcBlue/Red` 弧光同样推到模型前方。剑柄/光核/Glow/Trail 都跟手骨。
+- **HOLD**：`HudUi.ShowHold()` 不再写 `HOLD` 大字，改为调用 `ClearJudgement()` 把上一枚判定弹字清掉
+  （`_judgeT=9`、CanvasGroup alpha=0）。HOLD 尾判仍照常显示 PERFECT/GREAT/…；`ShowJudgement`、颜色、单行居中不变。
+- **QA** `Logs/player_v35_deepfishqa.log`：`DeepFish3D ready ... handL=True handR=True`；主菜单
+  `blueBone=hand_r redBone=hand_l`，游戏内 `blueBone=hand_l redBone=hand_r`；`Logs/player_v35_swings.log` 挥砍截图正常。
+  `Logs/player_v35_judgeqa.log`：HOLD 后 `word=BAD visible=False`（无 HOLD 文字）；`SelfTest PASS 83/83`，构建 errors=0 warnings=4。
+  截图 `Screenshots/unity_v35_handattach/deepfishqa_01_menu.png`、`crop_menu_hands.png`、`deepfishqa_05_gameplay_run.png`、
+  `crop_game_hands.png`、`unity_v35_swings/avatar_swing_blue_a.png`。
+
+---
+
 ## v34 制谱器：分开「设置地砖 / 设置音符」，地砖动效 + 任意等分音符落点
 
 - **右侧顶部两个模式**：`◈ 设置地砖` / `♪ 设置音符`。地砖模式只显示 **■ 地砖 / □ 虚空 / ▲ 跳板** 三个笔刷；

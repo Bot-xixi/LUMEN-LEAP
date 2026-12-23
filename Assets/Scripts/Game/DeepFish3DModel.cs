@@ -14,6 +14,8 @@ namespace LumenLeap
         public bool Ready;
         public bool Failed;
         public string Info = "";
+        public Transform HandLeft { get; private set; }
+        public Transform HandRight { get; private set; }
         private GltfImport _gltf;
         private Animation _anim;
         private string _clip = "";
@@ -42,6 +44,11 @@ namespace LumenLeap
                 bool inst = await _gltf.InstantiateMainSceneAsync(instantiator);
                 if (!inst) { Failed = true; Info = "instantiate=false"; Debug.LogWarning("[LumenLeap] DeepFish3D instantiate failed"); return; }
                 _anim = instantiator.SceneInstance.LegacyAnimation;
+                foreach (var t in GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "hand_l") HandLeft = t;
+                    else if (t.name == "hand_r") HandRight = t;
+                }
                 // glTFast material generation needs its built-in shaders which are stripped from the player build.
                 // Remap to our own unlit shader with the CC0 textures extracted from the same GLB.
                 await System.Threading.Tasks.Task.Yield();
@@ -50,7 +57,8 @@ namespace LumenLeap
                 transform.localPosition = new Vector3(0f, BackLocalY, 0f);
                 transform.localRotation = Quaternion.identity;
                 Ready = true;
-                Info = "load=True inst=True anim=" + (_anim != null) + " mats=" + replaced;
+                Info = "load=True inst=True anim=" + (_anim != null) + " mats=" + replaced +
+                       " handL=" + (HandLeft != null) + " handR=" + (HandRight != null);
                 if (_anim != null) { _anim.Play("idle"); _clip = "idle"; }
                 Debug.Log("[LumenLeap] DeepFish3D ready " + Info);
             }
@@ -131,6 +139,14 @@ namespace LumenLeap
                 var st = _anim[_clip];
                 if (st != null) st.speed = animSpeed;
             }
+        }
+
+        /// <summary>Dev-QA: world-space hand-bone positions for checking that the blades are attached to the model hands.</summary>
+        public string DevHandsProbe()
+        {
+            if (HandLeft == null || HandRight == null) return "missing hand bones";
+            return "L=" + HandLeft.position.x.ToString("0.000") + "," + HandLeft.position.y.ToString("0.000") + "," + HandLeft.position.z.ToString("0.000") +
+                   " R=" + HandRight.position.x.ToString("0.000") + "," + HandRight.position.y.ToString("0.000") + "," + HandRight.position.z.ToString("0.000");
         }
     }
 }
