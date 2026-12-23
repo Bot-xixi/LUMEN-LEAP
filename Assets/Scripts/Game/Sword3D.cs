@@ -120,9 +120,10 @@ namespace LumenLeap
         private static Mesh BuildBladeMesh()
         {
             // Tapered diamond-section prism: real 3D thickness with a bright camera-facing ridge and dark facets.
-            float[] ys = { 0.14f, 0.28f, 0.82f, 1.55f, 2.02f, 2.25f };
-            float[] ws = { 0.070f, 0.128f, 0.150f, 0.145f, 0.110f, 0.012f };
-            float[] ds = { 0.042f, 0.072f, 0.086f, 0.082f, 0.060f, 0.008f };
+            // v37: constant-width lightsaber silhouette; only the emitter shoulder and the tiny rounded tip taper.
+            float[] ys = { 0.14f, 0.28f, 0.82f, 1.55f, 2.08f, 2.25f };
+            float[] ws = { 0.075f, 0.125f, 0.125f, 0.125f, 0.125f, 0.018f };
+            float[] ds = { 0.050f, 0.075f, 0.075f, 0.075f, 0.075f, 0.010f };
             var verts = new List<Vector3>();
             for (int i = 0; i < ys.Length; i++)
             {

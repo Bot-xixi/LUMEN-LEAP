@@ -1110,6 +1110,8 @@ namespace LumenLeap
                 {
                     _holdNextSlash = _stageTime + 0.19f;
                     _avatar.TriggerHand(_holdSide);
+                    // v37: a HOLD should keep emitting the same shatter shards as a tap note while it is being cut.
+                    _fx.SpawnShatter(HoldShatterPos(hv), hv.data.color, _holdKind);
                 }
             }
 
@@ -1380,6 +1382,15 @@ namespace LumenLeap
             _holdEndBeat = nv.data.beat + nv.hold.lengthBeats;
             _holdNextSlash = _stageTime + 0.19f;
             if (_app.Hud != null) _app.Hud.ShowHold();
+            _fx.SpawnShatter(new Vector3(LaneCenterX(nv.data.lane), nv.data.height, Chart.ZOfBeat(nv.data.beat) * _runMul), nv.data.color, _holdKind);
+        }
+
+        /// <summary>v37: shards should come from the part of the ribbon currently being held (between head and tail).</summary>
+        private Vector3 HoldShatterPos(NoteView nv)
+        {
+            float endBeat = nv.data.beat + Mathf.Max(0.25f, nv.hold != null ? nv.hold.lengthBeats : 1f);
+            float beat = Mathf.Clamp(_beat, nv.data.beat, endBeat);
+            return new Vector3(LaneCenterX(nv.data.lane), nv.data.height, Chart.ZOfBeat(beat) * _runMul);
         }
 
         private void FailHold()
@@ -1538,6 +1549,12 @@ namespace LumenLeap
 
         /// <summary>Dev-QA v34: sample a tile's runtime transform after a custom tile effect is applied.</summary>
         public string DevV36AvatarProbe() { return _avatar != null ? _avatar.DevV36Probe() : "no-avatar"; }
+        public bool DevV37Holding => _holdNote != null;
+        public string DevV37HoldProbe()
+        {
+            return "beat=" + _beat.ToString("0.000") + " holding=" + (_holdNote != null) +
+                   " shards=" + (_fx != null ? _fx.ActiveShardCount : -1);
+        }
 
         public string DevV34TileProbe(int row, int lane)
         {

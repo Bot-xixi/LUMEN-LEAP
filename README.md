@@ -247,6 +247,27 @@
 
 ---
 
+## v37 修正光剑贴手/等宽与可见性；HOLD 持续碎裂粒子
+
+- **不再穿透人物**：v36 为了让玩家看见，沿相机射线把 3D 剑沿深度前移了 1.45 世界单位并缩放补偿，结果剑柄从头发上穿出来。
+  v37 删除这个前移：`PlayerAvatar.UpdateSword3D` 把剑根直接放到 `hand_l`/`hand_r` 的**真实 3D 手骨位置**，
+  深度与人物共用同一套透视 / 遮挡；头发挡住的部分自然被遮住，剑身从手掌处向外伸出。
+- **手露出来**：后视角长头发会遮住手，所以奔跑姿态把两只手臂绕角色前向轴外展 55°（左 -55°、右 +55°），
+  手和剑格/握柄从头发轮廓外露出来；奔跑的大腿/膝盖/脚掌/反向摆臂/前倾仍保留。副产物是挥砍的剑身从手心处清楚可见。
+- **等宽剑身**：`Sword3D.BuildBladeMesh` 改成等宽棱柱：y0.14→2.08 段宽度恒为 0.125（深度 0.075），
+  只在插入剑格处做 0.075→0.125 的肩部过渡、靠末端 2.08→2.25 收一个小尖头；不再中间胖、上面一路变窄。
+- **挥砍不再藏进头发**：仍为 0.30s 三段式，但后视角改为**向本侧外下方**挥砍：蓝刃 +32° 静止 → +70° 后摆（收力）→ +128° 外下劈 →
+  回到持剑位；红刃镜像 -32°→-70°→-128°。挥扫时 22° 前倾与 TrailRenderer 拖尾保留。
+- **HOLD 持续碎裂粒子**：`RunnerGame.StartHold` 起手添加一次同款 `SpawnShatter`（9 片），维持 HOLD 时每 0.19 秒的挥砍 tick
+  也调用 `_fx.SpawnShatter(HoldShatterPos(hv), ...)`；位置沿长条从 `nv.data.beat` 到 `beat+lengthBeats` 随当前拍推进。
+  和单点音符一样使用 9 片 `spark` 旋转/速度/重力/淡出；只在按住且未失败时持续，完成尾判时保留原来尾端碎裂。
+  QA `player_v37_holdqa.log`：holdStart shards=9 → 每 0.11s 采样 9/18/17/21/23/18/22，holdDone shards=29；全程 holding=True 期间粒子数>0。
+- **QA** `Logs/player_v37_deepfishqa.log`、`swings.log`、`holdqa.log`；截图 `Screenshots/unity_v37_3d`（`run_cycle_sheet.png`）、
+  `Screenshots/unity_v37_swings/slash_sequence_sheet.png`、`Screenshots/unity_v37_hold`。`SelfTest PASS 83/83`，
+  构建 errors=0 warnings=4、size=153.5MB。封面仍是 2D、谱面内仍是纯 3D（v36 的分工不变）。
+
+---
+
 ## v36 3D 光剑本体 + 挥砍动画；程序奔跑循环；封面 2D / 谱面全程 3D
 
 - **3D 光剑**：原来贴在手上的仍是 2D 精灵。现在新增 `Sword3D.cs` 和 `Resources/Shaders/Blade3D.shader`，

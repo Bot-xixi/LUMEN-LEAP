@@ -904,6 +904,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Loading/skin split: GameApp.Start calls Prewarm shared GltfImport once; DeepFish3DModel instances reuse it (await InstantiateMainSceneAsync; sync .Result deadlocked and was removed). PlayerAvatar Awake creates model; Start skips when owner.FrontShowcase (cover 2D); gameplay Update sets body.enabled=false and hides legacy 2D blade/arcs from first frame. QA firstFrame body2D=False modelReady=False sword=False → firstRun .12s body2D=False modelReady=True sword=True. Menu screenshot still old 2D.
 - QA logs player_v36_deepfishqa.log/swings.log; screenshots unity_v36_3d/unity_v36_swings/unity_v36_v22 incl sheets; selftest83/83 errors0 warnings4 size153.5MB.
 
+### 8.43 反馈追加 37：3D 光剑不再穿透/等宽/看得见手；HOLD 持续碎裂（v37）
+
+- Removed camera-ray push from PlayerAvatar.UpdateSword3D (v36 moved sword 1.45 world toward camera + scale compensation, which pierced hair/body). Now blade root = actual hand_l/hand_r world point via root.InverseTransformPoint; no depth hack. To expose hands in rear view, ApplyProceduralPose now abducts arms around transform.forward: left -55°, right +55° while running (in addition to prior X swing ±34, thigh/knee/foot/spine). Manual adaptive sign experiment caused asymmetric visibility and was reverted to fixed signs.
+- Sword3D.BuildBladeMesh constant-width silhouette: ys .14,.28,.82,1.55,2.08,2.25; ws .075,.125,.125,.125,.125,.018; ds .05,.075,.075,.075,.075,.01. Only emitter shoulder/tip taper. Slash angle: outward/ downward on own side: rest±32 → wind±70 → target±128, pitch22*drive and trail unchanged; old inward path crossed behind hair. QA swings: blue rot61.5→105.2→131.4 trail true at mid frames.
+- HOLD continuous shatter: StartHold spawns one Shatter (9 shards); maintenance tick every .19s now calls _fx.SpawnShatter(HoldShatterPos(hv)) at clamped current beat on ribbon; same FxManager.SpawnShatter as tap. New v37qa: holdStart at beat1.001 shards9; ticks .11s apart: 9,18,17,21,23,18,22; holdDone beat3.004 shards29, holding true throughout. FxManager.ActiveShardCount added for QA. Screenshots unity_v37_hold.
+- QA: player_v37_deepfishqa/swings/holdqa logs; screenshots unity_v37_3d/unity_v37_swings/unity_v37_hold; selftest83/83 errors0 warnings4 size153.5MB. 2D cover/3D gameplay split still holds.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

@@ -487,37 +487,23 @@ namespace LumenLeap
             if (atk >= 0f)
             {
                 float u = Mathf.Clamp01(atk / AttackDuration);
-                float wind = rest + sign * 35f;
-                float target = -sign * 66f;
+                // v37: sweep outward/down on its own side (left blade +32°→+128°, red mirrored). The old inward
+                // target crossed behind the hair and vanished; this path keeps the slash visible beside the body.
+                float wind = rest + sign * 38f;
+                float target = sign * 128f;
                 if (u < 0.16f) angle = Mathf.Lerp(rest, wind, Mathf.SmoothStep(0f, 1f, u / 0.16f));
                 else if (u < 0.56f) angle = Mathf.Lerp(wind, target, Mathf.SmoothStep(0f, 1f, (u - 0.16f) / 0.40f));
-                else if (u < 0.70f) angle = target - sign * 5f * Mathf.Sin(Mathf.Clamp01((u - 0.56f) / 0.14f) * Mathf.PI);
+                else if (u < 0.70f) angle = target + sign * 5f * Mathf.Sin(Mathf.Clamp01((u - 0.56f) / 0.14f) * Mathf.PI);
                 else angle = Mathf.Lerp(target, rest, Mathf.SmoothStep(0f, 1f, (u - 0.70f) / 0.30f));
                 drive = Mathf.Sin(Mathf.Clamp01((u - 0.08f) / 0.62f) * Mathf.PI);
                 slashTrail = u > 0.12f && u < 0.80f;
             }
-            // The 3D sword stays a true 3D mesh with 3D thickness/rotation, but its grip is moved along the camera
-            // ray from the hand bone to the same screen point slightly in front of the depth-writing avatar.
-            Vector3 handWorld = hand.position;
-            float depthScale = 1f;
-            var app = GameApp.Instance;
-            Camera cam = app != null ? app.MainCamera : Camera.main;
-            if (cam != null)
-            {
-                Vector3 camPos = cam.transform.position;
-                Vector3 ray = handWorld - camPos;
-                float dist = ray.magnitude;
-                if (dist > 0.2f)
-                {
-                    depthScale = Mathf.Clamp((dist - 1.45f) / dist, 0.5f, 1f);
-                    handWorld = camPos + ray * depthScale;
-                }
-            }
-            Vector3 local = transform.InverseTransformPoint(handWorld);
-            local.z += 0.20f * drive; // small forward step in the avatar's local space (+Z is forward / away from chase camera)
+            // v37: keep the hilt exactly on the hand bone's actual 3D position. Do not camera-ray-push it through the
+            // hair/body: the 3D blade naturally shares the avatar depth, so parts behind the hair are occluded instead.
+            Vector3 local = transform.InverseTransformPoint(hand.position);
             sword.transform.localPosition = local;
             sword.transform.localRotation = Quaternion.Euler(22f * drive, 0f, angle);
-            sword.transform.localScale = Vector3.one * ((1f + 0.09f * drive) * depthScale);
+            sword.transform.localScale = Vector3.one * (1f + 0.09f * drive);
             sword.SetEnergy(drive);
             sword.SetTrail(slashTrail);
         }

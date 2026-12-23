@@ -44,6 +44,7 @@ namespace LumenLeap
         }
         private readonly List<Shard> _shardPool = new List<Shard>();
         private readonly List<Shard> _activeShards = new List<Shard>();
+        public int ActiveShardCount => _activeShards.Count;
         private Transform _shardRoot;
         private Transform _root;
         private int _seed = 7;

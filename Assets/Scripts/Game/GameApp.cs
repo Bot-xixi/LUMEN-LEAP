@@ -59,6 +59,7 @@ namespace LumenLeap
         private string _devJudgeQADir;
         private string _devDeepFishQADir;
         private string _devV34QADir;
+        private string _devV37QADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -132,6 +133,7 @@ namespace LumenLeap
             DeepFish3DModel.Prewarm(); // shared GLB import; gameplay instantiates it synchronously without a 2D flash
             if (!string.IsNullOrEmpty(_devDeepFishQADir)) { EnterMenu(); StartCoroutine(DeepFishPlayQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV34QADir)) { EnterMenu(); StartCoroutine(V34QARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
             Directory.CreateDirectory(SaveSystem.CustomAssetsDir); // visible local store for imported audio / cover files
@@ -179,6 +181,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--judgeqa=")) { _devJudgeQADir = a.Substring("--judgeqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--deepfishqa=")) { _devDeepFishQADir = a.Substring("--deepfishqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v34qa=")) { _devV34QADir = a.Substring("--v34qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v37qa=")) { _devV37QADir = a.Substring("--v37qa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -1466,6 +1469,32 @@ namespace LumenLeap
             f.text = value;
             f.onEndEdit.Invoke(value);
             return true;
+        }
+
+        /// <summary>--v37qa=&lt;dir&gt;: verify a real autoplay HOLD keeps emitting shatter shards (and capture the 3D sword).</summary>
+        private IEnumerator V37QARoutine()
+        {
+            Directory.CreateDirectory(_devV37QADir);
+            _devShotsDir = _devV37QADir;
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            StartGame(SaveSystem.GetChart("lumen-leap-low").Clone(), true, 0f, true);
+            float waited = 0f;
+            while (Runner != null && !Runner.DevV37Holding && waited < 3f) { waited += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v37 holdStart waited=" + waited.ToString("0.000") + " " + (Runner != null ? Runner.DevV37HoldProbe() : "no-runner"));
+            yield return Capture("v37_hold_01_start");
+            for (int i = 0; i < 7; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.11f);
+                Debug.Log("[LumenLeap] v37 holdTick " + i + " " + (Runner != null ? Runner.DevV37HoldProbe() : "no-runner"));
+                if (i == 1 || i == 3 || i == 5) yield return Capture("v37_hold_0" + (i + 2) + "_particles");
+            }
+            float total = 0f;
+            while (Runner != null && Runner.DevV37Holding && total < 2f) { total += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v37 holdDone total=" + total.ToString("0.000") + " " + (Runner != null ? Runner.DevV37HoldProbe() : "no-runner"));
+            Debug.Log("[LumenLeap] v37qa complete state=" + State + " runner=" + (Runner != null) + " avatar=" + (Runner != null ? Runner.DevV36AvatarProbe() : "no-runner"));
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
         }
 
         /// <summary>--v34qa=&lt;dir&gt;: exercise the tile/note modes, sub-beat note slots, tile FX panel and one runtime autoplay.</summary>

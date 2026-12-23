@@ -241,8 +241,19 @@ namespace LumenLeap
             if (_footL != null) { _footL.localRotation = _footLRest; _footL.rotation = Quaternion.AngleAxis(-(thighL + kneeL) * 0.42f, axis) * _footL.rotation; }
             if (_footR != null) { _footR.localRotation = _footRRest; _footR.rotation = Quaternion.AngleAxis(-(thighR + kneeR) * 0.42f, axis) * _footR.rotation; }
             // The idle clip has already authored the arms this frame; add a counter-swing on top in world space.
-            if (_armL != null) _armL.rotation = Quaternion.AngleAxis(-s * 34f, axis) * _armL.rotation;
-            if (_armR != null) _armR.rotation = Quaternion.AngleAxis(s * 34f, axis) * _armR.rotation;
+            // v37: also abduct the arms outward so the hands (and therefore both sword grips) clear the hair silhouette
+            // in the rear-camera view. This is what makes the blades read as held rather than emerging from the back.
+            Vector3 fwd = transform.forward;
+            if (_armL != null)
+            {
+                _armL.rotation = Quaternion.AngleAxis(-s * 34f, axis) * _armL.rotation;
+                _armL.rotation = Quaternion.AngleAxis(-55f, fwd) * _armL.rotation;
+            }
+            if (_armR != null)
+            {
+                _armR.rotation = Quaternion.AngleAxis(s * 34f, axis) * _armR.rotation;
+                _armR.rotation = Quaternion.AngleAxis(55f, fwd) * _armR.rotation;
+            }
             if (_spine != null) _spine.rotation = Quaternion.AngleAxis(7f, axis) * _spine.rotation;
         }
 
