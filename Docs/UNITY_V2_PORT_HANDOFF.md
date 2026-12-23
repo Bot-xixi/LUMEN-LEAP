@@ -376,6 +376,8 @@
 
 - GameUi main menu: widths 520 centered x408; heights Play96 / Tutorial76 / Lab76 / Settings72 / Quit62; fonts 35/29/29/28/24; vertical tops unchanged. UiButtonFx hoverScale flag false on all 5 menu buttons. QA log size/center; screenshot unity_v31_menu_large; selftest83/83.
 
+- v33: PlayerAvatar now attaches DeepFish3DModel; runtime GltfImport.LoadGltfBinary from StreamingAssets/DeepFish3D/dafeiyu_cc0.glb (CC0 base6 clips only, non-CC0 4 pruned by Tools/prune_deepfish_glb.py). glTFast material generator unusable in player build → remap 13 skinned meshes to DeepFishAvatar unlit shader + 9 extracted CC0 texture Resources by renderer.name. Sprite fallback until Ready; front yaw180, front scale3.885/localY-2.308, back4.08/-2.56; Sync maps Idle/Run→idle, Jump→jump, Fall→tilt, AnimSpeed freeze respected. No run clip (idle+bob/sway). Docs/DeepFish3D_NOTICE.md; QA unity_v33_deepfishqa; selftest83/83.
+
 ## 追加改动 32（v32 · 判定弹字去副标题）
 
 - HudUi: removed _judgePoints and ApplyJudgementWord subtitle params; ShowJudgement(Great/Perfect/Good/Bad/Miss) and ShowHold display only the word, centered y=0. DevJudgementProbe + GameApp `--judgeqa` routine verifies all; screenshot unity_v32_judge; selftest83/83 errors0 warnings4.

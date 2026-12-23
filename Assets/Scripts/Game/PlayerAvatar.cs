@@ -43,6 +43,8 @@ namespace LumenLeap
         private const float SlashArcDuration = 0.28f;
 
         private SpriteRenderer _body;
+        private DeepFish3DModel _model3d;
+        private bool _logged3DBounds;
         private SpriteRenderer _bladeL, _bladeR;
         private SpriteRenderer _glowL, _glowR;
         private SpriteRenderer _slashArcL, _slashArcR;
@@ -77,6 +79,11 @@ namespace LumenLeap
             _slashArcL = MakeSlashArc("SlashArcBlue", "slash_arc", 22);
             _slashArcR = MakeSlashArc("SlashArcRed", "slash_arc", 23);
             ApplyAngles(RestLeft, RestRight);
+            // v33: use the rigged DeepFish3D model when available; the original sprite stays as a fallback until the
+            // GLB has loaded (and if loading ever fails, the game keeps the old look).
+            var modelGo = new GameObject("DeepFish3DModel");
+            modelGo.transform.SetParent(transform, false);
+            _model3d = modelGo.AddComponent<DeepFish3DModel>();
         }
 
         /// <summary>Bright crescent slash flash shown in front of the character on every hand swing (manual or autoplay).</summary>
@@ -366,6 +373,29 @@ namespace LumenLeap
             transform.localPosition = new Vector3(_sway * 0.55f, _bodyBob, 0f);
             _body.transform.localPosition = new Vector3(0f, BodyCenterY + (FrontShowcase ? 0f : BackBodyDrop), 0f);
             _body.transform.localScale = Vector3.one * BodyScale;
+
+            if (_model3d != null)
+            {
+                if (_model3d.Ready)
+                {
+                    if (_body.enabled) _body.enabled = false;
+                    _model3d.Sync(_mode, FrontShowcase, AnimSpeed);
+                    if (!_logged3DBounds)
+                    {
+                        _logged3DBounds = true;
+                        Bounds mb = new Bounds();
+                        bool first = true;
+                        foreach (var mr in _model3d.GetComponentsInChildren<Renderer>(true))
+                        {
+                            if (first) { mb = mr.bounds; first = false; } else mb.Encapsulate(mr.bounds);
+                        }
+                        Debug.Log("[LumenLeap] v33 avatarBounds sprite=" + _body.bounds.size.x.ToString("0.00") + "x" + _body.bounds.size.y.ToString("0.00") +
+                                  " spriteCenter=" + _body.bounds.center + " model=" + mb.size.x.ToString("0.00") + "x" + mb.size.y.ToString("0.00") + "x" + mb.size.z.ToString("0.00") +
+                                  " modelCenter=" + mb.center + " modelMinY=" + mb.min.y.ToString("0.000") + " modelMaxY=" + mb.max.y.ToString("0.000"));
+                    }
+                }
+                else if (_model3d.Failed && !_body.enabled) _body.enabled = true;
+            }
 
             if (_shadow != null)
             {

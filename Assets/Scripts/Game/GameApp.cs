@@ -57,6 +57,7 @@ namespace LumenLeap
         private string _devRangeQADir;
         private string _devV22ShotsDir;
         private string _devJudgeQADir;
+        private string _devDeepFishQADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
         private bool _devSavePickTest;
@@ -127,6 +128,7 @@ namespace LumenLeap
                 RunSelfTest();
                 return;
             }
+            if (!string.IsNullOrEmpty(_devDeepFishQADir)) { EnterMenu(); StartCoroutine(DeepFishPlayQARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
             Directory.CreateDirectory(SaveSystem.CustomAssetsDir); // visible local store for imported audio / cover files
@@ -172,6 +174,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--rangeqa=")) { _devRangeQADir = a.Substring("--rangeqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v22shots=")) { _devV22ShotsDir = a.Substring("--v22shots=".Length).Trim('"'); }
                 else if (a.StartsWith("--judgeqa=")) { _devJudgeQADir = a.Substring("--judgeqa=".Length).Trim('"'); }
+                else if (a.StartsWith("--deepfishqa=")) { _devDeepFishQADir = a.Substring("--deepfishqa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
                 else if (a == "--savepicktest") _devSavePickTest = true;
@@ -1459,6 +1462,31 @@ namespace LumenLeap
             f.text = value;
             f.onEndEdit.Invoke(value);
             return true;
+        }
+
+        /// <summary>--deepfishqa=&lt;dir&gt;: screenshot the 3D avatar in menu and real autoplay gameplay.</summary>
+        private IEnumerator DeepFishPlayQARoutine()
+        {
+            Directory.CreateDirectory(_devDeepFishQADir);
+            _devShotsDir = _devDeepFishQADir;
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            yield return Capture("deepfishqa_01_menu");
+            OpenSongSelect();
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Capture("deepfishqa_02_songselect");
+            StartGame(SaveSystem.GetChart("lumen-leap-low").Clone(), true, 0f, true);
+            yield return new WaitForSecondsRealtime(3.4f);
+            yield return Capture("deepfishqa_03_countdown");
+            yield return new WaitForSecondsRealtime(1.0f);
+            yield return Capture("deepfishqa_04_gameplay_hold");
+            yield return new WaitForSecondsRealtime(0.9f);
+            yield return Capture("deepfishqa_05_gameplay_run");
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return Capture("deepfishqa_06_gameplay_run2");
+            Debug.Log("[LumenLeap] deepfishqa complete state=" + State + " runner=" + (Runner != null));
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
         }
 
         /// <summary>--judgeqa=&lt;dir&gt;: cycle the judgement popup words and verify no subtitle remains.</summary>

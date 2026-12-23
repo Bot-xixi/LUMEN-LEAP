@@ -877,6 +877,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - HudUi: remove `_judgePoints` creation/field and sub argument from ApplyJudgementWord(text,color,size). ShowJudgement all cases pass only word; ShowHold also word only. Word anchored y20→0 to center single line. Judgement counters bottom-right remain.
 - QA new --judgeqa: after StartGame test chart, show Miss then Perfect/Great/Good/Bad/Hold; log all: word correct, subLabel=False, wordY=0.0 colors same. Screenshot unity_v32_judge/v32_01_miss_word_only.png shows MISS alone centered (no 连击中断 line). selftest83/83 errors0warnings4.
 
+### 8.39 反馈追加 33：DeepFish3D 3D 主角替换（v33）
+
+- Source: Tianhang-Cheng/DeepFish3D @5dd8e5e; CC0 model/textures + base clips idle/wave/nod/jump/spin/tilt only. Tools/prune_deepfish_glb.py removes non-CC0 victory/newOutfit/heroes/summon and their orphaned accessors/views; output Assets/StreamingAssets/DeepFish3D/dafeiyu_cc0.glb 16,976,104 bytes. 9 extracted CC0 textures in Assets/Resources/DeepFish3D. Docs/DeepFish3D_NOTICE.md.
+- Package com.unity.cloud.gltfast 6.6.0 + com.unity.modules.animation. DeepFish3DModel loads via GltfImport.LoadGltfBinary asynchronously; glTFast built-in materials were null/magenta in player (shader stripped) so remap to self-written LumenLeap/DeepFishAvatar unlit shader + extracted textures; mats=13 at QA. PlayerAvatar hides old sprite once Ready; fallback remains. FrontShowcase yaw180; bounds calibrated front 1.86x2.47x1.58/back1.95x2.60x1.65 matching old alpha bbox. Sync idle/jump/tilt, respects AnimSpeed freeze. No upstream run clip: Run=idle+bob/sway (documented limitation). Blades/slash/trails unchanged.
+- QA player_v33_deepfishqa.log: deepfishqa complete state=Playing runner=True, both menu and gameplay models ready. Screenshots unity_v33_deepfishqa (01 menu /04 gameplay hold /05 run); unity_v33_menuqa v22 roundtrip; selftest83/83; build errors0 warnings5 size153.5MB.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

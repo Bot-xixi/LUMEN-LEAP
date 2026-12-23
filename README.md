@@ -247,6 +247,30 @@
 
 ---
 
+## v33 主角换成 DeepFish3D 3D 骨骼模型（CC0 基础六动作，旧 2D 精灵作加载失败回退）
+
+- **来源/许可**：使用 [Tianhang-Cheng/DeepFish3D](https://github.com/Tianhang-Cheng/DeepFish3D) 的「大肥鱼」rigged GLB
+  （25 骨骼、13 个 SkinnedMesh、9 张贴图、30fps 动作）。角色模型/贴图和 `idle` / `wave` / `nod` / `jump` / `spin` / `tilt`
+  六段基础动作是 CC0；上游的 `victory` / `newOutfit` / `heroes` / `summon` 不是 CC0，已由
+  `Tools/prune_deepfish_glb.py` 从随包 GLB 中删掉（同时删掉这些动作独占的 accessor/bufferView 原始数据）。
+  详见 `Docs/DeepFish3D_NOTICE.md`。保留署名：模型「大肥鱼」by 不想待在银河系。
+- **运行时**：`Packages/manifest.json` 新增 Unity glTFast 6.6.0 + 内置 Animation 模块；`DeepFish3DModel.cs` 在后台用
+  `GltfImport.LoadGltfBinary` 加载 `Assets/StreamingAssets/DeepFish3D/dafeiyu_cc0.glb`（最终 16.98MB）。
+  glTFast 的 runtime 材质生成在 player build 里会因内置 shader 被裁剪而变粉/材质为空，所以用同一 GLB 截出的 9 张 CC0 贴图 +
+  自写 `Assets/Resources/Shaders/DeepFishAvatar.shader`（无光照、Cull Off、贴图+颜色）重绑 13 个蒙皮网格的材质。
+- **替换方式**：`PlayerAvatar` 落地仍是原类/原 API；Awake 时挂 `DeepFish3DModel` 子节点，加载完成的 0.4s 内先用原 2D 精灵显示，
+  Ready 后隐藏原 `_body` SpriteRenderer（加载失败则继续用 2D）。主菜单 `FrontShowcase` 把模型绕 Y 转 180° 面向镜头，gameplay
+  保持背面；前后比例分别按旧精灵 alpha 可见范围标定：前视高 2.47 world，背面高 2.60 world、脚底 y=-.235。
+- **动画**：主菜单/跑步 `idle` 连续骨骼摆动；`Jump` → `jump`，`Fall` → `tilt`；`AnimSpeed=0` 倒计时冻结同样生效
+  （切 clip 后重置 state speed）。**上游没有 run/walk 片段**，所以 Run 仍是 idle + 原 `PlayerAvatar` 的 bob/sway/挥刀 sprite 反馈，
+  不是新的跑步循环；双刃/slash/拖尾/受击/阴影代码保持原样，未动判定与计分。骨骼蒙皮在真实透视相机下自带透视缩短和遮挡。
+- **QA**：`Logs/player_v33_deepfishqa.log`：`DeepFish3D ready load=True inst=True anim=True mats=13`；
+  模型 bounds `1.86x2.47x1.58`（前台）/`1.95x2.60x1.65`（背面）对齐旧可见精灵 bounds；
+  `Screenshots/unity_v33_deepfishqa/deepfishqa_01_menu.png` 与 `04_gameplay_hold.png`；`Screenshots/unity_v33_menuqa` 通过 v22 九宫格往返。
+  `SelfTest PASS 83/83`，构建 errors=0 warnings=5、size=153.5 MB（v32 为 120.6 MB，主要是模型+贴图+glTFast）。
+
+---
+
 ## v32 判定弹字：只显示主词，删掉所有副标题
 
 - `HudUi` 的判定弹字原本在 `Word`（PERFECT/GREAT/GOOD/BAD/MISS/HOLD）下方还有一行 `Points` 副标题：
