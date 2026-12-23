@@ -1508,9 +1508,17 @@ namespace LumenLeap
             yield return new WaitForSecondsRealtime(1.8f);
             if (State != AppState.Menu) yield break;
             var c = SaveSystem.GetChart("lumen-leap-low").Clone();
-            c.previewStartBeat = 20f; c.previewEndBeat = 24f; c.musicOffsetMs = 0f;
+            c.previewStartSec = 9f; c.previewEndSec = 11f; c.musicOffsetMs = 0f;
             c.NormalizePreviewRange();
-            Debug.Log("[LumenLeap] rangeQA chart start=" + c.previewStartBeat + " end=" + c.previewEndBeat + " len=" + c.lengthBeats);
+            Debug.Log("[LumenLeap] rangeQA chartSec start=" + c.previewStartSec.ToString("0.000") + " end=" + c.previewEndSec.ToString("0.000") +
+                      " durationSec=" + c.PreviewDurationSec.ToString("0.000") + " lenBeats=" + c.lengthBeats);
+            var legacy = SaveSystem.GetChart("lumen-leap-low").Clone();
+            legacy.previewStartSec = -1f; legacy.previewEndSec = -1f;
+            legacy.musicOffsetMs = 0f;
+            legacy.previewStartBeat = 20f; legacy.previewEndBeat = 24f;
+            legacy.NormalizePreviewRange();
+            Debug.Log("[LumenLeap] rangeQA legacyBeatsToSec start=" + legacy.previewStartSec.ToString("0.000") + " end=" + legacy.previewEndSec.ToString("0.000") +
+                      " expected=9.375..11.250");
             EnterEditor(c);
             yield return new WaitForSecondsRealtime(0.8f);
             Debug.Log("[LumenLeap] rangeQA editor " + _editor.DevPreviewProbe());
@@ -1534,21 +1542,24 @@ namespace LumenLeap
             DevClickButton("Tool_11");
             yield return new WaitForSecondsRealtime(0.2f);
             yield return Capture("rangeqa_05_slide_panel_no_selection");
-            DevSetInput("PreviewStartInput", "21.5");
+            DevSetInput("PreviewStartInput", "9.25");
             yield return new WaitForSecondsRealtime(0.15f);
-            DevSetInput("PreviewEndInput", "26");
+            DevSetInput("PreviewEndInput", "12.5");
             yield return new WaitForSecondsRealtime(0.2f);
             Debug.Log("[LumenLeap] rangeQA afterInputs " + _editor.DevPreviewProbe());
             yield return Capture("rangeqa_02_editor_inputs");
             DevSetInput("PreviewEndInput", "abc");
             yield return new WaitForSecondsRealtime(0.15f);
             Debug.Log("[LumenLeap] rangeQA invalidInput " + _editor.DevPreviewProbe());
-            DevSetInput("PreviewEndInput", "4"); // invalid: end<=start, should reject and restore 26
+            DevSetInput("PreviewEndInput", "4"); // invalid: end<=start, should reject and restore 12.5
             yield return new WaitForSecondsRealtime(0.15f);
             Debug.Log("[LumenLeap] rangeQA invalidEndLeStart " + _editor.DevPreviewProbe());
+            DevSetInput("PreviewEndInput", "999"); // invalid: beyond duration, should reject too
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] rangeQA invalidBeyondDuration " + _editor.DevPreviewProbe());
 
             var ac = SaveSystem.GetChart("lumen-leap-low").Clone();
-            ac.previewStartBeat = 20f; ac.previewEndBeat = 24f; ac.musicOffsetMs = 0f;
+            ac.previewStartSec = 9f; ac.previewEndSec = 11f; ac.musicOffsetMs = 10f; // offset must NOT shift a seconds-based range
             Audio.PlayPreview(ac, true);
             yield return new WaitForSecondsRealtime(0.06f);
             Debug.Log("[LumenLeap] rangeQA audio t0 " + Audio.DevPreviewProbe());

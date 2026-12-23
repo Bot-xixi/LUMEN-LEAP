@@ -85,7 +85,11 @@ namespace LumenLeap
         public float jumpAirBeats = 2f;
         // v17: editor/gameplay music alignment offset in milliseconds, 0.5ms resolution. Positive = music later.
         public float musicOffsetMs = 0f;
-        // v19: song-select preview loops this beat range (inclusive start, exclusive end) with fade-in/out.
+        // v26: song-select preview loops this AUDIO-TIME range in seconds (inclusive start, exclusive end).
+        // Start/end are direct audio seconds, independent of BPM and do NOT include musicOffsetMs.
+        public float previewStartSec = -1f;
+        public float previewEndSec = -1f;
+        // Legacy v19-v25 saved beat range. Only read once by NormalizePreviewRange to migrate old save files.
         public float previewStartBeat = 0f;
         public float previewEndBeat = 0f;
         public int stars = 3;
@@ -130,17 +134,39 @@ namespace LumenLeap
         public string DefaultFx() { return "SSSSSSSSSSS"; }
         public static float LaneCenterX(int lane) => (lane - CenterLane) * LaneWidth;
 
-        /// <summary>v19: keep the editor-configured preview beat range inside the authored chart and non-empty.</summary>
+        /// <summary>v26: preview range is in seconds. Migrates old beat-range save data once and keeps it non-empty.</summary>
         public void NormalizePreviewRange()
         {
-            if (float.IsNaN(previewStartBeat) || float.IsInfinity(previewStartBeat)) previewStartBeat = 0f;
-            if (float.IsNaN(previewEndBeat) || float.IsInfinity(previewEndBeat)) previewEndBeat = 0f;
-            float maxStart = Mathf.Max(0f, lengthBeats - rowStepBeats);
-            previewStartBeat = Mathf.Clamp(previewStartBeat, 0f, maxStart);
-            if (previewEndBeat <= previewStartBeat + 0.01f || previewEndBeat > lengthBeats + 0.001f)
-                previewEndBeat = lengthBeats;
-            previewEndBeat = Mathf.Clamp(previewEndBeat, previewStartBeat + rowStepBeats, lengthBeats);
+            float duration = PreviewDurationSec;
+            bool hasSec = !float.IsNaN(previewStartSec) && !float.IsInfinity(previewStartSec) &&
+                          !float.IsNaN(previewEndSec) && !float.IsInfinity(previewEndSec) &&
+                          previewEndSec > previewStartSec + 0.001f;
+            if (!hasSec)
+            {
+                // v19-v25 files only have beat columns. Convert that saved range to absolute audio seconds.
+                bool hasLegacyBeatRange = previewEndBeat > previewStartBeat + 0.001f && previewStartBeat >= 0f;
+                if (hasLegacyBeatRange)
+                {
+                    float secPerBeat = 60f / Mathf.Max(1f, bpm);
+                    previewStartSec = previewStartBeat * secPerBeat;
+                    previewEndSec = previewEndBeat * secPerBeat;
+                }
+                else
+                {
+                    previewStartSec = 0f;
+                    previewEndSec = duration;
+                }
+            }
+            if (float.IsNaN(previewStartSec) || float.IsInfinity(previewStartSec)) previewStartSec = 0f;
+            if (float.IsNaN(previewEndSec) || float.IsInfinity(previewEndSec)) previewEndSec = duration;
+            previewStartSec = Mathf.Clamp(previewStartSec, 0f, Mathf.Max(0f, duration - 0.1f));
+            if (previewEndSec <= previewStartSec + 0.01f || previewEndSec > duration + 0.001f)
+                previewEndSec = duration;
+            previewEndSec = Mathf.Clamp(previewEndSec, previewStartSec + 0.1f, duration);
         }
+
+        /// <summary>v26: playable audio-time duration of this chart (seconds).</summary>
+        public float PreviewDurationSec => Mathf.Max(0.1f, lengthBeats * 60f / Mathf.Max(1f, bpm));
 
         public void EnsureDefaults()
         {

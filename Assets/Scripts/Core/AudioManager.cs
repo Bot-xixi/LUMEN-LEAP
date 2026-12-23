@@ -206,10 +206,9 @@ namespace LumenLeap
             _preview.Stop();
             _preview.clip = clip;
             _preview.loop = false;
-            float spb = chart.SecondsPerBeat;
-            float off = Mathf.Clamp(chart.musicOffsetMs, -2000f, 2000f) * 0.001f;
-            float start = chart.previewStartBeat * spb + off;
-            float end = chart.previewEndBeat * spb + off;
+            // v26: preview range is audio-time in seconds, used directly (not mapped through BPM / music offset).
+            float start = chart.previewStartSec;
+            float end = chart.previewEndSec;
             if (end <= start + 0.02f) { start = 0f; end = clip.length; }
             start = Mathf.Clamp(start, 0f, Mathf.Max(0f, clip.length - 0.05f));
             end = Mathf.Clamp(end, start + 0.05f, clip.length);

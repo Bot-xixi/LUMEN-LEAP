@@ -247,6 +247,24 @@
 
 ---
 
+## v26：预览时间段改为音频时间（秒），不再按拍数
+
+- `ChartData` 新增 `previewStartSec / previewEndSec`（音频秒，左闭右开）。生效字段不再使用 `previewStartBeat / previewEndBeat`；旧 beat 字段只留作旧存档迁移读取。
+- 制谱器左下「预览段」改为**秒**：
+  - 输入框加宽到74（字体13），显示两位小数（如 `9.25 – 12.50 秒`），右侧单位 `拍`→`秒`，`全曲` 一键设为 `0.00 – 谱面时长`；
+  - 校验：开始 ≥0、小于结束、小于谱面时长；结束 >开始、≤谱面时长；非数字/越界都拒绝并还原；
+  - 状态栏：`选曲预览时段：9.25 – 12.50 秒（音频时间，直接对应音乐播放位置，不随 BPM / 音乐偏移变化）…`。
+- 预览播放（AudioManager.PlayPreview）直接取 `previewStartSec / previewEndSec` 作为 AudioSource.time 范围，**不再乘拍长、不再加 musicOffsetMs**；原有只循环该段 + 淡入淡出不变（fade 内/外仍按区间长度）。
+- 时长基准 `ChartData.PreviewDurationSec = lengthBeats*60/bpm`；导入新歌若此前是整曲预览，会跟随新音频时长延长尾部；自定义的秒区间保持不动。改 BPM 时自定义秒区间保持；若之前是整曲且时长改变，整曲范围跟随新总时长。
+- **旧存档迁移**：`NormalizePreviewRange()` 发现没有有效新秒字段时，用旧的拍范围 `beat*60/bpm` 转成秒并保存；完全没有预览字段的旧谱回退为 `0 … PreviewDurationSec` 整曲。已存在的旧谱无需重设。
+- QA `Logs/player_v26_rangeqa.log`（`--rangeqa`）：
+  - `chartSec start=9.000 end=11.000 durationSec=63.750 lenBeats=136`；旧拍数据 `20..24`（128 BPM）自动迁成 `9.375..11.250`；
+  - 控制器输入 `9.25 / 12.5` → `previewSec=9.25..12.50`；输入 `abc`、结束 `4`、结束 `999` 全部被拒并还原；
+  - 播放时故意设 `musicOffsetMs=10`，`Audio.DevPreviewProbe` 仍为 `range=9.000..11.000`（证明秒区间不经偏移），循环/淡入淡出实测 `t0 time9.085 vol0.083 → t1 9.640 vol0.437 → t2 10.515 vol0.353 → t3 9.085 vol0.083（已回环）→ t4 9.427 vol0.414`。
+  - 截图 `Screenshots/unity_v26_preview_seconds/rangeqa_02_editor_inputs.png`；`SelfTest PASS 83/83`，构建 errors=0。
+
+---
+
 ## v25 排版：主菜单按钮与标题水平对齐（等宽同边）+ 去掉标题黑色底块
 
 - **标题底块**：`Tools/generate_art.py` 的 `make_logo_and_icon()` 不再绘制 `(130,100)-(1350,472)` 的深色圆角矩形 plaque；

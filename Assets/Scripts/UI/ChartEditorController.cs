@@ -332,13 +332,13 @@ namespace LumenLeap
             _musicOffsetField = UiKit.MakeInput(_leftPanel, "OffsetInput", 0, 1, 0, 1, 80, -800, 112, 32, "0.0", OnMusicOffsetEdited, 17);
             Lbl(_leftPanel, "OffsetUnit", "ms", 195, 800, 22, 32, 14, Palette.Dim, TextAnchor.MiddleLeft);
             Btn(_leftPanel, "OffsetPlus", "+0.5", 218, 800, 58, 32, () => AdjustMusicOffset(0.5f), BtnStyle.Secondary, 16);
-            // v19: preview segment in beats (song-select loops exactly this audio range with fades)
+            // v26: preview segment in audio-time seconds (song-select loops exactly this range with fades)
             Lbl(_leftPanel, "PreviewRangeLbl", "预览段", 20, 844, 44, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
-            _previewStartInput = UiKit.MakeInput(_leftPanel, "PreviewStartInput", 0, 1, 0, 1, 68, -844, 64, 26, "0", OnPreviewStartBeatEdited, 14);
-            Lbl(_leftPanel, "PreviewRangeDash", "–", 134, 844, 12, 26, 14, Palette.Dim, TextAnchor.MiddleCenter);
-            _previewEndInput = UiKit.MakeInput(_leftPanel, "PreviewEndInput", 0, 1, 0, 1, 148, -844, 64, 26, "0", OnPreviewEndBeatEdited, 14);
-            Lbl(_leftPanel, "PreviewRangeUnit", "拍", 214, 844, 16, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
-            Btn(_leftPanel, "PreviewRangeReset", "全曲", 232, 844, 50, 26, ResetPreviewRange, BtnStyle.Ghost, 12);
+            _previewStartInput = UiKit.MakeInput(_leftPanel, "PreviewStartInput", 0, 1, 0, 1, 68, -844, 74, 26, "0.00", OnPreviewStartSecEdited, 13);
+            Lbl(_leftPanel, "PreviewRangeDash", "–", 144, 844, 10, 26, 14, Palette.Dim, TextAnchor.MiddleCenter);
+            _previewEndInput = UiKit.MakeInput(_leftPanel, "PreviewEndInput", 0, 1, 0, 1, 156, -844, 74, 26, "0.00", OnPreviewEndSecEdited, 13);
+            Lbl(_leftPanel, "PreviewRangeUnit", "秒", 232, 844, 14, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
+            Btn(_leftPanel, "PreviewRangeReset", "全曲", 248, 844, 50, 26, ResetPreviewRange, BtnStyle.Ghost, 12);
             Lbl(_leftPanel, "KeyCheat", "空格 试听 · F5 试玩 · Ctrl+S 保存 · Ctrl+Z 撤销", 20, 892, 280, 24, 13, Palette.Muted, TextAnchor.MiddleCenter);
         }
 
@@ -503,9 +503,9 @@ namespace LumenLeap
             if (_musicOffsetField != null && !_musicOffsetField.isFocused)
                 _musicOffsetField.SetTextWithoutNotify(_chart.musicOffsetMs.ToString("0.0", CultureInfo.InvariantCulture));
             if (_previewStartInput != null)
-                _previewStartInput.SetTextWithoutNotify(_chart.previewStartBeat.ToString("0.##", CultureInfo.InvariantCulture));
+                _previewStartInput.SetTextWithoutNotify(_chart.previewStartSec.ToString("0.00", CultureInfo.InvariantCulture));
             if (_previewEndInput != null)
-                _previewEndInput.SetTextWithoutNotify(_chart.previewEndBeat.ToString("0.##", CultureInfo.InvariantCulture));
+                _previewEndInput.SetTextWithoutNotify(_chart.previewEndSec.ToString("0.00", CultureInfo.InvariantCulture));
         }
 
         private void AdjustPreviewSpeed(float delta) { SetPreviewSpeed(_previewSpeed + delta); }
@@ -562,43 +562,39 @@ namespace LumenLeap
 
         private void ShowPreviewRangeStatus()
         {
-            float spb = _chart.SecondsPerBeat;
-            float off = _chart.musicOffsetMs * 0.001f;
-            float sSec = _chart.previewStartBeat * spb + off;
-            float eSec = _chart.previewEndBeat * spb + off;
-            SetStatus("选曲预览时段：" + _chart.previewStartBeat.ToString("0.##") + " – " + _chart.previewEndBeat.ToString("0.##") +
-                      " 拍（音频 " + sSec.ToString("0.00") + " – " + eSec.ToString("0.00") + " 秒）。选曲界面只循环这一段，每次起止自动淡入淡出。",
+            SetStatus("选曲预览时段：" + _chart.previewStartSec.ToString("0.00") + " – " + _chart.previewEndSec.ToString("0.00") +
+                      " 秒（音频时间，直接对应音乐播放位置，不随 BPM / 音乐偏移变化）。选曲界面只循环这一段，每次起止自动淡入淡出。",
                       Palette.Cyan);
         }
 
-        private void OnPreviewStartBeatEdited(string raw)
+        private void OnPreviewStartSecEdited(string raw)
         {
             float v;
             if (!float.TryParse((raw ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) ||
-                v < 0f || v >= _chart.previewEndBeat - 0.001f)
+                v < 0f || v >= _chart.previewEndSec - 0.001f || v >= _chart.PreviewDurationSec - 0.001f)
             {
                 RefreshPreviewSettingsUI();
-                SetStatus("预览开始拍需为 ≥0 且小于预览结束拍的数字（单位：拍）。", Palette.Red);
+                SetStatus("预览开始时间需为 ≥0 且小于结束时间、小于谱面时长的数字（单位：秒）。", Palette.Red);
                 return;
             }
-            _chart.previewStartBeat = Mathf.Round(v * 100f) / 100f;
+            _chart.previewStartSec = Mathf.Round(v * 100f) / 100f;
             _chart.NormalizePreviewRange();
             _isDirty = true;
             RefreshPreviewSettingsUI();
             ShowPreviewRangeStatus();
         }
 
-        private void OnPreviewEndBeatEdited(string raw)
+        private void OnPreviewEndSecEdited(string raw)
         {
             float v;
             if (!float.TryParse((raw ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) ||
-                v <= _chart.previewStartBeat + 0.001f || v > _chart.lengthBeats + 0.001f)
+                v <= _chart.previewStartSec + 0.001f || v > _chart.PreviewDurationSec + 0.001f)
             {
                 RefreshPreviewSettingsUI();
-                SetStatus("预览结束拍需大于开始拍且不超过谱面总拍数 " + _chart.lengthBeats.ToString("0.##") + "。", Palette.Red);
+                SetStatus("预览结束时间需大于开始时间且不超过谱面时长 " + _chart.PreviewDurationSec.ToString("0.00") + " 秒。", Palette.Red);
                 return;
             }
-            _chart.previewEndBeat = Mathf.Round(v * 100f) / 100f;
+            _chart.previewEndSec = Mathf.Round(v * 100f) / 100f;
             _chart.NormalizePreviewRange();
             _isDirty = true;
             RefreshPreviewSettingsUI();
@@ -608,11 +604,11 @@ namespace LumenLeap
         private void ResetPreviewRange()
         {
             PushUndo();
-            _chart.previewStartBeat = 0f;
-            _chart.previewEndBeat = _chart.lengthBeats;
+            _chart.previewStartSec = 0f;
+            _chart.previewEndSec = _chart.PreviewDurationSec;
             _isDirty = true;
             RefreshPreviewSettingsUI();
-            SetStatus("选曲预览已恢复为整曲循环（0 – " + _chart.lengthBeats.ToString("0.##") + " 拍），仍带淡入淡出。", Palette.Cyan);
+            SetStatus("选曲预览已恢复为整曲循环（0.00 – " + _chart.PreviewDurationSec.ToString("0.00") + " 秒），仍带淡入淡出。", Palette.Cyan);
         }
 
         private void CheckAutoRoute()
@@ -1701,6 +1697,8 @@ namespace LumenLeap
             if (newBpm == oldBpm) return;
             PushUndo();
             StopPreview(false, false);
+            float oldPreviewDuration = _chart.PreviewDurationSec;
+            bool previewWasFull = _chart.previewStartSec <= 0.001f && Mathf.Abs(_chart.previewEndSec - oldPreviewDuration) <= 0.15f;
             _chart.bpm = newBpm;
             bool hasAudio = !string.IsNullOrEmpty(_chart.audioName);
             if (hasAudio)
@@ -1723,6 +1721,7 @@ namespace LumenLeap
             {
                 _chart.sourceBpm = newBpm;
             }
+            if (previewWasFull) _chart.previewEndSec = _chart.PreviewDurationSec;
             _chart.NormalizePreviewRange();
             _isDirty = true;
             _playheadBeat = Mathf.Clamp(_playheadBeat, 0f, MaxPlayheadBeat);
@@ -2061,12 +2060,12 @@ namespace LumenLeap
             _chart.audioName = dest;
             _chart.sourceBpm = _chart.bpm;
             // Extend the chart to cover the full imported recording (never shrink existing authored notes).
-            float oldLength = _chart.lengthBeats;
-            bool previewWasFullSong = _chart.previewStartBeat <= 0.001f && Mathf.Abs(_chart.previewEndBeat - oldLength) <= _chart.rowStepBeats * 1.5f;
+            float oldPreviewDuration = _chart.PreviewDurationSec;
+            bool previewWasFullSong = _chart.previewStartSec <= 0.001f && Mathf.Abs(_chart.previewEndSec - oldPreviewDuration) <= 0.15f;
             float songBeats = clip.length * _chart.bpm / 60f;
             float rounded = Mathf.Max(_chart.rowStepBeats * 4f, Mathf.Round(songBeats / _chart.rowStepBeats) * _chart.rowStepBeats);
             if (rounded > _chart.lengthBeats) _chart.lengthBeats = rounded;
-            if (previewWasFullSong) _chart.previewEndBeat = _chart.lengthBeats;
+            if (previewWasFullSong) _chart.previewEndSec = _chart.PreviewDurationSec;
             _chart.NormalizePreviewRange();
             _chart.EnsureRowBuffer();
             _isDirty = true;
@@ -2127,7 +2126,7 @@ namespace LumenLeap
                    " lengthBeats=" + _chart.lengthBeats.ToString("0.0") + " clip=" + (_previewAudio != null && _previewAudio.clip != null ? _previewAudio.clip.name : "-") +
                    " speed=" + _previewSpeed.ToString("0.00") + " off=" + _chart.musicOffsetMs.ToString("0.0") +
                    " audioTime=" + (_previewAudio != null ? _previewAudio.time.ToString("0.000") : "-") +
-                   " range=" + _chart.previewStartBeat.ToString("0.##") + ".." + _chart.previewEndBeat.ToString("0.##") +
+                   " previewSec=" + _chart.previewStartSec.ToString("0.00") + ".." + _chart.previewEndSec.ToString("0.00") +
                    " zoom=" + _zoomIndex + " rowH=" + _rowHeight.ToString("0") + " visibleRows=" + _visibleRows;
         }
 

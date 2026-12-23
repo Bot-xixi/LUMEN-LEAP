@@ -352,6 +352,10 @@
 
 - generate_art.py make_logo_and_icon no longer draws plaque; regenerated logo.png (1480×620) keeps glows/strokes/wordmark. GameUi ShowMainMenu x/width: BuildTag x194, Play x194 w428, Tutorial x194 w206, Lab x416 w206, Settings x194 w428, Quit x194 w428; y positions from v24 unchanged. QA v25 screenshot unity_v25_menu_align; selftest83/83.
 
+## 追加改动 26（v26 · 预览时间段按秒）
+
+- ChartData previewStartSec/previewEndSec replaces active beat fields; legacy beat fields migration in NormalizePreviewRange; PreviewDurationSec=lengthBeats*60/bpm. ChartEditor seconds inputs (74px font13; unit秒), callbacks renamed; AudioManager uses seconds directly (no BPM, no musicOffset). ChangeBpm/ImportSong full-range detection now seconds-based. QA logs player_v26_rangeqa; screenshots unity_v26_preview_seconds; selftest83/83.
+
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
    超过 1+1/3 列宽拒绝；错色 `V2Demote` 降一级）；`RegisterJudgement` 统一计分（BAD 入 `_bad`、combo=0、acc=0 权重）；
    `ComputeV2Score = round(50000*maxCombo/total + 950000*acc)`，上限 1,000,000；HUD 每次判定重算。

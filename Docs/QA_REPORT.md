@@ -839,6 +839,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - Tools/generate_art.py: remove dark rounded plaque drawing in make_logo_and_icon; regenerate logo.png only (icon unchanged). New logo has transparent-free area with glow/text/blades but no dark rounded rectangle. 
 - GameUi ShowMainMenu: BuildTag x194; Play x194 y560 w428; Tutorial x194 y662 w206; Lab x416 y662 w206; Settings x194 y744 w428; Quit x194 y822 w428. Wordmark glyph bbox original301..1178 /1480 scaled to720 => display194..622; buttons now same left/right extents. v24 y positions unchanged. QA v25 log menu BGM still playing, no card/HowTo; selftest83/83 errors0. Screenshot unity_v25_menu_align.
 
+### 8.32 反馈追加 26：预览时段改用音频秒数（v26）
+
+- GameModels: add previewStartSec/previewEndSec (seconds, left-closed right-open); legacy previewStartBeat/EndBeat kept for migration only. NormalizePreviewRange now: if no valid seconds, converts legacy beats*60/bpm once, else full [0,PreviewDurationSec]; clamps to duration. PreviewDurationSec=lengthBeats*60/bpm. 
+- ChartEditor: unit/label seconds, inputs 74px font13 formatting0.00; OnPreviewStartSecEdited / OnPreviewEndSecEdited validate & round2; reset full=0..PreviewDurationSec; status shows seconds and notes not affected by BPM/music offset. ImportSong/ChangeBpm detect "was full" by seconds and extend end only when full; a custom seconds range remains absolute. AudioManager.PlayPreview uses previewStartSec/EndSec directly (no spb, no musicOffset).
+- QA player_v26_rangeqa.log: chart 9..11 duration63.750; legacy 20..24 beats @128 =>9.375..11.250; editor input9.25/12.5 => previewSec9.25..12.50; invalid abc/4/999 restored; audio with musicOffset10 still range9.000..11.000; volume/time t0 9.085 .083, t1 9.640 .437, t2 10.515 .353, t3 9.085 .083 (loop), t4 9.427 .414. screenshots unity_v26_preview_seconds; selftest83/83 errors0.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与
