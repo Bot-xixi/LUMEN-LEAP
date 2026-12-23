@@ -360,6 +360,10 @@
 
 - UpdatePositionInfo: `第 {round(beat)} 拍 · {mm:ss.ff}` (audio time includes music offset; no row/试听中). DevPreviewProbe adds pos. RangeQA now jumps to row49 beat24.5 and logs pos; screenshots unity_v27_beat_time; selftest83/83.
 
+## 追加改动 28（v28 · 去左右扩按钮/统计框 + 纵向进度条）
+
+- ChartEditorController: removed ExtendLeft/ExtendRight buttons + `_extendLeftText/_extendRightText`; removed StatsBox/Stats/_infoStats; imports directly left panel y250; compacted sections up52. GridWidth1070; new ProgressRail x1086/y56/w20/h868 with Fill+Knob; UpdateProgressVisual hooked in UpdatePositionInfo; EditorProgressInput IPointerDown/IDrag → AcceptProgressPointer → JumpToBeat row snap. GameApp RangeQA logs layoutRemoved + DevProgressClickForQA(.25/.80). Screenshots unity_v28_progress; selftest83/83 errors0 warnings4.
+
 1. **判定 / 计分**：`RunnerGame.V2Tier`（同格 ±60/100/160/180ms；相邻格内侧 1/3 线性收窄到 ±40/80/120ms，BAD 恒 ±180ms；
    超过 1+1/3 列宽拒绝；错色 `V2Demote` 降一级）；`RegisterJudgement` 统一计分（BAD 入 `_bad`、combo=0、acc=0 权重）；
    `ComputeV2Score = round(50000*maxCombo/total + 950000*acc)`，上限 1,000,000；HUD 每次判定重算。

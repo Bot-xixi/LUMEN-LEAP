@@ -247,6 +247,22 @@
 
 ---
 
+## v28 制谱器：删掉 左扩/右扩 与统计框；右侧新增可点击跳转的纵向进度条
+
+- **顶栏去掉 `ExtendLeft` / `ExtendRight`（左扩 N/3 / 右扩 N/3）两个按钮**；点外侧格子仍会自动扩轨，`ExtendSide` 保留。
+  同时删掉 `_extendLeftText/_extendRightText`，构建恢复 warnings=4。顶栏 CountsTop 右侧到导出按钮留空，不再挤两个灰按钮。
+- **左侧 StatsBox 整块删掉**：深色圆角框、蓝边、「202 BPM · 自定义 · 156.8 秒 / 光块… / 掉落…」三行说明全部移除。
+  只保留「导入歌曲… / 导入曲绘…」两个按钮（直接挂在 LeftPanel：`ImportAudioButton` x26/y250/w134，`ImportCoverButton` x162/y250/w132），之后各段整体上移 52px 收紧（滚动视图 328、试听 482、试听参数 665、预览段 792、底部快捷键 892 不变）。
+- **网格右侧纵向进度条**：
+  - `GridWidth` 1094→1070 让出右侧空间；`ProgressRail` 放在 GridPanel x1086/y56/w20/h868（与网格视口同高），深色圆角轨道 + 蓝色外框；
+  - 内部 `Fill` 从底部向上按 `playheadBeat / MaxPlayheadBeat` 填满（青色），`Knob` 金色滑块在当前位置；`UpdatePositionInfo()` 每次刷新（滚动、上一拍/下一拍、试听播放、缩放、点击跳转都同步）；
+  - 新 `EditorProgressInput`（`IPointerDownHandler` + `IDragHandler`）把点击/拖动位置的局部 y 换算成 0..1：底部=0 拍，顶部=最后可玩拍；再按 `rowStepBeats` 对齐到最近行并 `JumpToBeat()`（会先停试听、把蓝线移到该拍、重新滚动画布）。左键才响应。
+- QA `Logs/player_v28_rangeqa.log`：`ExtendLeft=True ExtendRight=True StatsBox=True Stats=True ImportAudio=True ImportCover=True`（True=已删/保留正确）；
+  `DevProgressClickForQA(0.25)` → `beat=34.00 pos="第 34 拍 · 00:15.94"`；`0.80` → `beat=108.50 pos="第 109 拍 · 00:50.86"`（真实 PointerEventData 打到进度条 pointer handler）。
+  截图：`Screenshots/unity_v28_progress/rangeqa_06_progressbar_25.png`、`rangeqa_07_progressbar_80.png`、`rangeqa_01_editor_range.png`（无 StatsBox/无左右扩按钮）。`SelfTest PASS 83/83`，构建 errors=0 warnings=4。
+
+---
+
 ## v27 界面：当前位置只显示整数拍数 + 音频时间
 
 - `ChartEditorController.UpdatePositionInfo` 不再显示「行 N」和「试听中」；格式改成 **`第 25 拍 · 00:11.48`**。

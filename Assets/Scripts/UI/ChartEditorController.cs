@@ -57,7 +57,7 @@ namespace LumenLeap
         private float _rowHeight = 62f;
         private int _zoomIndex = 2;
         private static readonly float[] RowHeights = { 48f, 54f, 62f, 72f, 88f, 104f }; // v21: allow larger than 72px
-        private const float GridWidth = 1094f;
+        private const float GridWidth = 1070f; // v28: make room for the vertical timeline cursor at the grid's right
         private const float RulerWidth = 70f;
         private const float LaneColWidth = 256f;
         private const float GridTop = 56f;
@@ -67,11 +67,11 @@ namespace LumenLeap
 
         // ---- UI refs ----
         private RectTransform _root, _gridPanel, _gridContent, _gridVisuals, _playheadLine, _hoverRect, _leftPanel, _rightPanel;
+        private RectTransform _progressRail, _progressFill, _progressKnob;
         private RectTransform _laneHeaderRoot;
         private EditorGridInput _gridInput;
         private InputField _titleField, _artistField;
-        private Text _navTitle, _bpmText, _diffText, _countsTop, _infoStats, _zoomInfo, _positionInfo, _statusText;
-        private Text _extendLeftText, _extendRightText;
+        private Text _navTitle, _bpmText, _diffText, _countsTop, _zoomInfo, _positionInfo, _statusText;
         private Text _routeBtnText, _importAudioText, _importCoverText;
         private Text _padAirText;
         private RectTransform _padAirRoot;
@@ -269,10 +269,7 @@ namespace LumenLeap
             _diffFx.Bind(diffBtn, _diffBg, Palette.PanelAlt);
 
             _countsTop = Lbl(bar, "CountsTop", "", 992, 28, 200, 42, 19, Palette.Muted);
-            var extendLeft = Btn(bar, "ExtendLeft", "左扩 0/3", 1200, 33, 78, 38, () => ExtendSide(true), BtnStyle.Ghost, 16);
-            _extendLeftText = extendLeft.transform.Find("Label") != null ? extendLeft.transform.Find("Label").GetComponent<Text>() : null;
-            var extendRight = Btn(bar, "ExtendRight", "右扩 0/3", 1284, 33, 88, 38, () => ExtendSide(false), BtnStyle.Ghost, 16);
-            _extendRightText = extendRight.transform.Find("Label") != null ? extendRight.transform.Find("Label").GetComponent<Text>() : null;
+            // v28: the two 左扩/右扩 top-bar buttons are removed (lanes still auto-enable when editing an outer cell).
 
             // v13: slightly tighter right-side buttons to make room for the chart-package export button
             Btn(bar, "BackButton", "返回", 1830, 26, 66, 46, BackToMenu, BtnStyle.Ghost, 21);
@@ -295,50 +292,47 @@ namespace LumenLeap
             Lbl(_leftPanel, "LblArtist", "作者 / 谱师", 20, 132, 200, 22, 16, Palette.Muted);
             _artistField = UiKit.MakeInput(_leftPanel, "ArtistInput", 0, 1, 0, 1, 20, -156, 280, 44, _chart.artist, OnArtistEdited, 19);
 
-            var statsBox = UiKit.TL(_leftPanel, "StatsBox", 16, 216, 288, 132);
-            UiKit.Round(statsBox, new Color(0.026f, 0.044f, 0.115f, 0.85f), false);
-            UiKit.AddOutline(statsBox, new Color(0.22f, 0.31f, 0.56f, 0.6f));
-            _infoStats = Lbl(statsBox, "Stats", "", 12, 8, 264, 76, 16, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
-            var importAudioBtn = Btn(statsBox, "ImportAudioButton", "导入歌曲…", 10, 86, 134, 34, ImportSong, BtnStyle.Secondary, 16);
+            // v28: StatsBox frame/text removed; only the two song/cover buttons remain, directly on the left panel.
+            var importAudioBtn = Btn(_leftPanel, "ImportAudioButton", "导入歌曲…", 26, 250, 134, 34, ImportSong, BtnStyle.Secondary, 16);
             _importAudioText = importAudioBtn.transform.Find("Label") != null ? importAudioBtn.transform.Find("Label").GetComponent<Text>() : null;
-            var importCoverBtn = Btn(statsBox, "ImportCoverButton", "导入曲绘…", 146, 86, 132, 34, ImportCover, BtnStyle.Secondary, 16);
+            var importCoverBtn = Btn(_leftPanel, "ImportCoverButton", "导入曲绘…", 162, 250, 132, 34, ImportCover, BtnStyle.Secondary, 16);
             _importCoverText = importCoverBtn.transform.Find("Label") != null ? importCoverBtn.transform.Find("Label").GetComponent<Text>() : null;
-            UiKit.Separator(_leftPanel, 18, 366, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+            UiKit.Separator(_leftPanel, 18, 314, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
 
-            Lbl(_leftPanel, "SecScroll", "滚 动 视 图", 20, 380, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Lbl(_leftPanel, "SecScroll", "滚 动 视 图", 20, 328, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             // v21: removed the top row of scroll buttons and the bottom zoom caption (text overflowed / redundant).
-            Btn(_leftPanel, "ToStartRow", "⏮ 首 拍", 20, 412, 134, 38, () => JumpToBeat(0f), BtnStyle.Ghost, 20);
-            Btn(_leftPanel, "ToEndRow", "末 拍 ⏭", 166, 412, 134, 38, () => JumpToBeat(MaxPlayheadBeat), BtnStyle.Ghost, 20);
-            Btn(_leftPanel, "ZoomOut", "− 缩小网格", 20, 460, 134, 42, () => ChangeZoom(-1), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "ZoomIn", "+ 放大网格", 166, 460, 134, 42, () => ChangeZoom(1), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "ToStartRow", "⏮ 首 拍", 20, 360, 134, 38, () => JumpToBeat(0f), BtnStyle.Ghost, 20);
+            Btn(_leftPanel, "ToEndRow", "末 拍 ⏭", 166, 360, 134, 38, () => JumpToBeat(MaxPlayheadBeat), BtnStyle.Ghost, 20);
+            Btn(_leftPanel, "ZoomOut", "− 缩小网格", 20, 408, 134, 42, () => ChangeZoom(-1), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "ZoomIn", "+ 放大网格", 166, 408, 134, 42, () => ChangeZoom(1), BtnStyle.Secondary, 20);
             _zoomInfo = null; // v21: zoom level is self-evident from the larger grid; no caption row
-            UiKit.Separator(_leftPanel, 18, 520, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+            UiKit.Separator(_leftPanel, 18, 468, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
 
-            Lbl(_leftPanel, "SecListen", "试 听 与 拍 位", 20, 534, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            Btn(_leftPanel, "PrevBeat", "◀ 上一拍", 20, 566, 134, 42, () => NudgePlayhead(-0.5f), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "NextBeat", "下一拍 ▶", 166, 566, 134, 42, () => NudgePlayhead(0.5f), BtnStyle.Secondary, 20);
-            Btn(_leftPanel, "Preview", "▶ 试听 / 停止  (空格)", 20, 616, 280, 46, TogglePreview, BtnStyle.Cyan, 21);
-            _positionInfo = Lbl(_leftPanel, "PositionInfo", "", 20, 672, 280, 28, 16, Palette.Text, TextAnchor.MiddleCenter);
-            UiKit.Separator(_leftPanel, 18, 708, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
+            Lbl(_leftPanel, "SecListen", "试 听 与 拍 位", 20, 482, 220, 26, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Btn(_leftPanel, "PrevBeat", "◀ 上一拍", 20, 514, 134, 42, () => NudgePlayhead(-0.5f), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "NextBeat", "下一拍 ▶", 166, 514, 134, 42, () => NudgePlayhead(0.5f), BtnStyle.Secondary, 20);
+            Btn(_leftPanel, "Preview", "▶ 试听 / 停止  (空格)", 20, 564, 280, 46, TogglePreview, BtnStyle.Cyan, 21);
+            _positionInfo = Lbl(_leftPanel, "PositionInfo", "", 20, 620, 280, 28, 16, Palette.Text, TextAnchor.MiddleCenter);
+            UiKit.Separator(_leftPanel, 18, 656, 284, new Color(0.26f, 0.36f, 0.62f, 0.4f));
             // v17: preview speed (0.1..1.2x) and per-chart music offset (0.5ms resolution)
-            Lbl(_leftPanel, "SecPreviewCfg", "试 听 参 数", 20, 717, 220, 24, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
-            Lbl(_leftPanel, "SpeedLbl", "倍速", 20, 745, 46, 30, 16, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Btn(_leftPanel, "SpeedMinus", "−", 66, 745, 34, 30, () => AdjustPreviewSpeed(-0.05f), BtnStyle.Ghost, 21);
-            _previewSpeedText = Lbl(_leftPanel, "SpeedValue", "1.00×", 102, 745, 82, 30, 18, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Btn(_leftPanel, "SpeedPlus", "＋", 184, 745, 34, 30, () => AdjustPreviewSpeed(0.05f), BtnStyle.Ghost, 21);
-            Btn(_leftPanel, "SpeedReset", "复位", 222, 745, 48, 30, () => SetPreviewSpeed(1f), BtnStyle.Ghost, 14);
-            Lbl(_leftPanel, "OffsetLbl", "音乐偏移 ms（+晚  −早）", 20, 778, 280, 20, 13, Palette.Dim, TextAnchor.MiddleLeft);
-            Btn(_leftPanel, "OffsetMinus", "−0.5", 20, 800, 56, 32, () => AdjustMusicOffset(-0.5f), BtnStyle.Secondary, 16);
-            _musicOffsetField = UiKit.MakeInput(_leftPanel, "OffsetInput", 0, 1, 0, 1, 80, -800, 112, 32, "0.0", OnMusicOffsetEdited, 17);
-            Lbl(_leftPanel, "OffsetUnit", "ms", 195, 800, 22, 32, 14, Palette.Dim, TextAnchor.MiddleLeft);
-            Btn(_leftPanel, "OffsetPlus", "+0.5", 218, 800, 58, 32, () => AdjustMusicOffset(0.5f), BtnStyle.Secondary, 16);
+            Lbl(_leftPanel, "SecPreviewCfg", "试 听 参 数", 20, 665, 220, 24, 19, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Lbl(_leftPanel, "SpeedLbl", "倍速", 20, 693, 46, 30, 16, Palette.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Btn(_leftPanel, "SpeedMinus", "−", 66, 693, 34, 30, () => AdjustPreviewSpeed(-0.05f), BtnStyle.Ghost, 21);
+            _previewSpeedText = Lbl(_leftPanel, "SpeedValue", "1.00×", 102, 693, 82, 30, 18, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Btn(_leftPanel, "SpeedPlus", "＋", 184, 693, 34, 30, () => AdjustPreviewSpeed(0.05f), BtnStyle.Ghost, 21);
+            Btn(_leftPanel, "SpeedReset", "复位", 222, 693, 48, 30, () => SetPreviewSpeed(1f), BtnStyle.Ghost, 14);
+            Lbl(_leftPanel, "OffsetLbl", "音乐偏移 ms（+晚  −早）", 20, 726, 280, 20, 13, Palette.Dim, TextAnchor.MiddleLeft);
+            Btn(_leftPanel, "OffsetMinus", "−0.5", 20, 748, 56, 32, () => AdjustMusicOffset(-0.5f), BtnStyle.Secondary, 16);
+            _musicOffsetField = UiKit.MakeInput(_leftPanel, "OffsetInput", 0, 1, 0, 1, 80, -748, 112, 32, "0.0", OnMusicOffsetEdited, 17);
+            Lbl(_leftPanel, "OffsetUnit", "ms", 195, 748, 22, 32, 14, Palette.Dim, TextAnchor.MiddleLeft);
+            Btn(_leftPanel, "OffsetPlus", "+0.5", 218, 748, 58, 32, () => AdjustMusicOffset(0.5f), BtnStyle.Secondary, 16);
             // v26: preview segment in audio-time seconds (song-select loops exactly this range with fades)
-            Lbl(_leftPanel, "PreviewRangeLbl", "预览段", 20, 844, 44, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
-            _previewStartInput = UiKit.MakeInput(_leftPanel, "PreviewStartInput", 0, 1, 0, 1, 68, -844, 74, 26, "0.00", OnPreviewStartSecEdited, 13);
-            Lbl(_leftPanel, "PreviewRangeDash", "–", 144, 844, 10, 26, 14, Palette.Dim, TextAnchor.MiddleCenter);
-            _previewEndInput = UiKit.MakeInput(_leftPanel, "PreviewEndInput", 0, 1, 0, 1, 156, -844, 74, 26, "0.00", OnPreviewEndSecEdited, 13);
-            Lbl(_leftPanel, "PreviewRangeUnit", "秒", 232, 844, 14, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
-            Btn(_leftPanel, "PreviewRangeReset", "全曲", 248, 844, 50, 26, ResetPreviewRange, BtnStyle.Ghost, 12);
+            Lbl(_leftPanel, "PreviewRangeLbl", "预览段", 20, 792, 44, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
+            _previewStartInput = UiKit.MakeInput(_leftPanel, "PreviewStartInput", 0, 1, 0, 1, 68, -792, 74, 26, "0.00", OnPreviewStartSecEdited, 13);
+            Lbl(_leftPanel, "PreviewRangeDash", "–", 144, 792, 10, 26, 14, Palette.Dim, TextAnchor.MiddleCenter);
+            _previewEndInput = UiKit.MakeInput(_leftPanel, "PreviewEndInput", 0, 1, 0, 1, 156, -792, 74, 26, "0.00", OnPreviewEndSecEdited, 13);
+            Lbl(_leftPanel, "PreviewRangeUnit", "秒", 232, 792, 14, 26, 13, Palette.Dim, TextAnchor.MiddleLeft);
+            Btn(_leftPanel, "PreviewRangeReset", "全曲", 248, 792, 50, 26, ResetPreviewRange, BtnStyle.Ghost, 12);
             Lbl(_leftPanel, "KeyCheat", "空格 试听 · F5 试玩 · Ctrl+S 保存 · Ctrl+Z 撤销", 20, 892, 280, 24, 13, Palette.Muted, TextAnchor.MiddleCenter);
         }
 
@@ -375,6 +369,27 @@ namespace LumenLeap
             var phHandle = UiKit.TL(_playheadLine, "Handle", -5, -4, 13, 13);
             UiKit.AddImage(phHandle, Color.white, false, false, ArtLib.Circle);
             _playheadLine.gameObject.SetActive(false);
+
+            // v28: vertical chart position bar beside the grid (bottom = beat 0, top = last playable beat).
+            _progressRail = UiKit.TL(_gridPanel, "ProgressRail", 1086, GridTop, 20, GridViewMaxHeight);
+            var railBg = UiKit.Round(_progressRail, new Color(0.034f, 0.055f, 0.145f, 0.98f), true);
+            railBg.raycastTarget = true;
+            UiKit.AddOutline(_progressRail, new Color(0.24f, 0.36f, 0.64f, 0.9f));
+            var railInput = _progressRail.gameObject.AddComponent<EditorProgressInput>();
+            railInput.controller = this;
+            railInput.rect = _progressRail;
+            var railTrack = UiKit.TL(_progressRail, "Track", 7, 6, 6, GridViewMaxHeight - 12f);
+            var railTrackImg = UiKit.Round(railTrack, new Color(0.014f, 0.028f, 0.085f, 0.97f), true);
+            railTrackImg.raycastTarget = false;
+            var railFill = UiKit.BL(_progressRail, "Fill", 7, 6, 6, 2);
+            var railFillImg = UiKit.Round(railFill, new Color(0.24f, 0.86f, 1f, 0.96f), true);
+            railFillImg.raycastTarget = false;
+            _progressFill = railFill;
+            var railKnob = UiKit.BL(_progressRail, "Knob", 1, 2, 18, 8);
+            var railKnobImg = UiKit.Round(railKnob, Palette.Gold, true);
+            railKnobImg.raycastTarget = false;
+            _progressKnob = railKnob;
+            UpdateProgressVisual();
         }
 
         private void BuildRightBar()
@@ -648,16 +663,7 @@ namespace LumenLeap
                 }
                 if (hasGap) gapRows++;
             }
-            if (_infoStats != null)
-            {
-                float sec = _chart.lengthBeats * 60f / Mathf.Max(1f, _chart.bpm);
-                _infoStats.text = Mathf.RoundToInt(_chart.bpm) + " BPM · " + _chart.difficulty + " · " + sec.ToString("0.0") + " 秒\n" +
-                    "光块 " + notes + " + 长条 " + holds + " · 跳板 " + pads + " · " + _chart.LaneCount + " 列（扩 " + _chart.ClampedLeft + "/" + _chart.ClampedRight + "）\n" +
-                    "掉落 " + drop + " · 飞天 " + fly + " · 平移 " + slide + " · 空心 " + gapCells;
-            }
             if (_zoomInfo != null) _zoomInfo.text = "网格行高 " + Mathf.RoundToInt(_rowHeight) + " px  ·  显示 " + _visibleRows + " 行";
-            if (_extendLeftText != null) _extendLeftText.text = "左扩 " + _chart.ClampedLeft + "/3";
-            if (_extendRightText != null) _extendRightText.text = "右扩 " + _chart.ClampedRight + "/3";
             UpdatePositionInfo();
         }
 
@@ -671,6 +677,29 @@ namespace LumenLeap
             int centis = Mathf.RoundToInt(audioSec * 100f);
             string clock = (centis / 6000).ToString("00") + ":" + ((centis / 100) % 60).ToString("00") + "." + (centis % 100).ToString("00");
             _positionInfo.text = "第 " + beatInt + " 拍 · " + clock;
+            UpdateProgressVisual();
+        }
+
+        private void UpdateProgressVisual()
+        {
+            if (_progressRail == null) return;
+            float inner = Mathf.Max(1f, _progressRail.rect.height - 12f);
+            float maxBeat = Mathf.Max(0.0001f, MaxPlayheadBeat);
+            float frac = Mathf.Clamp01(_playheadBeat / maxBeat);
+            if (_progressFill != null) _progressFill.sizeDelta = new Vector2(_progressFill.sizeDelta.x, Mathf.Max(2f, inner * frac));
+            if (_progressKnob != null) _progressKnob.anchoredPosition = new Vector2(1f, 2f + inner * frac);
+        }
+
+        /// <summary>v28: click/drag on the vertical rail jumps to the closest row (bottom=0, top=last playable beat).</summary>
+        public void AcceptProgressPointer(PointerEventData e, RectTransform area)
+        {
+            if (!_active || e == null || area == null || e.button != PointerEventData.InputButton.Left) return;
+            Vector2 local;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(area, e.position, e.pressEventCamera, out local)) return;
+            float t = Mathf.Clamp01(Mathf.InverseLerp(area.rect.yMin, area.rect.yMax, local.y));
+            float step = Mathf.Max(0.0001f, _chart.rowStepBeats);
+            float beat = Mathf.Round(t * MaxPlayheadBeat / step) * step;
+            JumpToBeat(Mathf.Clamp(beat, 0f, MaxPlayheadBeat));
         }
 
         private void SelectTool(int idx, bool announce)
@@ -2144,6 +2173,24 @@ namespace LumenLeap
                    " bpm=" + _chart.bpm + " sourceBpm=" + _chart.sourceBpm + " lengthBeats=" + _chart.lengthBeats.ToString("0.0");
         }
 
+        /// <summary>Dev-QA: send a real left-pointer-down to the vertical progress rail at the given 0..1 height.</summary>
+        public bool DevProgressClickForQA(float normalized)
+        {
+            if (_progressRail == null) return false;
+            var input = _progressRail.GetComponent<EditorProgressInput>();
+            if (input == null) return false;
+            float t = Mathf.Clamp01(normalized);
+            var r = _progressRail.rect;
+            Vector3 world = _progressRail.TransformPoint(new Vector3(r.center.x, Mathf.Lerp(r.yMin, r.yMax, t), 0f));
+            var e = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(null, world)
+            };
+            input.OnPointerDown(e);
+            return true;
+        }
+
         /// <summary>Dev-QA: drive an actual left click on a pad cell after bringing it onto the fixed blue line.</summary>
         public bool DevClickPadForQA(int padIndex)
         {
@@ -2437,6 +2484,23 @@ namespace LumenLeap
         {
             // Move the hover highlight immediately even if the pointer enters and clicks in the same frame.
             if (controller != null) controller.EditorPointerMove(ToLocal(e));
+        }
+    }
+
+    /// <summary>v28: pointer bridge for the vertical chart progress rail beside the grid.</summary>
+    public class EditorProgressInput : MonoBehaviour, IPointerDownHandler, IDragHandler
+    {
+        public ChartEditorController controller;
+        public RectTransform rect;
+
+        public void OnPointerDown(PointerEventData e)
+        {
+            if (controller != null) controller.AcceptProgressPointer(e, rect);
+        }
+
+        public void OnDrag(PointerEventData e)
+        {
+            if (controller != null) controller.AcceptProgressPointer(e, rect);
         }
     }
 }

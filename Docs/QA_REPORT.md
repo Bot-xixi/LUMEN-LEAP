@@ -849,6 +849,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 
 - ChartEditor.UpdatePositionInfo: removed row and 试听中; beatInt=floor(row*step+.5), audioSec=max(0,playheadBeat*SecondsPerBeat+musicOffsetMs*.001), centis=round(audioSec*100), text="第 "+beatInt+" 拍 · "+mm:ss.ff. DevPreviewProbe includes pos. QA RangeQARoutine jumps to row49 (beat24.5) and logs pos="第 25 拍 · 00:11.48"; after preview advance beat25.50 logs pos="第 26 拍 · 00:11.95"; audio envelope unchanged. Screenshot unity_v27_beat_time/rangeqa_03_editor_beat_time.png; selftest83/83 errors0.
 
+### 8.34 反馈追加 28：删左扩右扩/统计框 + 制谱器纵向可点击进度条（v28）
+
+- Removed top `ExtendLeft`/`ExtendRight` buttons and field refs; removed StatsBox frame/Stats text; kept ImportAudioButton x26 y250 w134 and ImportCoverButton x162 y250 w132 direct on LeftPanel; compacted following sections up52 (see README). 
+- GridWidth 1094→1070; new ProgressRail x1086 y56 w20 h868 with bottom-up Fill + gold Knob; UpdatePositionInfo calls UpdateProgressVisual; EditorProgressInput handles pointer down/drag → AcceptProgressPointer uses RectTransformUtility → normalized y (bottom0 top last beat) → round to rowStep → JumpToBeat. 
+- QA log: layoutRemoved ExtendLeft/Right/StatsBox/Stats all True, imports true; progressClick25 → beat34.00, pos第34拍 00:15.94; progressClick80 → beat108.50, pos第109拍 00:50.86. Screenshots unity_v28_progress incl progressbar_25/80; selftest83/83 errors0 warnings4.
+
 ## 9. 结论
 
 - **可以立即验收与游玩的**：浏览器试玩版与 Unity 窗口版（`Build/Windows/LumenLeap.exe`）均为 v2；三首曲目完整 UI、制谱器与

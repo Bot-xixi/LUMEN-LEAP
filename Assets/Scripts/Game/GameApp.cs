@@ -1523,6 +1523,18 @@ namespace LumenLeap
             yield return new WaitForSecondsRealtime(0.8f);
             Debug.Log("[LumenLeap] rangeQA editor " + _editor.DevPreviewProbe());
             yield return Capture("rangeqa_01_editor_range");
+            Debug.Log("[LumenLeap] rangeQA layoutRemoved ExtendLeft=" + (GameObject.Find("ExtendLeft") == null) +
+                      " ExtendRight=" + (GameObject.Find("ExtendRight") == null) + " StatsBox=" + (GameObject.Find("StatsBox") == null) +
+                      " Stats=" + (GameObject.Find("Stats") == null) + " ImportAudio=" + (GameObject.Find("ImportAudioButton") != null) +
+                      " ImportCover=" + (GameObject.Find("ImportCoverButton") != null));
+            bool rail25 = _editor.DevProgressClickForQA(0.25f);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] rangeQA progressClick25=" + rail25 + " " + _editor.DevPreviewProbe());
+            yield return Capture("rangeqa_06_progressbar_25");
+            bool rail80 = _editor.DevProgressClickForQA(0.80f);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] rangeQA progressClick80=" + rail80 + " " + _editor.DevPreviewProbe());
+            yield return Capture("rangeqa_07_progressbar_80");
             _editor.DevClickCellForQA(49, 0, true); // 24.5 beat: rounded integer beat + audio clock screenshot
             yield return new WaitForSecondsRealtime(0.15f);
             Debug.Log("[LumenLeap] rangeQA positionHalf " + _editor.DevPreviewProbe());
