@@ -56,6 +56,7 @@ namespace LumenLeap
         public float Progress => Mathf.Clamp01((Beat - _startBeat) / Mathf.Max(0.1f, _lengthBeats - _startBeat));
         public float SecondsRemaining => Mathf.Max(0f, Chart.SecondsAtBeat(_lengthBeats) - Chart.SecondsAtBeat(Beat));
         public float RunSpeed => _speed;
+        public float PlaybackSpeed => _playbackSpeed;
         public float PlayerX => _playerX;
         public float PlayerY => _playerY;
         public bool InAir => _inAir;
@@ -71,6 +72,7 @@ namespace LumenLeap
         private GameApp _app;
         private SettingsData _settings;
         private float _lengthBeats, _rowStep, _speed, _startBeat, _startSec;
+        private float _playbackSpeed = 1f;
         private float _musicOffsetSec;
         private float _runTime;     // seconds relative to _startBeat
         private float _chartTime;   // _startSec + _runTime
@@ -217,10 +219,11 @@ namespace LumenLeap
         // Setup
         // ==================================================================
 
-        public void Initialize(GameApp app, ChartData sourceChart, bool testMode, float requestedStartBeat, bool autoplay)
+        public void Initialize(GameApp app, ChartData sourceChart, bool testMode, float requestedStartBeat, bool autoplay, float playbackSpeed = 1f)
         {
             _app = app;
             _settings = SaveSystem.Settings;
+            _playbackSpeed = Mathf.Clamp(playbackSpeed <= 0f ? 1f : playbackSpeed, 0.1f, 1.2f);
             LoadMoveKeys();
             Chart = sourceChart.Clone();
             Chart.EnsureDefaults();
@@ -230,7 +233,9 @@ namespace LumenLeap
             _rowStep = Chart.rowStepBeats;
             _runMul = Mathf.Clamp(_settings.runSpeed <= 0f ? 1f : _settings.runSpeed, 0.5f, 3.0f);
             ArtLib.ResetStageLook();
-            _speed = Chart.RunSpeed * _runMul;
+            // v55: editor "谱面预览(Auto)" supplies the current 试听倍速. World flow speed (and the whole chart
+            // clock/animation through dt below) uses the same multiplier instead of ignoring it at 1x.
+            _speed = Chart.RunSpeed * _runMul * _playbackSpeed;
             _totalNotes = 0;
 
             // Choose a safe row/lane for the starting position.
@@ -348,9 +353,9 @@ namespace LumenLeap
             _camFov = 57f;
             ApplyCamera();
             _avatar.SetMode(_running ? AvatarMode.Run : AvatarMode.Idle);
-            _avatar.AnimSpeed = _running ? 1f : 0f;
+            _avatar.AnimSpeed = _running ? _playbackSpeed : 0f;
             RefreshPlayerTransform();
-            _avatar.AnimSpeed = _running ? 1f : 0f;
+            _avatar.AnimSpeed = _running ? _playbackSpeed : 0f;
             if (_app.Hud != null) _app.Hud.Refresh(this);
         }
 
@@ -427,6 +432,7 @@ namespace LumenLeap
                 clip = _metronomeClip;
             }
             _music.clip = clip;
+            _music.pitch = _playbackSpeed;
             _musicOffsetSec = _usingMetronome ? 0f : Mathf.Clamp(Chart.musicOffsetMs, -2000f, 2000f) * 0.001f;
         }
 
@@ -448,6 +454,7 @@ namespace LumenLeap
             {
                 _music.timeSamples = Mathf.RoundToInt(Mathf.Min(seek, _music.clip.length - 0.1f) * _music.clip.frequency);
             }
+            _music.pitch = _playbackSpeed;
             _music.Play();
         }
 
@@ -942,6 +949,8 @@ namespace LumenLeap
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             dt = Mathf.Min(dt, 0.08f);
+            // v55: pause-free editor Auto preview runs the entire runner at the chosen preview multiplier.
+            dt *= _playbackSpeed;
 
             // v4: after unpausing, a 3 second countdown with beat ticks before the music resumes.
             if (_resumeCountdownLeft > 0f)
@@ -1254,7 +1263,7 @@ namespace LumenLeap
                 _padPrevBeat = _startBeat;
                 _z = Chart.ZOfBeat(_beat) * _runMul;
                 _running = true;
-                _avatar.AnimSpeed = 1f;
+                _avatar.AnimSpeed = _playbackSpeed;
                 _avatar.SetMode(AvatarMode.Run);
                 StartMusicNow();
             }
@@ -1558,7 +1567,7 @@ namespace LumenLeap
             _z = Chart.ZOfBeat(_beat) * _runMul; // the forward beat is frozen once falling; only the drop + slide move
             if (_music != null && _music.isPlaying)
             {
-                _music.pitch = Mathf.Clamp(1f - _fallTime * 0.55f, 0.55f, 1f);
+                _music.pitch = _playbackSpeed * Mathf.Clamp(1f - _fallTime * 0.55f, 0.55f, 1f);
                 _music.volume = Mathf.Clamp01(_settings.master * _settings.music * Mathf.Max(0.15f, 0.8f - _fallTime));
             }
             if (_fallTime >= 0.92f && !_resultSent)
@@ -1625,6 +1634,18 @@ namespace LumenLeap
         public string DevV36AvatarProbe() { return _avatar != null ? _avatar.DevV36Probe() : "no-avatar"; }
         public string DevV48WinterProbe() { return _avatar != null ? _avatar.DevV48WinterProbe() : "no-avatar"; }
         public string DevV48WinterBounds() { return _avatar != null ? _avatar.DevV48WinterBounds() : "no-avatar"; }
+        public string DevV55SwingProbe() { return _avatar != null ? _avatar.DevV55SwingProbe() : "no-avatar"; }
+        public string DevV55SpeedProbe()
+        {
+            return "playback=" + _playbackSpeed.ToString("0.000") + " runMul=" + _runMul.ToString("0.000") +
+                   " baseRunSpeed=" + (Chart != null ? Chart.RunSpeed.ToString("0.000") : "?") +
+                   " worldRunSpeed=" + _speed.ToString("0.000") + " audioPitch=" + (_music != null ? _music.pitch.ToString("0.000") : "?") +
+                   " anim=" + (_avatar != null ? _avatar.AnimSpeed.ToString("0.000") : "?") +
+                   " runTime=" + _runTime.ToString("0.000") + " musicTime=" + (_music != null ? _music.time.ToString("0.000") : "?") +
+                   " beat=" + _beat.ToString("0.000") + " time=" + _chartTime.ToString("0.000") +
+                   " z=" + (_playerRoot != null ? _playerRoot.position.z.ToString("0.000") : "?") +
+                   " test=" + IsTestMode + " autoplay=" + IsAutoplay;
+        }
         public bool DevV37Holding => _holdNote != null;
         public string DevV37HoldProbe()
         {

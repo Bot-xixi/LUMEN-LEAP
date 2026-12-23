@@ -5,8 +5,16 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v54（2026-12-24）**
-> 下文的 v4–v53 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v54 章节和文末当前说明为准。
+> **当前版本：v55（2026-12-24）**
+> 下文的 v4–v54 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v55 章节和文末当前说明为准。
+
+## v55 3D 斜砍轨迹：沿视线的斜切面直线劈砍 · 直线刀光 · 编辑器 Auto 倍速
+
+- **不再在屏幕 XY 平面上转半圆**：`PlayerAvatar.HandSwingDirection` 改用摄像机实际 `right/up/forward` 建立 3D 挥击平面。起手方向是相机平面内的右上/左上对角线（左 `a=R*.70+U*.714`，右镜像）；挥砍参数 `theta=π*SmoothStep`，方向 `a*cos(theta) - camera.forward*sin(theta)`。手臂在真实 3D 中沿含视深轴的斜切面划过（cos 走斜线、sin 只改前后深度，朝后视镜头近侧压过轮廓），从后视看投影是一条斜直线。左蓝仍右上→左下，右红左上→右下，`u≤.10` 保持瞬移起手，`.10–.52` 完成斜砍，`.52–.62` 收势，`.62–1` 回到原垂手后摆待机。所有皮肤共用。
+- **直线化斜砍 QA（1536×864 视口实测）**：`Logs/player_v55_qa.log` 的 `DevV55SwingProbe` 采样两个手在归一化 `.10/.16/.23/.31/.39/.46/.52` 的实时剑尖屏幕位置。左侧投影弦 `233px`、相对弦最大垂直偏差 `18.8px=8.1%`；右侧弦`235px`、最大偏差`25.8px=11.0%`（旧版在XY平面直接转203°圆弧，半圆鼓包≈弦长61%，正是本次反馈的半圆）。`Screenshots/unity_v55_planar_swing/` 冻结帧可见：起手在右上/左上、中央斜线穿过帽沿/身形前方、落点左下/右下，三段在同一条斜线上。
+- **特效也去掉月牙**：`WinterSlashFx` 把原来面朝镜头的半圆月牙 ribbon 改为多层沿真实挥击对角线的直刃残光（长轴世界方向左 `(-.700,-.671,-.244)`、右镜像 `(.700,-.671,-.244)`），仍用 `TipWorldPosition` 每帧贴在实时剑尖；三层渐细直带+两道并行碎光，不再出现半圆外轮廓。`Sword3D` 的剑尖拖尾因真实 3D 轨迹变成直线而自然成直线。
+- **编辑器 Auto 预览继承当前试听倍速**：`ChartEditorController.StartTestPlay` 在 Auto 时把 `_previewSpeed` 传给 `GameApp.StartEditorTest → StartGame → RunnerGame.Initialize(playbackSpeed)`；普通手动试玩与正式游玩仍为1.0×。Runner 将 `_playbackSpeed` 同时作用于：音乐 `AudioSource.pitch`（含暂停/重试保留、掉落时乘原减速曲线）、每帧逻辑时钟 `dt *= _playbackSpeed`（谱面拍/流速/粒子/相机等同步缩放）、`_speed = Chart.RunSpeed * _runMul * _playbackSpeed`（人物实际前进速度同倍）、`PlayerAvatar.AnimSpeed = _playbackSpeed`（3D挥砍/跑步动画同倍）；`GameApp.RetryRun` 保存并复用该倍速。
+- **Auto 倍速 QA**（`--v55qa`）：自动预览0.50×时 `playback=.500 audioPitch=.500 anim=.500 worldRunSpeed4.254`（同条件下基准1.00×为 `playback=1.000 pitch=1.000 anim=1.000 worldRunSpeed8.508`），实际1.516s采样内拍的推进 `1.080 vs2.131 beat/s`、角色Z推进 `4.309 vs8.498单位/s`，两路均约为基准的0.507（音频时钟帧采样抖动，速度属性精确为0.5）。`v55_07_editor_auto_half_speed.png` 为0.5×Auto实况。`SelfTest PASS94/94`，构建 errors=0 warnings=0 size175.1MB；实时冬装QA无Exception。无存档/倍速偏好改动（QA恢复原值）。
 
 ## v54 制谱器：点蓝色细分高亮格，音符贴图却跑到上方——高亮与实际落点统一
 

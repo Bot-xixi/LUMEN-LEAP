@@ -3232,6 +3232,8 @@ namespace LumenLeap
         }
         public void DevV54ZoomForQA(int index) { ChangeZoom(Mathf.Clamp(index, 0, RowHeights.Length - 1) - _zoomIndex); }
         public void DevV54ClearSelectionForQA() { ClearCellSelection(); }
+        public void DevV55SetPreviewSpeed(float value) { SetPreviewSpeed(value); }
+        public float DevPreviewSpeedForQA() { return _previewSpeed; }
         public string DevV54HoverState()
         {
             if (_hoverRect == null) return "no-hover";
@@ -3579,7 +3581,7 @@ namespace LumenLeap
             // If we start inside empty/void cells the runner chooses the nearest solid row; the editor cursor stays as-is.
             if (_isDirty) SaveChart(true);
             _app.Audio.PlaySfx("sfx_start", 0.6f);
-            _app.StartEditorTest(_chart, sb, autoplay);
+            _app.StartEditorTest(_chart, sb, autoplay, autoplay ? _previewSpeed : 1f);
         }
 
         // ==================================================================

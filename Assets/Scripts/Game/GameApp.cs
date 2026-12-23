@@ -32,6 +32,7 @@ namespace LumenLeap
         private float _playStartBeat;
         private bool _autoPlay;
         private bool _lastRunAutoplay;
+        private float _lastRunPlaybackSpeed = 1f;
         private bool _offsetCalibrating;
         private bool _editorOpenedFromSongSelect;
         public bool EditorOpenedFromSongSelect => _editorOpenedFromSongSelect;
@@ -63,6 +64,7 @@ namespace LumenLeap
         private string _devV52QADir;
         private string _devV53QADir;
         private string _devV54QADir;
+        private string _devV55QADir;
         private string _devV37QADir;
         private string _devV38QADir;
         private string _devV39QADir;
@@ -147,6 +149,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV52QADir)) { EnterMenu(); StartCoroutine(V52ClearQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV53QADir)) { EnterMenu(); StartCoroutine(V53CombatQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV54QADir)) { EnterMenu(); StartCoroutine(V54HoverPlaceQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV55QADir)) { EnterMenu(); StartCoroutine(V55PlanarSwingAndAutoSpeedQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
@@ -210,6 +213,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v52qa=")) { _devV52QADir = a.Substring("--v52qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v53qa=")) { _devV53QADir = a.Substring("--v53qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v54qa=")) { _devV54QADir = a.Substring("--v54qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v55qa=")) { _devV55QADir = a.Substring("--v55qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
@@ -679,7 +683,7 @@ namespace LumenLeap
             else EnterMenu();
         }
 
-        public void StartGame(ChartData chart, bool testMode, float startBeat, bool autoplay)
+        public void StartGame(ChartData chart, bool testMode, float startBeat, bool autoplay, float playbackSpeed = 1f)
         {
             if (chart == null) return;
             if (chart.id != "tutorial-basic")
@@ -705,18 +709,21 @@ namespace LumenLeap
             var go = new GameObject("RunnerGame");
             Runner = go.AddComponent<RunnerGame>();
             _lastRunAutoplay = autoplay || _devAutoPlay;
-            Runner.Initialize(this, chart, testMode, startBeat, autoplay || _devAutoPlay);
+            _lastRunPlaybackSpeed = Mathf.Clamp(playbackSpeed <= 0f ? 1f : playbackSpeed, 0.1f, 1.2f);
+            Runner.Initialize(this, chart, testMode, startBeat, autoplay || _devAutoPlay, _lastRunPlaybackSpeed);
             Ui.ShowHud(Runner.Chart);
             Runner.ApplyLiveSettings();
             Ui.Hud.Refresh(Runner);
         }
 
-        public void StartEditorTest(ChartData chart, float startBeat, bool autoplay = false)
+        public void StartEditorTest(ChartData chart, float startBeat, bool autoplay = false, float playbackSpeed = 1f)
         {
             _playChart = chart.Clone();
             _playTest = true;
             _playStartBeat = startBeat;
-            StartGame(chart, true, startBeat, autoplay || _autoPlay);
+            bool auto = autoplay || _autoPlay;
+            // v55: only the editor's preview Auto carries its current 试听倍速 into the runner (manual test stays 1x).
+            StartGame(chart, true, startBeat, auto, auto ? playbackSpeed : 1f);
         }
 
         public void PauseGame()
@@ -745,7 +752,7 @@ namespace LumenLeap
             if (_playChart == null) return;
             bool test = _playTest;
             float sb = _playStartBeat;
-            StartGame(_playChart, test, sb, _lastRunAutoplay);
+            StartGame(_playChart, test, sb, _lastRunAutoplay, _lastRunPlaybackSpeed);
         }
 
         public void ReturnToSongSelect()
@@ -2120,6 +2127,76 @@ namespace LumenLeap
         }
 
         /// <summary>--v34qa=&lt;dir&gt;: exercise the tile/note modes, sub-beat note slots, tile FX panel and one runtime autoplay.</summary>
+        /// <summary>--v55qa=&lt;dir&gt;: freeze the new camera-aware 3D swing at several angles to measure its rear-view
+        /// straightness, then verify editor Auto preview carries 试听倍速 into clock/audio/movement/animation.</summary>
+        private IEnumerator V55PlanarSwingAndAutoSpeedQARoutine()
+        {
+            Directory.CreateDirectory(_devV55QADir);
+            _devShotsDir = _devV55QADir;
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            string oldSkin = SkinId;
+            EquipSkin("whale_winter");
+            yield return new WaitForSecondsRealtime(0.2f);
+            StartGame(SaveSystem.GetChart("lumen-leap-low").Clone(), true, 0f, true);
+            float waited = 0f;
+            while ((Runner == null || Runner.DevV36AvatarProbe().IndexOf("modelReady=True", StringComparison.Ordinal) < 0) && waited < 10f)
+            { waited += Time.unscaledDeltaTime; yield return null; }
+            Time.timeScale = 0f;
+            yield return null; yield return null;
+            float[] leftPhases = { 0.10f, 0.16f, 0.23f, 0.31f, 0.39f, 0.46f, 0.52f };
+            for (int i = 0; i < leftPhases.Length; i++)
+            {
+                Runner.DevV53SetAttackPhase(leftPhases[i], -1f);
+                yield return null; yield return null;
+                Debug.Log("[LumenLeap] v55 swingL phase=" + leftPhases[i].ToString("0.000") + " " + Runner.DevV55SwingProbe());
+                if (i == 0) yield return Capture("v55_01_winter_left_start");
+                if (i == 3) yield return Capture("v55_02_winter_left_mid");
+                if (i == 6) yield return Capture("v55_03_winter_left_end");
+            }
+            float[] rightPhases = { 0.10f, 0.16f, 0.23f, 0.31f, 0.39f, 0.46f, 0.52f };
+            for (int i = 0; i < rightPhases.Length; i++)
+            {
+                Runner.DevV53SetAttackPhase(-1f, rightPhases[i]);
+                yield return null; yield return null;
+                Debug.Log("[LumenLeap] v55 swingR phase=" + rightPhases[i].ToString("0.000") + " " + Runner.DevV55SwingProbe());
+                if (i == 0) yield return Capture("v55_04_winter_right_start");
+                if (i == 3) yield return Capture("v55_05_winter_right_mid");
+                if (i == 6) yield return Capture("v55_06_winter_right_end");
+            }
+            Runner.DevV53SetAttackPhase(-1f, -1f);
+            yield return null; yield return null;
+            Time.timeScale = 1f;
+            ReturnToEditor();
+            yield return new WaitForSecondsRealtime(0.45f);
+            if (State != AppState.ChartEditor || _editor == null) { Debug.Log("[LumenLeap] v55 speed setup FAILED"); Application.Quit(); yield break; }
+            float oldSpeed = _editor.DevPreviewSpeedForQA();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float factor = pass == 0 ? 0.5f : 1f;
+                _editor.DevV55SetPreviewSpeed(factor);
+                yield return null;
+                _editor.DevV42StartAutoPreview();
+                yield return new WaitForSecondsRealtime(0.35f);
+                if (Runner == null || State != AppState.Playing) { Debug.Log("[LumenLeap] v55 speed auto did not start factor=" + factor.ToString("0.00")); break; }
+                string tag = pass == 0 ? "half" : "full";
+                float t0 = Time.unscaledTime;
+                Debug.Log("[LumenLeap] v55 auto" + tag + "Start " + Runner.DevV55SpeedProbe());
+                float span = 0f;
+                while (span < 1.50f) { span += Time.unscaledDeltaTime; yield return null; }
+                float realSpan = Time.unscaledTime - t0;
+                Debug.Log("[LumenLeap] v55 auto" + tag + "End span=" + realSpan.ToString("0.0000") + " " + Runner.DevV55SpeedProbe());
+                if (pass == 0) yield return Capture("v55_07_editor_auto_half_speed");
+                ReturnToEditor();
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+            _editor.DevV55SetPreviewSpeed(oldSpeed);
+            EquipSkin(oldSkin);
+            Debug.Log("[LumenLeap] v55 QA complete skinRestored=" + oldSkin + " previewSpeedRestored=" + oldSpeed.ToString("0.00"));
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
         /// <summary>--v54qa=&lt;dir&gt;: use the real pointer path (pointer-down, hover, click) to verify where a note
         /// is drawn relative to the cyan subdivision-slot highlight, for all four slots.</summary>
         private IEnumerator V54HoverPlaceQARoutine()

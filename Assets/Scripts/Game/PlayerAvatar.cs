@@ -566,44 +566,52 @@ namespace LumenLeap
             }
         }
 
-        /// <summary>v53: one animation for both skins and both hands. Idle: arms hang down + slightly behind, sword
-        /// continuing the shoulder-hand straight line. On a hit: instant raise, downward diagonal chop, recover.
-        /// Left(blue): upper-RIGHT -> lower-LEFT. Right(red): upper-LEFT -> lower-RIGHT.</summary>
+        /// <summary>v55: one 3D swing for both skins and both hands. Idle still hangs down/back with sword collinear.
+        /// On a hit the arm sweeps a half circle in a plane that contains the camera view direction, not a flat
+        /// screen-space arc. Its rear-camera projection is a near-straight diagonal: left blue upper-RIGHT -> lower-LEFT;
+        /// right red upper-LEFT -> lower-RIGHT. The mid-sweep tips toward the rear camera (-camera.forward), so the
+        /// cut crosses in front of the silhouette instead of disappearing behind the hat. The depth change is real
+        /// 3D sweep motion, not a 2D icon rotating around the head.</summary>
         private Vector3 HandSwingDirection(bool left, float atk, out float drive, out bool slashTrail)
         {
             // z<0 is the camera side of the rear-view runner, so the overhead windup and chop read in front of hair/hat.
-            const float idleZ = -0.25f, raiseZ = -0.02f, chopZ = -0.48f;
+            const float idleZ = -0.25f;
             float idleAngle = left ? 232f : -52f;
-            // Upper-right for the left hand (36° in the xy plane), upper-left for the right hand (mirror 144°).
-            // Wide enough that the blade clears the hat silhouette in the rear camera.
-            float raiseAngle = left ? 32f : 148f;
-            float chopAngle = left ? 235f : -55f;
-            float angle = idleAngle, z = idleZ;
             drive = 0f;
             slashTrail = false;
-            if (atk >= 0f)
+            float z = idleZ;
+            float a = idleAngle * Mathf.Deg2Rad;
+            Vector3 idleDir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), z).normalized;
+            if (atk < 0f) return idleDir;
+
+            // Camera-plane diagonal copied into world space. cam.up/cam.forward include the rear camera's pitch,
+            // so this is a true 3D direction, not the old world-XY angle sweep.
+            Vector3 camRight = Vector3.right, camUp = Vector3.up, camForward = Vector3.forward;
+            Camera cam = Camera.main;
+            if (cam != null)
             {
-                float u = Mathf.Clamp01(atk / AttackDuration);
-                const float raiseHold = 0.10f, chopEnd = 0.52f, followEnd = 0.62f;
-                if (u <= raiseHold) { angle = raiseAngle; z = raiseZ; }
-                else if (u < chopEnd)
-                {
-                    float t = Mathf.InverseLerp(raiseHold, chopEnd, u);
-                    float e = Mathf.SmoothStep(0f, 1f, t);
-                    angle = Mathf.Lerp(raiseAngle, chopAngle, e); z = Mathf.Lerp(raiseZ, chopZ, e);
-                }
-                else if (u < followEnd) { angle = chopAngle; z = chopZ; }
-                else
-                {
-                    float t = Mathf.InverseLerp(followEnd, 1f, u);
-                    float e = Mathf.SmoothStep(0f, 1f, t);
-                    angle = Mathf.Lerp(chopAngle, idleAngle, e); z = Mathf.Lerp(chopZ, idleZ, e);
-                }
-                drive = Mathf.Sin(Mathf.Clamp01((u - 0.08f) / 0.58f) * Mathf.PI);
-                slashTrail = u > 0.11f && u < 0.69f;
+                camRight = cam.transform.right; camUp = cam.transform.up; camForward = cam.transform.forward;
             }
-            float a = angle * Mathf.Deg2Rad, xy = Mathf.Sqrt(Mathf.Max(0f, 1f - z * z));
-            return new Vector3(Mathf.Cos(a) * xy, Mathf.Sin(a) * xy, z).normalized;
+            // Same diagonal for both skins; right hand is the mirror across the camera's vertical axis.
+            Vector3 upRight = (camRight * (left ? 0.70f : -0.70f) + camUp * 0.714f).normalized;
+            float u = Mathf.Clamp01(atk / AttackDuration);
+            const float raiseHold = 0.10f, chopEnd = 0.52f, followEnd = 0.62f;
+            drive = Mathf.Sin(Mathf.Clamp01((u - 0.08f) / 0.58f) * Mathf.PI);
+            slashTrail = u > 0.11f && u < 0.69f;
+            if (u <= raiseHold) return upRight;
+            if (u < chopEnd)
+            {
+                // Sweep angle around the camera view ray. From the rear camera the cos(theta) movement is the
+                // straight diagonal; sin(theta) only changes depth toward the near side (-forward), keeping it visible.
+                float t = Mathf.InverseLerp(raiseHold, chopEnd, u);
+                float e = Mathf.SmoothStep(0f, 1f, t);
+                float theta = Mathf.PI * e;
+                return (upRight * Mathf.Cos(theta) - camForward * Mathf.Sin(theta)).normalized;
+            }
+            if (u < followEnd) return -upRight;
+            // Short recovery: lower-left/lower-right back to the down/back idle only ~19° apart.
+            float recover = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(followEnd, 1f, u));
+            return Vector3.Slerp(-upRight, idleDir, recover).normalized;
         }
 
         private void UpdateSword3D(Sword3D sword, Transform hand, Transform arm, bool left, float drive, bool slashTrail)
@@ -649,6 +657,20 @@ namespace LumenLeap
                    " fxAnchorR=" + (_winterSlashR != null ? _winterSlashR.AnchorWorld.ToString("0.00") : "?");
         }
         public string DevV48WinterBounds() { return _model3d != null ? _model3d.DevWinterMeshProbe() : "no-model"; }
+        public string DevV55SwingProbe()
+        {
+            Camera cam = Camera.main;
+            if (cam == null || _swordL == null || _swordR == null) return "no-camera-or-sword";
+            Vector3 vl = cam.WorldToViewportPoint(_swordL.TipWorldPosition);
+            Vector3 vr = cam.WorldToViewportPoint(_swordR.TipWorldPosition);
+            Vector3 al = cam.WorldToViewportPoint(_model3d.ArmLeft.position);
+            return "tipLVp=" + vl.x.ToString("0.00000") + "," + vl.y.ToString("0.00000") +
+                   " tipRVp=" + vr.x.ToString("0.00000") + "," + vr.y.ToString("0.00000") +
+                   " armLVp=" + al.x.ToString("0.00000") + "," + al.y.ToString("0.00000") +
+                   " armL=" + _swordL.transform.up.ToString("0.000") + " armR=" + _swordR.transform.up.ToString("0.000") +
+                   " fxAxisL=" + (_winterSlashL != null ? _winterSlashL.StreakAxisWorld.ToString("0.000") : "?") +
+                   " fxAxisR=" + (_winterSlashR != null ? _winterSlashR.StreakAxisWorld.ToString("0.000") : "?");
+        }
         public string DevV50ShowcaseProbe()
         {
             return "front=" + FrontShowcase + " winterLook=" + _winterLook + " sprite=" + (_body != null && _body.sprite != null ? _body.sprite.name : "null") +

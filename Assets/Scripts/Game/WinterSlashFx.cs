@@ -4,8 +4,11 @@ using UnityEngine.Rendering;
 
 namespace LumenLeap
 {
-    /// <summary>v48: winter weapon VFX — a layered blue/cyan brush crescent rebuilt as vertex-coloured mesh ribbons.
-    /// It mirrors the reference's curling ink slash (deep blue outer streak, cyan core, ragged tapered ends).</summary>
+    /// <summary>v48/v55: winter weapon VFX — layered blue/cyan vertex-coloured mesh ribbons.
+    /// v55 replaces the face-on semicircular crescent with a tapered, straight slash streak. Its long axis follows
+    /// the actual 3D swing's rear-camera diagonal and its leading/glowing region stays centered on the live sword tip.
+    /// The old crescent read as a flat 2D half-circle even when the arm moved through depth; this ribbon lies along
+    /// the screen projection of the real 3D sweep plane.</summary>
     public class WinterSlashFx : MonoBehaviour
     {
         public const float Duration = 0.30f;
@@ -19,6 +22,7 @@ namespace LumenLeap
         public bool Active => _t >= 0f;
         public bool Warm => _warm;
         public Vector3 AnchorWorld => _anchorWorld;
+        public Vector3 StreakAxisWorld => transform.right;
 
         public static WinterSlashFx Create(Transform parent, string name, bool left, bool warm = false)
         {
@@ -94,7 +98,18 @@ namespace LumenLeap
             float s = Mathf.Lerp(0.96f, 1.40f, Mathf.SmoothStep(0f, 1f, u));
             transform.localScale = new Vector3(s, s, 1f);
             transform.position = _anchorWorld;
-            transform.rotation = Quaternion.Euler(0f, 0f, (_left ? 1f : -1f) * Mathf.Lerp(-24f, 12f, Mathf.SmoothStep(0f, 1f, u)));
+            // v55: rear-view diagonal of the real 3D swing plane. Left blue sweeps down-left (upper-right to
+            // lower-left), right red sweeps down-right. The ribbon is perpendicular to the view and is aligned
+            // to the sweep chord, so its long axis is always the straight slash trajectory, not an arc.
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                Vector3 dir = (cam.transform.right * (_left ? -1f : 1f) * 0.70f - cam.transform.up * 0.714f).normalized;
+                Vector3 zAxis = -cam.transform.forward;
+                Vector3 yAxis = Vector3.Cross(zAxis, dir).normalized;
+                transform.rotation = Quaternion.LookRotation(zAxis, yAxis);
+            }
+            else transform.rotation = Quaternion.Euler(0f, 0f, _left ? 45f : -45f);
             if (_material != null)
             {
                 _material.SetColor("_Color", new Color(1f, 1f, 1f, fade));
@@ -105,55 +120,49 @@ namespace LumenLeap
         private Mesh BuildMesh()
         {
             var verts = new List<Vector3>(); var cols = new List<Color>(); var uvs = new List<Vector2>(); var tris = new List<int>();
-            float sign = _left ? 1f : -1f;
-            // Outer ink stroke
-            AddRibbon(verts, cols, uvs, tris, sign, 1.36f, 0.185f, 128f, 226f, 34,
-                _warm ? new Color(0.66f, 0.05f, 0.16f, 0.92f) : new Color(0.03f, 0.12f, 0.66f, 0.92f),
-                _warm ? new Color(1f, 0.24f, 0.34f, 0.92f) : new Color(0.07f, 0.34f, 1f, 0.92f), 0.075f, 1.1f);
-            // Main crescent — deep blue at the outer rim fading to bright cyan at the cutting edge
-            AddRibbon(verts, cols, uvs, tris, sign, 1.14f, 0.43f, 115f, 236f, 40,
-                _warm ? new Color(0.86f, 0.09f, 0.20f, 0.96f) : new Color(0.07f, 0.36f, 1f, 0.96f),
-                _warm ? new Color(1f, 0.54f, 0.56f, 0.98f) : new Color(0.40f, 0.84f, 1f, 0.98f), 0.10f, 2.6f);
-            // Thin white-cyan inner highlight
-            AddRibbon(verts, cols, uvs, tris, sign, 0.965f, 0.10f, 126f, 218f, 30,
-                _warm ? new Color(1f, 0.42f, 0.48f, 0.96f) : new Color(0.28f, 0.74f, 1f, 0.96f),
-                _warm ? new Color(1f, 0.95f, 0.90f, 0.98f) : new Color(0.93f, 0.99f, 1f, 0.98f), 0.045f, 4.4f);
-            // Detached slash flecks on the outer rim
-            AddRibbon(verts, cols, uvs, tris, sign, 1.55f, 0.055f, 144f, 190f, 12,
-                _warm ? new Color(0.88f, 0.15f, 0.26f, 0.78f) : new Color(0.08f, 0.38f, 1f, 0.78f),
-                _warm ? new Color(1f, 0.58f, 0.58f, 0.85f) : new Color(0.33f, 0.8f, 1f, 0.85f), 0.10f, 8.7f);
-            var m = new Mesh { name = "WinterSlashCrescent_" + (_left ? "L" : "R") };
+            Color deep = _warm ? new Color(0.66f, 0.04f, 0.15f, 0.72f) : new Color(0.03f, 0.12f, 0.68f, 0.72f);
+            Color mid = _warm ? new Color(1f, 0.18f, 0.27f, 0.94f) : new Color(0.07f, 0.38f, 1f, 0.94f);
+            Color bright = _warm ? new Color(1f, 0.68f, 0.65f, 0.98f) : new Color(0.55f, 0.90f, 1f, 0.98f);
+            Color hot = _warm ? new Color(1f, 0.96f, 0.90f, 1f) : new Color(0.94f, 0.99f, 1f, 1f);
+            // Long straight afterimage, with a hotter narrow core. Each pass is tapered to a point at both ends.
+            AddStreak(verts, cols, uvs, tris, 0f, 0f, 1.32f, 0.245f, 1.05f, deep, mid, 0.16f, 1.1f);
+            AddStreak(verts, cols, uvs, tris, 0f, 0f, 1.24f, 0.105f, 0.82f, mid, bright, 0.08f, 2.6f);
+            AddStreak(verts, cols, uvs, tris, 0f, 0f, 1.06f, 0.032f, 0.68f, bright, hot, 0.035f, 4.4f);
+            // Two fine parallel tail sparks keep the slash energy without bending the silhouette into a crescent.
+            AddStreak(verts, cols, uvs, tris, 0.04f, -0.19f, 0.47f, 0.024f, 0.86f, deep, bright, 0.03f, 8.1f);
+            AddStreak(verts, cols, uvs, tris, -0.10f, 0.20f, 0.34f, 0.022f, 0.86f, deep, bright, 0.03f, 5.3f);
+            var m = new Mesh { name = "WinterSlashStreak_" + (_left ? "L" : "R") };
             m.SetVertices(verts); m.SetColors(cols); m.SetUVs(0, uvs); m.SetTriangles(tris, 0);
             m.RecalculateBounds();
             return m;
         }
 
-        private static void AddRibbon(List<Vector3> verts, List<Color> cols, List<Vector2> uvs, List<int> tris,
-            float sign, float radius, float thickness, float a0, float a1, int steps, Color edgeColor, Color coreColor, float ragged, float phase)
+        private static void AddStreak(List<Vector3> verts, List<Color> cols, List<Vector2> uvs, List<int> tris,
+            float centerX, float centerY, float halfLength, float halfWidth, float taperPower,
+            Color edgeColor, Color coreColor, float ragged, float phase)
         {
             int b = verts.Count;
+            const int steps = 44;
             for (int i = 0; i <= steps; i++)
             {
                 float t = i / (float)steps;
-                float a = Mathf.Deg2Rad * Mathf.Lerp(a0, a1, t);
-                float taper = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI)), 0.62f);
-                float jitter = 1f + ragged * 0.03f * (Mathf.Sin(t * 23.4f + phase) * 0.55f + Mathf.Sin(t * 57.0f + phase * 1.7f) * 0.30f);
-                float w = thickness * taper * jitter;
-                float outer = radius + w * 0.56f, inner = radius - w * 0.44f;
-                for (int k = 0; k < 2; k++)
+                float taper = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * Mathf.PI)), taperPower);
+                float jitter = 1f + ragged * 0.6f * (Mathf.Sin(t * 31.4f + phase) * 0.62f + Mathf.Sin(t * 73f + phase * 1.7f) * 0.25f);
+                float w = Mathf.Max(0.0005f, halfWidth * taper * jitter);
+                float x = centerX + Mathf.Lerp(-halfLength, halfLength, t);
+                for (int k = -1; k <= 1; k++)
                 {
-                    float r = k == 0 ? inner : outer;
-                    float x = Mathf.Cos(a) * r * sign;
-                    float y = Mathf.Sin(a) * r + 0.05f;
-                    verts.Add(new Vector3(x, y, 0f));
-                    float f = k == 0 ? 0f : 1f;
-                    cols.Add(Color.Lerp(coreColor, edgeColor, f));
-                    uvs.Add(new Vector2(t, f));
+                    verts.Add(new Vector3(x, centerY + k * w, 0f));
+                    cols.Add(k == 0 ? coreColor : Color.Lerp(coreColor, edgeColor, 0.86f));
+                    uvs.Add(new Vector2(t, k == 0 ? 0.5f : (k < 0 ? 0f : 1f)));
                 }
                 if (i == 0) continue;
-                int p = b + (i - 1) * 2;
-                tris.Add(p); tris.Add(p + 2); tris.Add(p + 1);
-                tris.Add(p + 1); tris.Add(p + 2); tris.Add(p + 3);
+                int p = b + (i - 1) * 3;
+                for (int k = 0; k < 2; k++)
+                {
+                    tris.Add(p + k); tris.Add(p + 3 + k); tris.Add(p + 1 + k);
+                    tris.Add(p + 1 + k); tris.Add(p + 3 + k); tris.Add(p + 4 + k);
+                }
             }
         }
 
