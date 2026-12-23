@@ -66,6 +66,7 @@ namespace LumenLeap
         private string _devV40QADir;
         private string _devV43QADir;
         private string _devV46QADir;
+        private string _devWinterQADir;
         private string _devV42QADir;
         private bool _devSelfTest;
         private bool _devFilePickTest;
@@ -146,6 +147,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV40QADir)) { EnterMenu(); StartCoroutine(V40QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV43QADir)) { EnterMenu(); StartCoroutine(V43QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV46QADir)) { EnterMenu(); StartCoroutine(V46QARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devWinterQADir)) { EnterMenu(); StartCoroutine(WinterQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV42QADir)) { EnterMenu(); StartCoroutine(V42QARoutine()); return; }
             if (_devFilePickTest) { StartCoroutine(FilePickTestRoutine()); return; }
             if (_devSavePickTest) { StartCoroutine(SavePickTestRoutine()); return; }
@@ -200,6 +202,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v40qa=")) { _devV40QADir = a.Substring("--v40qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v43qa=")) { _devV43QADir = a.Substring("--v43qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
                 else if (a == "--selftest") _devSelfTest = true;
                 else if (a == "--filepicktest") _devFilePickTest = true;
@@ -1694,6 +1697,66 @@ namespace LumenLeap
             while (Runner != null && Runner.DevV37Holding && total < 2f) { total += Time.unscaledDeltaTime; yield return null; }
             Debug.Log("[LumenLeap] v37 holdDone total=" + total.ToString("0.000") + " " + (Runner != null ? Runner.DevV37HoldProbe() : "no-runner"));
             Debug.Log("[LumenLeap] v37qa complete state=" + State + " runner=" + (Runner != null) + " avatar=" + (Runner != null ? Runner.DevV36AvatarProbe() : "no-runner"));
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
+        /// <summary>--winterqa=&lt;dir&gt;: equip whale_winter, capture the skin picker/gameplay/winter weapons and slash VFX, then restore skin.</summary>
+        private IEnumerator WinterQARoutine()
+        {
+            Directory.CreateDirectory(_devWinterQADir);
+            _devShotsDir = _devWinterQADir;
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            string oldSkin = SkinId;
+            EquipSkin("whale_default");
+            yield return new WaitForSecondsRealtime(0.2f);
+            OpenSkinPicker();
+            yield return new WaitForSecondsRealtime(0.35f);
+            Debug.Log("[LumenLeap] v48 skinPickerStart " + Ui.DevV48SkinProbe());
+            var winterCard = GameObject.Find("SkinCard1");
+            if (winterCard != null) winterCard.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v48 skinPickerClickedWinter " + Ui.DevV48SkinProbe());
+            var defaultCard = GameObject.Find("SkinCard0");
+            if (defaultCard != null) defaultCard.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v48 skinPickerClickedDefault " + Ui.DevV48SkinProbe());
+            winterCard = GameObject.Find("SkinCard1");
+            if (winterCard != null) winterCard.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v48 skinPicker " + Ui.DevV48SkinProbe());
+            yield return Capture("winter_01_skin_picker");
+            CloseOverlay();
+            yield return new WaitForSecondsRealtime(0.3f);
+            var chart = SaveSystem.GetChart("lumen-leap-low").Clone();
+            StartGame(chart, true, 0f, true);
+            float waited = 0f;
+            while ((Runner == null || Runner.DevV36AvatarProbe().IndexOf("modelReady=True", StringComparison.Ordinal) < 0) && waited < 10f)
+            { waited += Time.unscaledDeltaTime; yield return null; }
+            yield return new WaitForSecondsRealtime(0.35f);
+            Debug.Log("[LumenLeap] v48 winterReady waited=" + waited.ToString("0.00") + " " + (Runner != null ? Runner.DevV48WinterProbe() : "no-runner")); Debug.Log("[LumenLeap] v48 bounds " + (Runner != null ? Runner.DevV48WinterBounds() : "no-runner"));
+            yield return Capture("winter_02_gameplay_run");
+            Runner.DevTriggerSlash(0);
+            yield return new WaitForSecondsRealtime(0.05f);
+            Debug.Log("[LumenLeap] v48 slashL1 " + Runner.DevV48WinterProbe());
+            yield return Capture("winter_03_slash_blue_a");
+            yield return new WaitForSecondsRealtime(0.055f);
+            Debug.Log("[LumenLeap] v48 slashL2 " + Runner.DevV48WinterProbe());
+            yield return Capture("winter_04_slash_blue_b");
+            yield return new WaitForSecondsRealtime(0.06f);
+            Debug.Log("[LumenLeap] v48 slashL3 " + Runner.DevV48WinterProbe());
+            yield return Capture("winter_05_slash_blue_c");
+            yield return new WaitForSecondsRealtime(0.35f);
+            Runner.DevTriggerSlash(1);
+            yield return new WaitForSecondsRealtime(0.065f);
+            Debug.Log("[LumenLeap] v48 slashR1 " + Runner.DevV48WinterProbe());
+            yield return Capture("winter_06_slash_red_a");
+            yield return new WaitForSecondsRealtime(0.06f);
+            Debug.Log("[LumenLeap] v48 slashR2 " + Runner.DevV48WinterProbe());
+            yield return Capture("winter_07_slash_red_b");
+            EquipSkin(oldSkin);
+            Debug.Log("[LumenLeap] winterqa complete skinRestored=" + oldSkin);
             yield return new WaitForSecondsRealtime(0.2f);
             Application.Quit();
         }

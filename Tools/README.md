@@ -7,6 +7,7 @@ All Python commands are run from the project root with Python 3.11+ (tested on P
 | `generate_art.py` | Draws the original PNG assets (sabers, notes, tiles, UI, sky, logo, icon). `make_fish_sprites()` delegates to `prepare_whale_sprites.build_all()`. |
 | `prepare_whale_sprites.py` | Cuts the user-supplied whale-girl sheet into clean 512px sprites: the front view for the menu idle showcase/portrait, and the **back view for the in-game third-person runner** (`fish_back_*.png`), including the 8-frame `fish_back_run_0..7` cycle. |
 | `Reference/whale_girl_three_views.jpg` | Archived user-provided reference sheet (1920×1080). |
+| `add_winter_outfit_glb.py` | Appends the CC0 DeepFish3D winter wardrobe (7 skinned parts from upstream `src/winter.js` builders, exported as `winter_geometry.json`) to the pruned dafeiyu GLB. Usage: `python Tools/add_winter_outfit_glb.py base.glb winter_geometry.json out.glb`. |
 | `generate_audio.py` | Synthesises the three original songs (WAV) and all sound effects. |
 | `generate_charts.py` | Builds the three charts and runs a playability bot over them with the real lateral-speed, jump-arc and nearest-lane rules. |
 | `window_launcher/create_shortcuts.ps1` | Creates `LumenLeap.lnk` / `鲸跃光轨.lnk` in the project root, both pointing at `Build\Windows\LumenLeap.exe` (Unity v2 player). |

@@ -501,3 +501,10 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 
 ### v47
 - SongSelect difficulty buttons now solid fills using DifficultyColor (selected slightly lighter 8%, pale rim, bold dark label; unselected full difficulty color). Removed DiffHint small caption entirely. 5+ difficulty wrapping kept. QA screenshots unity_v47_colors; selftest94/94.
+
+### v48
+- Skin picker now two clickable cards (whale_default / whale_winter) with fish_portrait/fish_winter_portrait; EquipSkin persists ll_skin. Card/button clicks tested in --winterqa.
+- Upstream winter wardrobe ported: DeepFish3D @5dd8e5e CC0 src/winter.js + winter-parts.js; 7 skinned parts (sweater, skirt, hat, bag, strap, bootL/R) baked into dafeiyu_cc0.glb via Tools/add_winter_outfit_glb.py on top of pruned base; new 2K JPGs tex_winter_{sweater,skirt,hat,bag,shoes}; same skin[0] 25 bones; DeepFish3DModel.ApplyAvatarMaterials maps them, SetOutfit hides original dress/hat/shoe_l/shoe_r + shows 7 winter renderers. Skirt COLOR_0 dye preserved. Main-menu cover still 2D initial by v33 convention.
+- Winter weapon: Sword3D winterStyle=true -> BuildWinter (curved leaf-tip ice blade, blue-white core + aura, gold petal guard/blue gems/navy grip/gold tassel/ice fangs, ice-blue trail), both hands; default red/blue prism sabers unchanged. Reference image2 has no ready mesh; procedural approximation only.
+- WinterSlashFx + Shaders/WinterSlash.shader: per-hand layered additive crescent (deep-blue outer/main/cyan-white inner/flecks), ~0.3s scale/rotate/fade, triggered by TriggerHand via PlayerAvatar; ticked each Update, reset in ResetPose; scene mesh bounds fixed (clamp sin, jitter). QA no NaN warning.
+- QA: --winterqa screenshots unity_v48_winter; log v48 skinPicker clicks roundtrip, winterParts7, winterOutfit True, swordWinter True, slash L/R active; skin restored. --deepfishqa default regression exit0; SelfTest94/94; build 0/0 size173.4MB.

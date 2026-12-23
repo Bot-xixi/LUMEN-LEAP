@@ -9,7 +9,12 @@
   - `Assets/StreamingAssets/DeepFish3D/dafeiyu_cc0.glb`：从上游 `assets/dafeiyu.glb` 裁剪，只保留角色、
     25 根骨骼、贴图及上述 6 段 CC0 动作。上游的 `victory`、`newOutfit`、`heroes`、`summon`
     四段舞蹈动作并非 CC0，已用 `Tools/prune_deepfish_glb.py` 删除（连同其未使用的 accessor/bufferView 数据），不随包分发。
-  - `Assets/Resources/DeepFish3D/tex_*.jpg|png`：从同一 GLB 提取的 9 张贴图（CC0），用于 Unity 内置渲染管线的自定义 unlit 材质。
+    v48 起另把上游 CC0 的网页冬装（`src/winter.js` + `assets/winter-parts.js` 里 `sweater/winterSkirt/hat/satchel/strap/boot×2`
+    经实际 JS 变换后的 7 个蒙皮部件）用 `Tools/add_winter_outfit_glb.py` 追加到该 GLB；骨格仍为原 skin[0] 的 25 骨。
+  - `Assets/Resources/DeepFish3D/tex_*.jpg|png`：从同一 GLB 提取的 9 张基础贴图（CC0），用于 Unity 内置渲染管线的自定义 unlit 材质。
+  - `Assets/Resources/DeepFish3D/tex_winter_{sweater,skirt,hat,bag,shoes}.jpg`：上游 `assets/winter-parts.js` 内嵌的 5 张冬装贴图（CC0，原为 WebP，转为 JPG）。
+  - `Assets/Resources/Art/fish_winter_portrait.png`：由用户提供的冬装三视图参考图裁切，用作皮肤卡片缩略图。
+  - 图2 的蓝金冰晶双刃和蓝焰弯月斩击为本项目按参考用 Unity 程序化实现的原创几何/着色（`Sword3D.cs`、`WinterSlashFx.cs`、`WinterSlash.shader`），不是上游素材。
   - `Assets/Resources/Shaders/DeepFishAvatar.shader`：本项目自写的无光照贴图着色器。
   - 运行时导入依赖 Unity glTFast 6.6.0（Apache-2.0，由 Unity Technologies 维护）。
 - 原项目不包含在本仓库的音频、配音、表情图集、第三方舞蹈、视频等均未引入。

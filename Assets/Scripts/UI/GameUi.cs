@@ -1437,27 +1437,54 @@ namespace LumenLeap
             ClearOverlay();
             var root = UiKit.Stretch(_overlayRoot, "SkinOverlay");
             var dim = UiKit.Stretch(root, "Dim");
-            UiKit.AddImage(dim, new Color(0.008f, 0.012f, 0.04f, 0.85f), false, true);
-            var panel = UiKit.Center(root, "SkinPanel", 0, 0, 980, 700);
-            UiKit.Round(panel, new Color(0.05f, 0.076f, 0.17f, 0.99f), true);
-            UiKit.AddOutline(panel, new Color(0.3f, 0.43f, 0.8f, 0.85f));
-            var accentBar = UiKit.TL(panel, "Accent", 46, 36, 6, 62);
+            UiKit.AddImage(dim, new Color(0.008f, 0.012f, 0.04f, 0.86f), false, true);
+            var panel = UiKit.Center(root, "SkinPanel", 0, 0, 1140, 760);
+            UiKit.Round(panel, new Color(0.045f, 0.069f, 0.16f, 0.995f), true);
+            UiKit.AddOutline(panel, new Color(0.30f, 0.43f, 0.8f, 0.85f));
+            var accentBar = UiKit.TL(panel, "Accent", 42, 34, 6, 62);
             UiKit.Round(accentBar, Palette.Cyan, false);
-            UiKit.LabelTL(panel, "Title", "角色皮肤", 68, 28, 500, 60, 46, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(panel, "Sub", "C H A R A C T E R   S K I N   /   鲸鱼娘", 70, 88, 760, 28, 18, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
+            UiKit.LabelTL(panel, "Title", "角色皮肤", 64, 24, 500, 60, 46, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.LabelTL(panel, "Sub", "C H A R A C T E R   S K I N   /   鲸鱼娘", 66, 86, 760, 28, 18, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             UiKit.MakeIconButton(panel, "SkinClose", "×", 1, 1, 1, 1, -32, -24, 54, 54, () => _app.CloseOverlay(), BtnStyle.Ghost, 34);
 
-            var portrait = UiKit.TL(panel, "SkinPortrait", 76, 150, 350, 350);
-            var pImg = UiKit.AddImage(portrait, Color.white, false, false, ArtLib.Spr("fish_portrait"));
-            pImg.preserveAspect = true;
-            UiKit.AddOutline(portrait, new Color(0.3f, 0.78f, 1f, 0.7f));
-            UiKit.LabelTL(panel, "SkinName", "初始造型 · 蓝发鲸鱼娘", 480, 172, 450, 50, 34, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(panel, "SkinDesc", "左手蓝刃、右手红刃，鲸鱼发饰与女仆裙的初始造型。\n当前版本只有这一套皮肤，后续会继续加入新服装。", 480, 232, 440, 100, 22, new Color(0.82f, 0.87f, 0.97f), TextAnchor.UpperLeft, FontStyle.Normal, true);
-            bool equipped = _app.SkinId == "whale_default";
-            UiKit.MakeButton(panel, "SkinEquip", equipped ? "当前使用中 ✓" : "装备此皮肤", 0, 1, 0, 1, 480, -364, 300, 62, () => { _app.EquipSkin("whale_default"); ShowSkinPicker(); }, equipped ? BtnStyle.Cyan : BtnStyle.Primary, 24);
-            UiKit.LabelTL(panel, "SkinTip", "已拥有 1 / 1 套皮肤 · 点击皮肤卡片即可装备", 480, 440, 460, 30, 18, Palette.Muted);
-            UiKit.MakeButton(panel, "SkinDone", "完成", 1, 1, 1, 1, -64, -592, 220, 62, () => _app.CloseOverlay(), BtnStyle.Primary, 24);
+            string[] ids = { "whale_default", "whale_winter" };
+            string[] titles = { "初始造型 · 蓝发鲸鱼娘", "冬装 · 鲸鱼娘" };
+            string[] portraits = { "fish_portrait", "fish_winter_portrait" };
+            string[] descs =
+            {
+                "蓝发鲸鱼娘 + 女仆裙基础造型。\n左手蓝刃、右手红刃，配鲸鱼发饰与尾巴。",
+                "毛绒鲸鱼帽、浅蓝围巾与奶白冬装外套。\n3D 光剑换成蓝金冰晶双刃，挥砍带蓝焰弯月斩击特效。"
+            };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string skinId = ids[i];
+                bool equipped = _app.SkinId == skinId;
+                Color accent = i == 0 ? Palette.Cyan : new Color(1f, 0.72f, 0.44f);
+                var card = UiKit.TL(panel, "SkinCard" + i, 60 + i * 520, 138, 500, 510);
+                var bg = UiKit.Round(card, equipped ? new Color(0.075f, 0.12f, 0.25f, 0.99f) : new Color(0.043f, 0.064f, 0.15f, 0.96f), true);
+                UiKit.AddOutline(card, equipped ? accent : new Color(0.24f, 0.34f, 0.56f, 0.8f));
+                var cardBtn = card.gameObject.AddComponent<Button>();
+                cardBtn.targetGraphic = bg; cardBtn.transition = Selectable.Transition.None;
+                cardBtn.onClick.AddListener(() => { _app.EquipSkin(skinId); ShowSkinPicker(); });
+                var fx = card.gameObject.AddComponent<UiButtonFx>(); fx.Bind(cardBtn, bg, new Color(0.043f, 0.064f, 0.15f, 0.96f));
+                var portrait = UiKit.TL(card, "SkinPortrait" + i, 85, 14, 330, 330);
+                var pImg = UiKit.AddRoundedCover(portrait, ArtLib.Spr(portraits[i]), 18f);
+                UiKit.AddOutline(portrait, equipped ? accent : new Color(0.28f, 0.42f, 0.7f, 0.7f));
+                UiKit.LabelTL(card, "SkinName" + i, titles[i], 20, 344, 460, 42, i == 0 ? 28 : 31, equipped ? accent : Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+                UiKit.LabelTL(card, "SkinDesc" + i, descs[i], 26, 386, 448, 64, 18, new Color(0.82f, 0.87f, 0.97f), TextAnchor.UpperCenter, FontStyle.Normal, true);
+                UiKit.MakeButton(card, "SkinEquip" + i, equipped ? "当前使用中 ✓" : "装备此皮肤", 0, 1, 0, 1, 102, -438, 296, 54,
+                    () => { _app.EquipSkin(skinId); ShowSkinPicker(); }, equipped ? BtnStyle.Cyan : BtnStyle.Primary, 23);
+            }
+            UiKit.LabelTL(panel, "SkinTip", "已拥有 2 套皮肤 · 点击卡片或下方按钮装备；进入谱面后的 3D 模型按所选皮肤显示。", 64, 674, 760, 32, 18, Palette.Muted);
+            UiKit.MakeButton(panel, "SkinDone", "完成", 0, 1, 0, 1, 884, -660, 208, 62, () => _app.CloseOverlay(), BtnStyle.Primary, 24);
         }
+        public string DevV48SkinProbe()
+        {
+            return "skin=" + (_app != null ? _app.SkinId : "?") + " card0=" + (GameObject.Find("SkinCard0") != null) +
+                   " card1=" + (GameObject.Find("SkinCard1") != null) +
+                   " winterEquip=" + (GameObject.Find("SkinEquip1") != null ? GameObject.Find("SkinEquip1").GetComponentInChildren<Text>().text : "missing");
+        }
+
         /// <summary>Small toast strip at the bottom of the screen (used by the chart editor).</summary>
         public void Toast(string message, Color? color = null)
         {

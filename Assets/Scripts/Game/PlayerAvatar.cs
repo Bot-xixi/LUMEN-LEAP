@@ -45,6 +45,8 @@ namespace LumenLeap
         private SpriteRenderer _body;
         private DeepFish3DModel _model3d;
         private Sword3D _swordL, _swordR;
+        private WinterSlashFx _winterSlashL, _winterSlashR;
+        private bool _swordWinterStyle;
         private bool _logged3DBounds;
         private bool _loggedHandAttach;
         private SpriteRenderer _bladeL, _bladeR;
@@ -248,6 +250,8 @@ namespace LumenLeap
             if (_trailR != null) { _trailR.emitting = false; _trailR.Clear(); }
             if (_swordL != null) _swordL.ResetSlash();
             if (_swordR != null) _swordR.ResetSlash();
+            if (_winterSlashL != null) _winterSlashL.ResetFx();
+            if (_winterSlashR != null) _winterSlashR.ResetFx();
         }
 
         public void TriggerHand(int color)
@@ -259,6 +263,7 @@ namespace LumenLeap
                 _slashArcTimeL = 0f;
                 if (_trailL != null) { _trailL.Clear(); _trailL.emitting = true; }
                 if (_swordL != null) _swordL.BeginSlash();
+                if (_winterSlashL != null) _winterSlashL.Begin();
             }
             else
             {
@@ -266,6 +271,7 @@ namespace LumenLeap
                 _slashArcTimeR = 0f;
                 if (_trailR != null) { _trailR.Clear(); _trailR.emitting = true; }
                 if (_swordR != null) _swordR.BeginSlash();
+                if (_winterSlashR != null) _winterSlashR.Begin();
             }
             // a quick lean sells the impact
             _sway = color == 0 ? -0.10f : 0.10f;
@@ -310,6 +316,8 @@ namespace LumenLeap
                 _atkR += dt;
                 if (_atkR >= AttackDuration) { _atkR = -1f; if (_trailR != null) _trailR.emitting = false; }
             }
+            if (_winterSlashL != null) _winterSlashL.Tick(dt);
+            if (_winterSlashR != null) _winterSlashR.Tick(dt);
             if (!use3D)
             {
                 UpdateSlashArc(ref _slashArcTimeL, _slashArcL, true, dt);
@@ -413,6 +421,7 @@ namespace LumenLeap
                 if (_slashArcR != null && _slashArcR.gameObject.activeSelf) _slashArcR.gameObject.SetActive(false);
                 if (_model3d != null && _model3d.Ready)
                 {
+                    _model3d.SetOutfit(GameApp.Instance != null ? GameApp.Instance.SkinId : "whale_default");
                     _model3d.Sync(_mode, false, AnimSpeed);
                     EnsureSwords3D();
                     if (!_logged3DBounds)
@@ -463,12 +472,30 @@ namespace LumenLeap
 
         private void EnsureSwords3D()
         {
+            bool winter = GameApp.Instance != null && GameApp.Instance.SkinId == "whale_winter";
+            if (_swordL != null && _swordWinterStyle != winter)
+            {
+                Destroy(_swordL.gameObject); Destroy(_swordR.gameObject);
+                if (_winterSlashL != null) Destroy(_winterSlashL.gameObject);
+                if (_winterSlashR != null) Destroy(_winterSlashR.gameObject);
+                _swordL = _swordR = null; _winterSlashL = _winterSlashR = null;
+            }
             if (_swordL != null) return;
-            _swordL = Sword3D.Create(transform, "BladeBlue3D", new Color(0.30f, 0.90f, 1f));
-            _swordR = Sword3D.Create(transform, "BladeRed3D", new Color(1f, 0.28f, 0.42f));
+            _swordWinterStyle = winter;
+            Color leftTint = winter ? new Color(0.38f, 0.82f, 1f) : new Color(0.30f, 0.90f, 1f);
+            Color rightTint = winter ? new Color(0.25f, 0.60f, 1f) : new Color(1f, 0.28f, 0.42f);
+            _swordL = Sword3D.Create(transform, "BladeBlue3D", leftTint, winter);
+            _swordR = Sword3D.Create(transform, "BladeRed3D", rightTint, winter);
+            if (winter)
+            {
+                _winterSlashL = WinterSlashFx.Create(transform, "WinterSlashBlue", true);
+                _winterSlashR = WinterSlashFx.Create(transform, "WinterSlashRed", false);
+            }
             if (_atkL >= 0f) _swordL.BeginSlash();
             if (_atkR >= 0f) _swordR.BeginSlash();
-            Debug.Log("[LumenLeap] v36 sword3D created length=" + Sword3D.BladeLength);
+            if (_atkL >= 0f && _winterSlashL != null) _winterSlashL.Begin();
+            if (_atkR >= 0f && _winterSlashR != null) _winterSlashR.Begin();
+            Debug.Log("[LumenLeap] v36 sword3D created length=" + Sword3D.BladeLength + " winter=" + winter);
         }
 
         /// <summary>
@@ -533,6 +560,18 @@ namespace LumenLeap
             if (_swordR != null) s += " redSwordRot=" + _swordR.transform.localEulerAngles.z.ToString("0.0") + " redTrail=" + _swordR.TrailEmitting;
             return s;
         }
+
+        public string DevV48WinterProbe()
+        {
+            return "skin=" + (GameApp.Instance != null ? GameApp.Instance.SkinId : "?") +
+                   " modelReady=" + (_model3d != null && _model3d.Ready) +
+                   " winterOutfit=" + (_model3d != null && _model3d.WinterOutfit) +
+                   " winterParts=" + (_model3d != null ? _model3d.WinterPartCount : -1) +
+                   " swordWinter=" + (_swordL != null && _swordL.IsWinterStyle) +
+                   " slashFx=" + (_winterSlashL != null) + "/" + (_winterSlashR != null) +
+                   " slashActive=" + (_winterSlashL != null && _winterSlashL.Active) + "/" + (_winterSlashR != null && _winterSlashR.Active);
+        }
+        public string DevV48WinterBounds() { return _model3d != null ? _model3d.DevWinterMeshProbe() : "no-model"; }
 
         private void OnDestroy()
         {

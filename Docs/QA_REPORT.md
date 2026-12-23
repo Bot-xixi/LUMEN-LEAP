@@ -980,6 +980,15 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - SongSelect DiffBtn fill = DifficultyColor (solid, alpha1), selected fill lerped 8% toward white + pale border + bold text; unselected fill full difficulty color with slightly bright border; label text dark navy #09101D. Removed conditional DiffHint label entirely. Wrap layout for 5+ difficulties preserved.
 - QA screenshots unity_v47_colors (High selected shows solid steel/green/pink/amber buttons, no caption); build errors0 warnings0 size153.7MB; selftest94/94.
 
+### 8.52 v48：冬装鲸鱼娘皮肤、蓝金冰晶双刃与蓝焰弯月斩击
+
+- 皮肤选择器 `ShowSkinPicker()` 从单卡占位改为两张可点击卡片（`SkinCard0/1`、`SkinEquip0/1`、`fish_portrait` / `fish_winter_portrait`），装备状态写入 `ll_skin`；默认 `whale_default` 或 `whale_winter`。点卡片与按钮均会 `EquipSkin` 并重建选中态。
+- 冬装模型：上游 DeepFish3D @5dd8e5e 的 CC0 `src/winter.js` + `assets/winter-parts.js` 的 7 个程序化蒙皮部件由 Node/Three 执行其实际坐标变换、UV、蒙皮权重后，`Tools/add_winter_outfit_glb.py` 追加到 `dafeiyu_cc0.glb`（45 nodes / 20 meshes / 225 accessors）；沿用 skin[0] 原 25 骨顺序。5 张 WebP 贴图转 JPG 资源 `tex_winter_{sweater,skirt,hat,bag,shoes}.jpg`。`DeepFish3DModel.ApplyAvatarMaterials` 增加 7 个材质映射；`SetOutfit` 在 `whale_winter` 时只显示 7 个 Winter 渲染器并隐藏 dress/hat/shoe_l/shoe_r，其它部位保留；PlayerAvatar 在 3D Ready 时每帧同步皮肤。冬季裙的顶点色用于裙摆染色。
+- 冬装武器：`Sword3D.Create(..., winterStyle=true)` 的 `BuildWinter` 替换为程序化弯刃冰晶刀身（9 段截面，微弧 + 叶形收尖）、蓝白刃光 + FrostAura 叠加光、金色花形护手/双层蓝宝石/藏蓝缠柄 + 冰纹/金穗、7 个刃侧冰棱；左手浅冰蓝 #61D1FF、右手宝蓝 #4099FF，双持均为冬装 Look，默认皮肤原剑式未改。
+- `WinterSlashFx`（新脚本 + `Resources/Shaders/WinterSlash.shader`）：每次 `TriggerHand` 启动对应手的四层弯月 ribbon 网格（外墨条/主月/高光/碎屑），约 0.30s 生命周期里缩放 .96→1.40、左右镜像旋转 −24°→12°、顶点色/Intensity 淡出；ZTest Always + additive 保证在角色前景可见。`Sword3D` 的 Trail 在冬装时为冰蓝→宝蓝渐变、稍宽。排查并修复初版 `Mathf.Pow(sin(pi),.62)` 在 t=1 的 NaN 顶点边界（改为 Max(0,sin)，并限制 ragged 抖动范围）；复测无 invalid mesh 警告。
+- QA 最终日志 `Logs/player_v48_winterqa.log`：`skinPickerStart whale_default→ClickedWinter whale_winter(winterEquip=当前使用中 ✓)→ClickedDefault whale_default→winter`；`outfit=whale_winter winterParts=7 navyParts=4`；`winterReady ... modelReady=True winterOutfit=True winterParts=7 swordWinter=True slashFx=True/True`；slashL1..3 active True/False，slashR1..2 active True/True（触发手均 True）；结束后 `skinRestored=whale_default`。截图 `Screenshots/unity_v48_winter/winter_01_skin_picker.png`、`winter_02_gameplay_run.png`、`winter_03..07_*.png`，局部 `crop_winter_run.png`、`crop_winter_slash_b.png`。
+- 回归：`--deepfishqa` exit0 默认皮肤 `outfit=whale_default`，DeepFish3D ready load=True inst=True anim=True mats=20 handL/R=True，跑姿/原双剑正常（回归截图在 workspace `_work/deepfish_regression_v48`，不提交）；`SelfTest PASS 94/94`；最终 build **errors=0 warnings=0 size=173.4MB**。未改用户存档/原有谱面；QA 临时皮肤设置已恢复。菜单 2D 封面沿用初始立绘，冬装作用于皮肤卡片与谱面 3D。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

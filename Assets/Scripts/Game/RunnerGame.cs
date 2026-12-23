@@ -1614,6 +1614,8 @@ namespace LumenLeap
 
         /// <summary>Dev-QA v34: sample a tile's runtime transform after a custom tile effect is applied.</summary>
         public string DevV36AvatarProbe() { return _avatar != null ? _avatar.DevV36Probe() : "no-avatar"; }
+        public string DevV48WinterProbe() { return _avatar != null ? _avatar.DevV48WinterProbe() : "no-avatar"; }
+        public string DevV48WinterBounds() { return _avatar != null ? _avatar.DevV48WinterBounds() : "no-avatar"; }
         public bool DevV37Holding => _holdNote != null;
         public string DevV37HoldProbe()
         {

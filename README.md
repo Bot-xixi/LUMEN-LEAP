@@ -5,8 +5,32 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v47（2026-12-23）**
-> 下文的 v4–v46 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v47 章节和文末当前说明为准。
+> **当前版本：v48（2026-12-23）**
+> 下文的 v4–v47 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v48 章节和文末当前说明为准。
+
+## v48 冬装鲸鱼娘皮肤 + 蓝金冰晶双刃 + 蓝焰弯月斩击
+
+- **冬装皮肤实装**：角色皮肤面板改为两张可选卡片（初始造型 / 冬装·鲸鱼娘），点卡片或卡片内按钮装备；
+  装备写入 `PlayerPrefs("ll_skin") = "whale_winter"`。进入谱面后 `DeepFish3DModel.SetOutfit()` 显示冬季毛衣、格纹裙、
+  毛绒鲸鱼帽、斜挎包、肩带、左右靴共 **7 个蒙皮部件**，并收起原 `dress / hat / shoe_l / shoe_r`；脸、头发、尾巴等基础
+  模型沿用同一副 25 骨骼。初始 `whale_default` 的蓝/红双光剑与 3D 外观保持不变。主菜单封面仍按早前约定保留 2D 初始
+  立绘，冬装显示在皮肤卡片与谱面内的 3D 角色上。
+- **模型来源**：冬装来自上游 `Tianhang-Cheng/DeepFish3D` 同 commit `5dd8e5e` 的 `src/winter.js` + `assets/winter-parts.js`（CC0）。
+  上游是用 JS 在网页端拼装蒙皮网格，本项目把 `sweater / winterSkirt / hat / satchel / strap / boot×2` 烘焙进现有
+  `dafeiyu_cc0.glb`，新增 7 个蒙皮 mesh/node；5 张冬装贴图（2K 毛衣/格裙/帽，1280 包/靴）放入
+  `Assets/Resources/DeepFish3D/tex_winter_*.jpg`。构建脚本 `Tools/add_winter_outfit_glb.py`；来源与许可见
+  `Docs/DeepFish3D_NOTICE.md`。皮肤卡片缩略图由用户提供的冬装三视图裁切为 `fish_winter_portrait.png`。
+- **图2 武器**：参考图是设定图、没有可直接导入的模型/贴图，因此按图在 Unity 里程序化做出冬季专属双刃：
+  弧线收尖的冰晶弯刃、金色花形护手 + 中央蓝宝石、藏蓝缠柄 + 冰蓝菱纹、金穗、沿刃冰棱；左手偏浅冰蓝、右手偏宝蓝，
+  两柄都带蓝白刃光与冰蓝渐变 Trail。默认皮肤仍是原蓝/红两柄等宽光剑，图2 武器只在冬装时替换。
+- **左上角挥砍特效**：新增 `WinterSlashFx`（`Assets/Scripts/Game/WinterSlashFx.cs`）与 `WinterSlash.shader`：
+  每只手触发斩击时生成四层叠加的弯月笔触网格（深蓝外墨、蓝青主月、青白高光、分离冰屑），顶点色渐变 +
+  `ZTest Always` 叠加发光，在 0.30s 内放大、旋转并淡出；左右手朝向镜像，蓝/红键都会触发。
+- **QA**：`Screenshots/unity_v48_winter/`（`winter_01_skin_picker.png` 两卡与冬装装备态；`winter_02_gameplay_run.png`
+  冬装 3D；`winter_03..07` 左右手斩击帧；`crop_winter_slash_b.png` 为斩击局部）。`Logs/player_v48_winterqa.log`：
+  卡片点击 default→winter→default→winter 生效；`winterOutfit=True, winterParts=7, navyParts=4, swordWinter=True,
+  slashFx=True/True`，左右 slashActive 均出现 True；无异常/无 NaN 网格。构建 errors=0 warnings=0，size=173.4MB；
+  `SelfTest PASS 94/94`。默认皮肤回归 `--deepfishqa` exit0（`whale_default`，模型/跑姿/原双剑均正常）。
 
 ## v47 难度按钮改为对应颜色的实心按钮；删掉下方小字提示
 

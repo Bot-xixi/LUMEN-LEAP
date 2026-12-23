@@ -31,6 +31,11 @@ namespace LumenLeap
         private Quaternion _thighLRest, _thighRRest, _legLRest, _legRRest, _footLRest, _footRRest;
         private bool _runPoseApplied;
         private readonly List<Material> _ownedMaterials = new List<Material>();
+        private readonly List<Renderer> _winterRenderers = new List<Renderer>();
+        private readonly List<Renderer> _navyOnlyRenderers = new List<Renderer>();
+        private bool _outfitApplied, _outfitWinter;
+        public bool WinterOutfit => _outfitWinter;
+        public int WinterPartCount => _winterRenderers.Count;
 
         /// <summary>Load the GLB once at app start so gameplay can instantiate the 3D avatar synchronously without a 2D flash.</summary>
         public static void Prewarm()
@@ -109,6 +114,7 @@ namespace LumenLeap
                 // Remap to our own unlit shader with the CC0 textures extracted from the same GLB.
                 await System.Threading.Tasks.Task.Yield();
                 int replaced = ApplyAvatarMaterials();
+                SetOutfit(GameApp.Instance != null ? GameApp.Instance.SkinId : "whale_default");
                 transform.localScale = Vector3.one * BackScale;
                 transform.localPosition = new Vector3(0f, BackLocalY, 0f);
                 transform.localRotation = Quaternion.identity;
@@ -151,6 +157,12 @@ namespace LumenLeap
                         case "shoe_l": case "shoe_r": tex = Resources.Load<Texture2D>("DeepFish3D/tex_shoe"); break;
                         case "tail": tex = Resources.Load<Texture2D>("DeepFish3D/tex_tail"); break;
                         case "ahoge": col = new Color(0.052f, 0.087f, 0.285f, 1f); break;
+                        case "WinterSweater": tex = Resources.Load<Texture2D>("DeepFish3D/tex_winter_sweater"); break;
+                        case "WinterSkirt": tex = Resources.Load<Texture2D>("DeepFish3D/tex_winter_skirt"); break;
+                        case "WinterHat": tex = Resources.Load<Texture2D>("DeepFish3D/tex_winter_hat"); break;
+                        case "WinterBag": tex = Resources.Load<Texture2D>("DeepFish3D/tex_winter_bag"); break;
+                        case "WinterBootL": case "WinterBootR": tex = Resources.Load<Texture2D>("DeepFish3D/tex_winter_shoes"); break;
+                        case "WinterStrap": col = new Color(0.161f, 0.204f, 0.412f, 1f); break;
                     }
                     var nm = new Material(shader);
                     nm.name = rend.name + "_DeepFish";
@@ -161,8 +173,35 @@ namespace LumenLeap
                     replaced++;
                 }
                 rend.sharedMaterials = mats;
+                if (rend.name.StartsWith("Winter", StringComparison.Ordinal)) _winterRenderers.Add(rend);
+                else if (rend.name == "dress" || rend.name == "hat" || rend.name == "shoe_l" || rend.name == "shoe_r") _navyOnlyRenderers.Add(rend);
             }
             return replaced;
+        }
+
+        /// <summary>v48: DeepFish3D whale-winter wardrobe. Hide only the three navy garments + shoes; the base face/hair/tail stay.</summary>
+        public void SetOutfit(string skinId)
+        {
+            bool winter = string.Equals(skinId, "whale_winter", StringComparison.OrdinalIgnoreCase);
+            if (_outfitApplied && winter == _outfitWinter) return;
+            _outfitApplied = true; _outfitWinter = winter;
+            for (int i = 0; i < _winterRenderers.Count; i++) if (_winterRenderers[i] != null) _winterRenderers[i].gameObject.SetActive(winter);
+            for (int i = 0; i < _navyOnlyRenderers.Count; i++) if (_navyOnlyRenderers[i] != null) _navyOnlyRenderers[i].gameObject.SetActive(!winter);
+            Debug.Log("[LumenLeap] v48 outfit=" + (winter ? "whale_winter" : "whale_default") + " winterParts=" + _winterRenderers.Count + " navyParts=" + _navyOnlyRenderers.Count);
+        }
+
+        public string DevWinterMeshProbe()
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < _winterRenderers.Count; i++)
+            {
+                var r = _winterRenderers[i]; if (r == null) continue;
+                var b = r.bounds;
+                if (i > 0) sb.Append(" | ");
+                sb.Append(r.name).Append(" y=").Append(b.center.y.ToString("0.00")).Append(" c=").Append(b.center.x.ToString("0.00")).Append(",").Append(b.center.z.ToString("0.00"))
+                    .Append(" size=").Append(b.size.x.ToString("0.00")).Append("x").Append(b.size.y.ToString("0.00")).Append("x").Append(b.size.z.ToString("0.00"));
+            }
+            return sb.ToString();
         }
 
         /// <summary>Called every PlayerAvatar.Update. Only idle/wave/nod/jump/spin/tilt are used (CC0 base clips).</summary>
