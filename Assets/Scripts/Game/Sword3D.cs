@@ -270,6 +270,7 @@ namespace LumenLeap
         }
 
         public bool TrailEmitting => _trail != null && _trail.emitting;
+        public Vector3 TipWorldPosition => _trail != null ? _trail.transform.position : transform.TransformPoint(new Vector3(0f, BladeLength * 0.985f, 0f));
 
         private void OnDestroy()
         {

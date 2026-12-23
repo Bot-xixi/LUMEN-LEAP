@@ -48,6 +48,9 @@ namespace LumenLeap
         private Transform _shardRoot;
         private Transform _root;
         private int _seed = 7;
+        private float _lastShardSize;
+        public float LastShardSize => _lastShardSize;
+        public int ActiveShardCountForQA => _activeShards.Count;
 
         public void Initialize(Transform parent)
         {
@@ -199,7 +202,8 @@ namespace LumenLeap
             return s;
         }
 
-        /// <summary>v2: a hit breaks the crystal into exactly nine rotating shards that scatter, bounce and fade.</summary>
+        /// <summary>v2: a hit breaks the crystal into exactly nine rotating shards that scatter, bounce and fade.
+        /// v53: larger fragments (0.24–0.46 instead of 0.14–0.30) so the break is readable on the wide gameplay camera.</summary>
         public void SpawnShatter(Vector3 pos, int color, Judgement judge)
         {
             Color col = judge == Judgement.Bad ? Palette.H("#AEB7D6") : (color == 0 ? Palette.Cyan : Palette.Red);
@@ -216,7 +220,8 @@ namespace LumenLeap
                 s.vr = (Rand() - 0.5f) * 15f;
                 s.life = 0.34f + Rand() * 0.22f;
                 s.maxLife = 0.56f;
-                s.size = 0.14f + Rand() * 0.16f;
+                s.size = 0.24f + Rand() * 0.22f;
+                _lastShardSize = s.size;
                 s.color = i % 4 == 0 ? Color.white : col;
                 s.tr.localScale = Vector3.one * (s.size * 1.1f);
                 s.tr.localRotation = Quaternion.Euler(0f, 0f, s.rot * Mathf.Rad2Deg);

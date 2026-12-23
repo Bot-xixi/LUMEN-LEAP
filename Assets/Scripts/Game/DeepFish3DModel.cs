@@ -28,8 +28,16 @@ namespace LumenLeap
         private static Task<bool> s_LoadTask;
         public const float RunPhaseSpeed = 12.5f;
         private Transform _armL, _armR, _forearmL, _forearmR, _thighL, _thighR, _legL, _legR, _footL, _footR, _spine;
+        private Transform _handL, _handR;
         private Quaternion _thighLRest, _thighRRest, _legLRest, _legRRest, _footLRest, _footRRest;
+        private Quaternion _armLRestWorld, _armRRestWorld, _forearmLRestWorld, _forearmRRestWorld, _handLRestWorld, _handRRestWorld;
+        private bool _armRestWorldCaptured;
+        public Transform ArmLeft => _armL;
+        public Transform ArmRight => _armR;
+        public Transform ForearmLeft => _forearmL;
+        public Transform ForearmRight => _forearmR;
         private bool _runPoseApplied;
+        private string _lastArmPoseDebug = "";
         private readonly List<Material> _ownedMaterials = new List<Material>();
         private readonly List<Renderer> _winterRenderers = new List<Renderer>();
         private readonly List<Renderer> _navyOnlyRenderers = new List<Renderer>();
@@ -104,6 +112,14 @@ namespace LumenLeap
                     else if (t.name == "foot_r") _footR = t;
                     else if (t.name == "spine_02_x") _spine = t;
                 }
+                _handL = HandLeft; _handR = HandRight;
+                if (_armL != null) _armLRestWorld = _armL.rotation;
+                if (_armR != null) _armRRestWorld = _armR.rotation;
+                if (_forearmL != null) _forearmLRestWorld = _forearmL.rotation;
+                if (_forearmR != null) _forearmRRestWorld = _forearmR.rotation;
+                if (_handL != null) _handLRestWorld = _handL.rotation;
+                if (_handR != null) _handRRestWorld = _handR.rotation;
+                _armRestWorldCaptured = _armL != null && _armR != null && _forearmL != null && _forearmR != null && _handL != null && _handR != null;
                 if (_thighL != null) _thighLRest = _thighL.localRotation;
                 if (_thighR != null) _thighRRest = _thighR.localRotation;
                 if (_legL != null) _legLRest = _legL.localRotation;
@@ -247,10 +263,11 @@ namespace LumenLeap
             }
         }
 
-        /// <summary>v36: procedural run overlay, applied after legacy Animation evaluation. Thighs swing alternately
-        /// around the model's lateral axis (rest-pose * world delta), knees flex on the forward/recovery swing and the
-        /// arms counter-swing opposite the legs. Jump/tilt clips keep their own full-body poses.</summary>
-        public void ApplyProceduralPose(AvatarMode mode, float animTime)
+        /// <summary>v53 unified sword stance. The idle/wave clip still drives the body, face and legs, but both arm chains
+        /// are then aimed from the shoulder to a world-space direction: idle = down + slightly back with the sword straight
+        /// along the arm; on a hit the PlayerAvatar supplies an instantaneous raised direction followed by the chop/recovery.
+        /// The same method is used by the navy and winter skins (the skin only swaps meshes/materials).</summary>
+        public void ApplyProceduralPose(AvatarMode mode, float animTime, Vector3 leftArmDirWorld, Vector3 rightArmDirWorld)
         {
             bool run = Ready && !_front && mode == AvatarMode.Run && _thighL != null && _thighR != null && _legL != null && _legR != null;
             if (!run)
@@ -265,42 +282,63 @@ namespace LumenLeap
                     if (_footR != null && _clip != "jump") _footR.localRotation = _footRRest;
                     _runPoseApplied = false;
                 }
-                return;
             }
-            _runPoseApplied = true;
-            Vector3 axis = transform.right;
-            float phase = animTime * RunPhaseSpeed;
-            float s = Mathf.Sin(phase);
-            float thighL = s * 35f;
-            float thighR = -s * 35f;
-            float kneeL = 8f + Mathf.Max(0f, -s) * 56f;
-            float kneeR = 8f + Mathf.Max(0f, s) * 56f;
-            _thighL.localRotation = _thighLRest;
-            _thighR.localRotation = _thighRRest;
-            _thighL.rotation = Quaternion.AngleAxis(thighL, axis) * _thighL.rotation;
-            _thighR.rotation = Quaternion.AngleAxis(thighR, axis) * _thighR.rotation;
-            _legL.localRotation = _legLRest;
-            _legR.localRotation = _legRRest;
-            _legL.rotation = Quaternion.AngleAxis(kneeL, axis) * _legL.rotation;
-            _legR.rotation = Quaternion.AngleAxis(kneeR, axis) * _legR.rotation;
-            if (_footL != null) { _footL.localRotation = _footLRest; _footL.rotation = Quaternion.AngleAxis(-(thighL + kneeL) * 0.42f, axis) * _footL.rotation; }
-            if (_footR != null) { _footR.localRotation = _footRRest; _footR.rotation = Quaternion.AngleAxis(-(thighR + kneeR) * 0.42f, axis) * _footR.rotation; }
-            // The idle clip has already authored the arms this frame; add a counter-swing on top in world space.
-            // v37: also abduct the arms outward so the hands (and therefore both sword grips) clear the hair silhouette
-            // in the rear-camera view. This is what makes the blades read as held rather than emerging from the back.
-            Vector3 fwd = transform.forward;
-            if (_armL != null)
+            else
             {
-                _armL.rotation = Quaternion.AngleAxis(-s * 34f, axis) * _armL.rotation;
-                _armL.rotation = Quaternion.AngleAxis(-55f, fwd) * _armL.rotation;
+                _runPoseApplied = true;
+                Vector3 axis = transform.right;
+                float phase = animTime * RunPhaseSpeed;
+                float s = Mathf.Sin(phase);
+                float thighL = s * 35f;
+                float thighR = -s * 35f;
+                float kneeL = 8f + Mathf.Max(0f, -s) * 56f;
+                float kneeR = 8f + Mathf.Max(0f, s) * 56f;
+                _thighL.localRotation = _thighLRest;
+                _thighR.localRotation = _thighRRest;
+                _thighL.rotation = Quaternion.AngleAxis(thighL, axis) * _thighL.rotation;
+                _thighR.rotation = Quaternion.AngleAxis(thighR, axis) * _thighR.rotation;
+                _legL.localRotation = _legLRest;
+                _legR.localRotation = _legRRest;
+                _legL.rotation = Quaternion.AngleAxis(kneeL, axis) * _legL.rotation;
+                _legR.rotation = Quaternion.AngleAxis(kneeR, axis) * _legR.rotation;
+                if (_footL != null) { _footL.localRotation = _footLRest; _footL.rotation = Quaternion.AngleAxis(-(thighL + kneeL) * 0.42f, axis) * _footL.rotation; }
+                if (_footR != null) { _footR.localRotation = _footRRest; _footR.rotation = Quaternion.AngleAxis(-(thighR + kneeR) * 0.42f, axis) * _footR.rotation; }
+                if (_spine != null) _spine.rotation = Quaternion.AngleAxis(7f, axis) * _spine.rotation;
             }
-            if (_armR != null)
+            // Apply after the legacy clip and after the run overlay, so no old arm swing/adduction leaks into the new stance.
+            if (_armRestWorldCaptured)
             {
-                _armR.rotation = Quaternion.AngleAxis(s * 34f, axis) * _armR.rotation;
-                _armR.rotation = Quaternion.AngleAxis(55f, fwd) * _armR.rotation;
+                // GLTFast flips bone-local X when converting glTF to Unity's left-handed space. Runtime left arm/forearm
+                // use rest quaternion * -X, right arm/forearm use rest quaternion * +X as the shoulder-to-elbow direction.
+                AimArmWorld(_armL, _forearmL, _handL, Vector3.left, _armLRestWorld, _forearmLRestWorld, _handLRestWorld, leftArmDirWorld);
+                AimArmWorld(_armR, _forearmR, _handR, Vector3.right, _armRRestWorld, _forearmRRestWorld, _handRRestWorld, rightArmDirWorld);
+                if (GameApp.DevDiag)
+                    _lastArmPoseDebug = "wantL=" + leftArmDirWorld.ToString("0.000") + " wantR=" + rightArmDirWorld.ToString("0.000") + " got " + DevV53PoseProbe();
             }
-            if (_spine != null) _spine.rotation = Quaternion.AngleAxis(7f, axis) * _spine.rotation;
         }
+
+        private static void AimArmWorld(Transform arm, Transform forearm, Transform hand, Vector3 boneAxis, Quaternion armRest, Quaternion forearmRest, Quaternion handRest, Vector3 targetDirWorld)
+        {
+            if (arm == null || targetDirWorld.sqrMagnitude < 0.0001f) return;
+            targetDirWorld.Normalize();
+            Quaternion armDelta = Quaternion.FromToRotation(armRest * boneAxis, targetDirWorld);
+            arm.rotation = armDelta * armRest;
+            if (forearm == null) return;
+            Quaternion foreDelta = Quaternion.FromToRotation(forearmRest * boneAxis, targetDirWorld);
+            forearm.rotation = foreDelta * forearmRest;
+            if (hand != null) hand.rotation = foreDelta * handRest;
+        }
+
+        public string DevV53PoseProbe()
+        {
+            if (_armL == null || HandLeft == null || _armR == null || HandRight == null) return "no-arm-bones";
+            Vector3 l = (HandLeft.position - _armL.position).normalized, r = (HandRight.position - _armR.position).normalized;
+            return "armL=" + l.x.ToString("0.000") + "," + l.y.ToString("0.000") + "," + l.z.ToString("0.000") +
+                   " armR=" + r.x.ToString("0.000") + "," + r.y.ToString("0.000") + "," + r.z.ToString("0.000") +
+                   " elbowL=" + ((_forearmL.position - _armL.position).normalized - l).magnitude.ToString("0.000") +
+                   " elbowR=" + ((_forearmR.position - _armR.position).normalized - r).magnitude.ToString("0.000");
+        }
+        public string LastArmPoseDebug => _lastArmPoseDebug;
 
         /// <summary>Dev-QA: world-space hand-bone positions for checking that the blades are attached to the model hands.</summary>
         public string DevHandsProbe()

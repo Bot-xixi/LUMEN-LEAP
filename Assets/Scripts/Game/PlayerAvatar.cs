@@ -355,8 +355,6 @@ namespace LumenLeap
                 _atkR += dt;
                 if (_atkR >= AttackDuration) { _atkR = -1f; if (_trailR != null) _trailR.emitting = false; }
             }
-            if (_winterSlashL != null) _winterSlashL.Tick(dt);
-            if (_winterSlashR != null) _winterSlashR.Tick(dt);
             if (!use3D)
             {
                 UpdateSlashArc(ref _slashArcTimeL, _slashArcL, true, dt);
@@ -547,10 +545,17 @@ namespace LumenLeap
         {
             if (FrontShowcase || _model3d == null || !_model3d.Ready) return;
             if (_model3d.HandLeft == null || _model3d.HandRight == null) return;
-            _model3d.ApplyProceduralPose(_mode, _animTime);
+            float driveL, driveR;
+            bool trailL, trailR;
+            Vector3 dirL = HandSwingDirection(true, _atkL, out driveL, out trailL);
+            Vector3 dirR = HandSwingDirection(false, _atkR, out driveR, out trailR);
+            _model3d.ApplyProceduralPose(_mode, _animTime, dirL, dirR);
             EnsureSwords3D();
-            UpdateSword3D(_swordL, _model3d.HandLeft, true, _atkL);
-            UpdateSword3D(_swordR, _model3d.HandRight, false, _atkR);
+            UpdateSword3D(_swordL, _model3d.HandLeft, _model3d.ArmLeft, true, driveL, trailL);
+            UpdateSword3D(_swordR, _model3d.HandRight, _model3d.ArmRight, false, driveR, trailR);
+            // v53: the crescent/punch effect now rides the actual blade tip (after the arm and sword transforms settle).
+            if (_winterSlashL != null) _winterSlashL.Tick(Time.deltaTime * AnimSpeed, _swordL != null ? _swordL.TipWorldPosition : _model3d.HandLeft.position);
+            if (_winterSlashR != null) _winterSlashR.Tick(Time.deltaTime * AnimSpeed, _swordR != null ? _swordR.TipWorldPosition : _model3d.HandRight.position);
             if (!_loggedHandAttach)
             {
                 _loggedHandAttach = true;
@@ -561,34 +566,55 @@ namespace LumenLeap
             }
         }
 
-        private void UpdateSword3D(Sword3D sword, Transform hand, bool left, float atk)
+        /// <summary>v53: one animation for both skins and both hands. Idle: arms hang down + slightly behind, sword
+        /// continuing the shoulder-hand straight line. On a hit: instant raise, downward diagonal chop, recover.
+        /// Left(blue): upper-RIGHT -> lower-LEFT. Right(red): upper-LEFT -> lower-RIGHT.</summary>
+        private Vector3 HandSwingDirection(bool left, float atk, out float drive, out bool slashTrail)
         {
-            if (sword == null || hand == null) return;
-            float rest = left ? BackRest : -BackRest;
-            float sign = left ? 1f : -1f;
-            float angle = rest + Mathf.Sin(_animTime * 2.2f + (left ? 0f : 0.8f)) * (left ? 2.2f : -2.2f);
-            float drive = 0f;
-            bool slashTrail = false;
+            // z<0 is the camera side of the rear-view runner, so the overhead windup and chop read in front of hair/hat.
+            const float idleZ = -0.25f, raiseZ = -0.02f, chopZ = -0.48f;
+            float idleAngle = left ? 232f : -52f;
+            // Upper-right for the left hand (36° in the xy plane), upper-left for the right hand (mirror 144°).
+            // Wide enough that the blade clears the hat silhouette in the rear camera.
+            float raiseAngle = left ? 32f : 148f;
+            float chopAngle = left ? 235f : -55f;
+            float angle = idleAngle, z = idleZ;
+            drive = 0f;
+            slashTrail = false;
             if (atk >= 0f)
             {
                 float u = Mathf.Clamp01(atk / AttackDuration);
-                // v37: sweep outward/down on its own side (left blade +32°→+128°, red mirrored). The old inward
-                // target crossed behind the hair and vanished; this path keeps the slash visible beside the body.
-                float wind = rest + sign * 38f;
-                float target = sign * 128f;
-                if (u < 0.16f) angle = Mathf.Lerp(rest, wind, Mathf.SmoothStep(0f, 1f, u / 0.16f));
-                else if (u < 0.56f) angle = Mathf.Lerp(wind, target, Mathf.SmoothStep(0f, 1f, (u - 0.16f) / 0.40f));
-                else if (u < 0.70f) angle = target + sign * 5f * Mathf.Sin(Mathf.Clamp01((u - 0.56f) / 0.14f) * Mathf.PI);
-                else angle = Mathf.Lerp(target, rest, Mathf.SmoothStep(0f, 1f, (u - 0.70f) / 0.30f));
-                drive = Mathf.Sin(Mathf.Clamp01((u - 0.08f) / 0.62f) * Mathf.PI);
-                slashTrail = u > 0.12f && u < 0.80f;
+                const float raiseHold = 0.10f, chopEnd = 0.52f, followEnd = 0.62f;
+                if (u <= raiseHold) { angle = raiseAngle; z = raiseZ; }
+                else if (u < chopEnd)
+                {
+                    float t = Mathf.InverseLerp(raiseHold, chopEnd, u);
+                    float e = Mathf.SmoothStep(0f, 1f, t);
+                    angle = Mathf.Lerp(raiseAngle, chopAngle, e); z = Mathf.Lerp(raiseZ, chopZ, e);
+                }
+                else if (u < followEnd) { angle = chopAngle; z = chopZ; }
+                else
+                {
+                    float t = Mathf.InverseLerp(followEnd, 1f, u);
+                    float e = Mathf.SmoothStep(0f, 1f, t);
+                    angle = Mathf.Lerp(chopAngle, idleAngle, e); z = Mathf.Lerp(chopZ, idleZ, e);
+                }
+                drive = Mathf.Sin(Mathf.Clamp01((u - 0.08f) / 0.58f) * Mathf.PI);
+                slashTrail = u > 0.11f && u < 0.69f;
             }
-            // v37: keep the hilt exactly on the hand bone's actual 3D position. Do not camera-ray-push it through the
-            // hair/body: the 3D blade naturally shares the avatar depth, so parts behind the hair are occluded instead.
+            float a = angle * Mathf.Deg2Rad, xy = Mathf.Sqrt(Mathf.Max(0f, 1f - z * z));
+            return new Vector3(Mathf.Cos(a) * xy, Mathf.Sin(a) * xy, z).normalized;
+        }
+
+        private void UpdateSword3D(Sword3D sword, Transform hand, Transform arm, bool left, float drive, bool slashTrail)
+        {
+            if (sword == null || hand == null) return;
+            // Keep the hilt on the hand bone; point the blade exactly along the actual arm chain so sword + arm are collinear.
             Vector3 local = transform.InverseTransformPoint(hand.position);
             sword.transform.localPosition = local;
-            sword.transform.localRotation = Quaternion.Euler(22f * drive, 0f, angle);
-            sword.transform.localScale = Vector3.one * (1f + 0.09f * drive);
+            Vector3 armWorld = arm != null ? (hand.position - arm.position).normalized : sword.transform.up;
+            sword.transform.rotation = Quaternion.FromToRotation(Vector3.up, armWorld);
+            sword.transform.localScale = Vector3.one * (1f + 0.055f * drive);
             sword.SetEnergy(drive);
             sword.SetTrail(slashTrail);
         }
@@ -612,7 +638,15 @@ namespace LumenLeap
                    " tints=" + (_swordL != null ? ColorUtility.ToHtmlStringRGB(_swordL.Tint) : "?") + "/" + (_swordR != null ? ColorUtility.ToHtmlStringRGB(_swordR.Tint) : "?") +
                    " slashFx=" + (_winterSlashL != null) + "/" + (_winterSlashR != null) +
                    " slashActive=" + (_winterSlashL != null && _winterSlashL.Active) + "/" + (_winterSlashR != null && _winterSlashR.Active) +
-                   " slashWarm=" + (_winterSlashL != null && _winterSlashL.Warm) + "/" + (_winterSlashR != null && _winterSlashR.Warm);
+                   " slashWarm=" + (_winterSlashL != null && _winterSlashL.Warm) + "/" + (_winterSlashR != null && _winterSlashR.Warm) +
+                   " pose=" + (_model3d != null ? _model3d.DevV53PoseProbe() : "no-model") +
+                   " lastPose=" + (_model3d != null ? _model3d.LastArmPoseDebug : "no-model") +
+                   " swordUpL=" + (_swordL != null ? _swordL.transform.up.ToString("0.00") : "?") +
+                   " swordUpR=" + (_swordR != null ? _swordR.transform.up.ToString("0.00") : "?") +
+                   " tipL=" + (_swordL != null ? _swordL.TipWorldPosition.ToString("0.00") : "?") +
+                   " tipR=" + (_swordR != null ? _swordR.TipWorldPosition.ToString("0.00") : "?") +
+                   " fxAnchorL=" + (_winterSlashL != null ? _winterSlashL.AnchorWorld.ToString("0.00") : "?") +
+                   " fxAnchorR=" + (_winterSlashR != null ? _winterSlashR.AnchorWorld.ToString("0.00") : "?");
         }
         public string DevV48WinterBounds() { return _model3d != null ? _model3d.DevWinterMeshProbe() : "no-model"; }
         public string DevV50ShowcaseProbe()
@@ -624,6 +658,19 @@ namespace LumenLeap
                    " redArt=" + (_bladeR != null && _bladeR.sprite != null ? _bladeR.sprite.name : "null") +
                    " rotB=" + (_bladeL != null ? _bladeL.transform.localEulerAngles.z.ToString("0.0") : "?") +
                    " rotR=" + (_bladeR != null ? _bladeR.transform.localEulerAngles.z.ToString("0.0") : "?");
+        }
+
+        /// <summary>v53 QA: pin attack timelines at normalized [0..1] while Time.timeScale=0 for deterministic stills.
+        /// A negative phase restores idle and clears slash/trail state.</summary>
+        public void DevV53SetAttackPhase(float leftPhase, float rightPhase)
+        {
+            if (!FrontShowcase && _model3d != null && _model3d.Ready) EnsureSwords3D();
+            _atkL = leftPhase < 0f ? -1f : Mathf.Clamp01(leftPhase) * AttackDuration;
+            _atkR = rightPhase < 0f ? -1f : Mathf.Clamp01(rightPhase) * AttackDuration;
+            if (leftPhase >= 0f) { if (_swordL != null) _swordL.BeginSlash(); if (_winterSlashL != null) _winterSlashL.DevV53SetPhase(leftPhase); }
+            else { if (_swordL != null) _swordL.ResetSlash(); if (_winterSlashL != null) _winterSlashL.ResetFx(); }
+            if (rightPhase >= 0f) { if (_swordR != null) _swordR.BeginSlash(); if (_winterSlashR != null) _winterSlashR.DevV53SetPhase(rightPhase); }
+            else { if (_swordR != null) _swordR.ResetSlash(); if (_winterSlashR != null) _winterSlashR.ResetFx(); }
         }
 
         private void OnDestroy()

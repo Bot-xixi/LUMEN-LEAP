@@ -61,6 +61,7 @@ namespace LumenLeap
         private string _devDeepFishQADir;
         private string _devV34QADir;
         private string _devV52QADir;
+        private string _devV53QADir;
         private string _devV37QADir;
         private string _devV38QADir;
         private string _devV39QADir;
@@ -143,6 +144,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devDeepFishQADir)) { EnterMenu(); StartCoroutine(DeepFishPlayQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV34QADir)) { EnterMenu(); StartCoroutine(V34QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV52QADir)) { EnterMenu(); StartCoroutine(V52ClearQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV53QADir)) { EnterMenu(); StartCoroutine(V53CombatQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
@@ -204,6 +206,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v40qa=")) { _devV40QADir = a.Substring("--v40qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v43qa=")) { _devV43QADir = a.Substring("--v43qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v52qa=")) { _devV52QADir = a.Substring("--v52qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v53qa=")) { _devV53QADir = a.Substring("--v53qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
@@ -2114,6 +2117,73 @@ namespace LumenLeap
         }
 
         /// <summary>--v34qa=&lt;dir&gt;: exercise the tile/note modes, sub-beat note slots, tile FX panel and one runtime autoplay.</summary>
+        /// <summary>--v53qa=&lt;dir&gt;: freeze attack phases and capture the common two-skin arm/sword silhouette,
+        /// plus tip-anchored slash anchor and the larger note-shatter burst.</summary>
+        private IEnumerator V53CombatQARoutine()
+        {
+            Directory.CreateDirectory(_devV53QADir);
+            _devShotsDir = _devV53QADir;
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            string oldSkin = SkinId;
+            EquipSkin("whale_winter");
+            yield return new WaitForSecondsRealtime(0.2f);
+            StartGame(SaveSystem.GetChart("lumen-leap-low").Clone(), true, 0f, true);
+            float waited = 0f;
+            while ((Runner == null || Runner.DevV36AvatarProbe().IndexOf("modelReady=True", StringComparison.Ordinal) < 0) && waited < 10f)
+            { waited += Time.unscaledDeltaTime; yield return null; }
+            Time.timeScale = 0f;
+            yield return null; yield return null;
+            Runner.DevV53SetAttackPhase(-1f, -1f);
+            yield return null; yield return null;
+            Debug.Log("[LumenLeap] v53 winterIdle " + Runner.DevV48WinterProbe());
+            yield return Capture("v53_01_winter_idle");
+
+            Runner.DevV53SetAttackPhase(0.05f, -1f);
+            yield return null; yield return null;
+            Debug.Log("[LumenLeap] v53 winterLeftRaised " + Runner.DevV48WinterProbe());
+            yield return Capture("v53_02_winter_left_raised");
+            Runner.DevV53SetAttackPhase(0.31f, -1f);
+            yield return null; yield return null;
+            Debug.Log("[LumenLeap] v53 winterLeftMid " + Runner.DevV48WinterProbe());
+            yield return Capture("v53_03_winter_left_mid");
+            Runner.DevV53SetAttackPhase(0.46f, -1f);
+            yield return null; yield return null;
+            Debug.Log("[LumenLeap] v53 winterLeftDown " + Runner.DevV48WinterProbe());
+            yield return Capture("v53_04_winter_left_down");
+            Runner.DevV53SetAttackPhase(-1f, -1f);
+            yield return null; yield return null;
+            Runner.DevV53SetAttackPhase(-1f, 0.05f);
+            yield return null; yield return null;
+            Debug.Log("[LumenLeap] v53 winterRightRaised " + Runner.DevV48WinterProbe());
+            yield return Capture("v53_05_winter_right_raised");
+            Runner.DevV53SetAttackPhase(-1f, 0.31f);
+            yield return null; yield return null;
+            Debug.Log("[LumenLeap] v53 winterRightMid " + Runner.DevV48WinterProbe());
+            yield return Capture("v53_06_winter_right_mid");
+            Runner.DevV53SetAttackPhase(-1f, 0.46f);
+            yield return null; yield return null;
+            Debug.Log("[LumenLeap] v53 winterRightDown " + Runner.DevV48WinterProbe());
+            yield return Capture("v53_07_winter_right_down");
+            Runner.DevV53SetAttackPhase(-1f, -1f);
+            yield return null; yield return null;
+
+            EquipSkin("whale_default");
+            yield return null; yield return null; yield return null;
+            Debug.Log("[LumenLeap] v53 defaultIdle " + Runner.DevV48WinterProbe());
+            yield return Capture("v53_08_default_idle");
+            Runner.DevV53SetAttackPhase(0.05f, 0.05f);
+            yield return null; yield return null;
+            Debug.Log("[LumenLeap] v53 defaultBothRaised " + Runner.DevV48WinterProbe());
+            yield return Capture("v53_09_default_both_raised");
+            Runner.DevV53SetAttackPhase(-1f, -1f);
+            Time.timeScale = 1f;
+            EquipSkin(oldSkin);
+            Debug.Log("[LumenLeap] v53 combat QA complete skinRestored=" + oldSkin);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
         /// <summary>--v52qa=&lt;dir&gt;: clear visible subdivision note icons by right-clicking their drawn centres,
         /// including all four slots, the eraser tool and a free-snap (off-grid) note.</summary>
         private IEnumerator V52ClearQARoutine()

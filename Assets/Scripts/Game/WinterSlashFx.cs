@@ -15,8 +15,10 @@ namespace LumenLeap
         private float _t = -1f;
         private bool _left;
         private bool _warm;
+        private Vector3 _anchorWorld;
         public bool Active => _t >= 0f;
         public bool Warm => _warm;
+        public Vector3 AnchorWorld => _anchorWorld;
 
         public static WinterSlashFx Create(Transform parent, string name, bool left, bool warm = false)
         {
@@ -57,14 +59,16 @@ namespace LumenLeap
             if (_material == null) return;
             _t = 0f;
             gameObject.SetActive(true);
-            Apply(0f);
         }
 
-        public void Tick(float dt)
+        /// <summary>v53: the caller passes the live blade-tip world position after posing arm + sword. The crescent is
+        /// no longer pinned to the torso; it follows the actual tip each frame (still drawn in front via ZTest Always).</summary>
+        public void Tick(float dt, Vector3 tipWorld)
         {
             if (_t < 0f) return;
             _t += dt;
             if (_t >= Duration) { _t = -1f; gameObject.SetActive(false); return; }
+            _anchorWorld = tipWorld;
             Apply(_t / Duration);
         }
 
@@ -74,6 +78,14 @@ namespace LumenLeap
             if (gameObject.activeSelf) gameObject.SetActive(false);
         }
 
+        /// <summary>Deterministic still-frame QA: freeze the effect at normalized phase u while the game clock is paused.</summary>
+        public void DevV53SetPhase(float u)
+        {
+            if (_material == null) return;
+            _t = Mathf.Clamp01(u) * Duration;
+            gameObject.SetActive(true);
+        }
+
         private void Apply(float u)
         {
             float env = Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI);
@@ -81,7 +93,8 @@ namespace LumenLeap
             float fade = Mathf.Pow(Mathf.Clamp01(env), 0.58f);
             float s = Mathf.Lerp(0.96f, 1.40f, Mathf.SmoothStep(0f, 1f, u));
             transform.localScale = new Vector3(s, s, 1f);
-            transform.localRotation = Quaternion.Euler(0f, 0f, (_left ? 1f : -1f) * Mathf.Lerp(-24f, 12f, Mathf.SmoothStep(0f, 1f, u)));
+            transform.position = _anchorWorld;
+            transform.rotation = Quaternion.Euler(0f, 0f, (_left ? 1f : -1f) * Mathf.Lerp(-24f, 12f, Mathf.SmoothStep(0f, 1f, u)));
             if (_material != null)
             {
                 _material.SetColor("_Color", new Color(1f, 1f, 1f, fade));

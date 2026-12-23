@@ -16,6 +16,15 @@ namespace LumenLeap
         public bool IsAutoplay { get; private set; }
         /// <summary>Dev-QA only: force one visible swing so the effect can be captured deterministically.</summary>
         public void DevTriggerSlash(int color) { if (_avatar != null) _avatar.TriggerHand(color); }
+        public void DevV53SetAttackPhase(float leftPhase, float rightPhase) { if (_avatar != null) _avatar.DevV53SetAttackPhase(leftPhase, rightPhase); }
+        public void DevV53SpawnShardsForShot()
+        {
+            if (_fx == null || _playerRoot == null) return;
+            _fx.ClearAll();
+            _fx.SpawnShatter(_playerRoot.position + new Vector3(0f, 1.2f, -0.15f), 0, Judgement.Perfect);
+        }
+        public string DevV53ShardProbe() { return _fx == null ? "no-fx" : "shards=" + _fx.ActiveShardCountForQA + " lastSize=" + _fx.LastShardSize.ToString("0.000"); }
+        public void DevV53ClearFxForShot() { if (_fx != null) _fx.ClearAll(); }
         // These read-only surface properties are bound to the live private state fields.
         public float Beat => _beat;
         public int Score => _score;
