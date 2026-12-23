@@ -62,6 +62,7 @@ namespace LumenLeap
         private string _devV34QADir;
         private string _devV52QADir;
         private string _devV53QADir;
+        private string _devV54QADir;
         private string _devV37QADir;
         private string _devV38QADir;
         private string _devV39QADir;
@@ -145,6 +146,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV34QADir)) { EnterMenu(); StartCoroutine(V34QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV52QADir)) { EnterMenu(); StartCoroutine(V52ClearQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV53QADir)) { EnterMenu(); StartCoroutine(V53CombatQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV54QADir)) { EnterMenu(); StartCoroutine(V54HoverPlaceQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV39QADir)) { EnterMenu(); StartCoroutine(V39QARoutine()); return; }
@@ -207,6 +209,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v43qa=")) { _devV43QADir = a.Substring("--v43qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v52qa=")) { _devV52QADir = a.Substring("--v52qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v53qa=")) { _devV53QADir = a.Substring("--v53qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v54qa=")) { _devV54QADir = a.Substring("--v54qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v42qa=")) { _devV42QADir = a.Substring("--v42qa=".Length).Trim('"'); }
@@ -2117,6 +2120,57 @@ namespace LumenLeap
         }
 
         /// <summary>--v34qa=&lt;dir&gt;: exercise the tile/note modes, sub-beat note slots, tile FX panel and one runtime autoplay.</summary>
+        /// <summary>--v54qa=&lt;dir&gt;: use the real pointer path (pointer-down, hover, click) to verify where a note
+        /// is drawn relative to the cyan subdivision-slot highlight, for all four slots.</summary>
+        private IEnumerator V54HoverPlaceQARoutine()
+        {
+            Directory.CreateDirectory(_devV54QADir);
+            _devShotsDir = _devV54QADir;
+            yield return new WaitForSecondsRealtime(1.8f);
+            if (State != AppState.Menu) yield break;
+            int oldDiv = PlayerPrefs.GetInt("ll_editor_note_div", 16);
+            PlayerPrefs.SetInt("ll_editor_note_div", 16);
+            EnterEditor(SaveSystem.CreateBlankChart());
+            yield return new WaitForSecondsRealtime(0.8f);
+            _editor.DevV54ZoomForQA(5);
+            yield return null;
+            Debug.Log("[LumenLeap] v54 setup " + _editor.DevV34Probe());
+            float[] fracs = { 0.10f, 0.35f, 0.60f, 0.85f };
+            for (int i = 0; i < fracs.Length; i++)
+            {
+                Debug.Log("[LumenLeap] v54 hoverOnly " + i + " " + _editor.DevV54HoverPlace(30, 8, fracs[i], false));
+                if (i == 3) yield return Capture("v54_before_place_hover_bottom");
+                Debug.Log("[LumenLeap] v54 afterClick " + i + " " + _editor.DevV54HoverPlace(30, 8, fracs[i], true));
+                if (i == 3) yield return Capture("v54_after_place_bottom");
+            }
+            _editor.DevV54HoverPlace(30, 8, 0.85f, false);
+            Debug.Log("[LumenLeap] v54 hoverBeforeScroll " + _editor.DevV54HoverState());
+            _editor.EditorScroll(-1f);
+            Debug.Log("[LumenLeap] v54 hoverAfterScroll " + _editor.DevV54HoverState());
+            _editor.DevV54HoverPlace(32, 8, 0.10f, true);
+            Debug.Log("[LumenLeap] v54 snapGridHover " + _editor.DevV54HoverPlace(32, 8, 0.85f, false) + " state " + _editor.DevV54HoverState());
+            _editor.DevV40SnapMode(1);
+            Debug.Log("[LumenLeap] v54 snapPreviousRefreshesHover " + _editor.DevV54HoverState());
+            _editor.DevV40SnapMode(0);
+            Debug.Log("[LumenLeap] v54 snapGridRestoredHover " + _editor.DevV54HoverState());
+            // v54 regression: a drag selection previously hijacked a left click and wrote notes at the row start.
+            // A note brush inside a selected cell must now place at the same relative sub-slot as the cyan hover.
+            _editor.DevV54ClearSelectionForQA();
+            bool selected = _editor.DevDragSelectForQA(31, 8, 31, 8, false);
+            Debug.Log("[LumenLeap] v54 selectionOneCell selected=" + selected + " " + _editor.DevSelectionProbe());
+            Debug.Log("[LumenLeap] v54 selectionHover " + _editor.DevV54HoverPlace(31, 8, 0.85f, false));
+            yield return Capture("v54_selection_hover_bottom");
+            Debug.Log("[LumenLeap] v54 selectionClick " + _editor.DevV54HoverPlace(31, 8, 0.85f, true));
+            yield return Capture("v54_selection_after_place_bottom");
+            Debug.Log("[LumenLeap] v54 selectionAfter " + _editor.DevSelectionProbe());
+            _editor.DevV54ClearSelectionForQA();
+            Debug.Log("[LumenLeap] v54 clearProbe " + _editor.DevV52ClearProbe());
+            PlayerPrefs.SetInt("ll_editor_note_div", oldDiv);
+            Debug.Log("[LumenLeap] v54 QA complete");
+            yield return new WaitForSecondsRealtime(0.2f);
+            Application.Quit();
+        }
+
         /// <summary>--v53qa=&lt;dir&gt;: freeze attack phases and capture the common two-skin arm/sword silhouette,
         /// plus tip-anchored slash anchor and the larger note-shatter burst.</summary>
         private IEnumerator V53CombatQARoutine()

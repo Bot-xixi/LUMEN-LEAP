@@ -512,6 +512,7 @@ namespace LumenLeap
             _snapEnabled = _snapMode != 2;
             _snapToPreviousNote = _snapMode == 1;
             UpdateAdvTexts();
+            RefreshPointerHover();
             SetStatus("音符吸附：" + (_snapMode == 0 ? "等分网格" : _snapMode == 1 ? "吸附到同轨前一音符" : "临时关闭（自由拍）") + "。", Palette.Cyan);
         }
 
@@ -792,7 +793,7 @@ namespace LumenLeap
         private string _advWaveSign = "";
 
         // public dev hooks for automated checks (used by --v40qa)
-        public void DevV40SnapMode(int mode) { _snapMode = Mathf.Clamp(mode, 0, 2); _snapEnabled = _snapMode != 2; _snapToPreviousNote = _snapMode == 1; UpdateAdvTexts(); }
+        public void DevV40SnapMode(int mode) { _snapMode = Mathf.Clamp(mode, 0, 2); _snapEnabled = _snapMode != 2; _snapToPreviousNote = _snapMode == 1; UpdateAdvTexts(); RefreshPointerHover(); }
         public void DevV40Copy() { CopySelectionToClipboard(); }
         public void DevV40Paste(float beat) { _advTargetBeat = beat; PasteClipboardAt(beat); }
         public void DevV40Shift(float d) { _advShiftBeats = d; ShiftSelectionBy(d); }

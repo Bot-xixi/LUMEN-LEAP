@@ -76,6 +76,12 @@ namespace LumenLeap
         private RectTransform _progressRail, _progressFill, _progressKnob;
         private RectTransform _selectionRect;
         private bool _hasCellSelection, _dragSelecting, _dragStartValid;
+        // v54: the visible cyan slot is the WYSIWYG target. Remember the pointer and the exact beat of the drawn
+        // highlight so redraws (edit, zoom, scroll, snap toggle) refresh it instead of leaving a stale rectangle.
+        private bool _pointerInGrid;
+        private Vector2 _lastGridPointer;
+        private float _hoverBeat = -1f;
+        private int _hoverRow = -1, _hoverLane = -1, _hoverVr = -1;
         private int _dragStartRow = -1, _dragStartLane = -1;
         private int _selMinRow, _selMaxRow, _selMinLane, _selMaxLane;
         private int _suppressGridClickFrame = -1;
@@ -177,6 +183,7 @@ namespace LumenLeap
             _previewFrac = 0f;
             _undo.Clear();
             _previewing = false;
+            _pointerInGrid = false; _hoverBeat = -1f; _hoverRow = _hoverLane = _hoverVr = -1;
             _previewAudio = gameObject.AddComponent<AudioSource>();
             _previewAudio.playOnAwake = false;
             _previewAudio.spatialBlend = 0f;
@@ -1871,6 +1878,7 @@ namespace LumenLeap
             if (_gridVisuals != null) _gridVisuals.anchoredPosition = new Vector2(0f, _previewing ? -_previewFrac * _rowHeight : 0f);
             UpdatePlayheadVisual();
             UpdateCounts();
+            RefreshPointerHover();
         }
 
         private Vector2 CellTopLeft(Vector2 local)
@@ -1898,15 +1906,25 @@ namespace LumenLeap
 
         public void EditorPointerMove(Vector2 local)
         {
+            _pointerInGrid = true;
+            _lastGridPointer = local;
+            RefreshPointerHover();
+        }
+
+        /// <summary>Recompute the hover box from the remembered pointer position after grid/shape/snap changes.</summary>
+        private void RefreshPointerHover()
+        {
             int row, lane, vr;
             if (_hoverRect == null) return;
-            if (_dragSelecting)
+            if (_dragSelecting || !_pointerInGrid)
             {
+                _hoverBeat = -1f;
                 _hoverRect.gameObject.SetActive(false);
                 return;
             }
-            if (!LocateCell(local, out row, out lane, out vr) || _previewing)
+            if (!LocateCell(_lastGridPointer, out row, out lane, out vr) || _previewing)
             {
+                _hoverBeat = -1f;
                 _hoverRect.gameObject.SetActive(false);
                 return;
             }
@@ -1914,7 +1932,8 @@ namespace LumenLeap
             float colW = (GridWidth - RulerWidth) / EditorLaneCount;
             if (_editMode == ChartEditMode.Notes)
             {
-                float beat = NoteBeatAtLocal(local, row, vr);
+                float beat = NoteBeatAtLocal(_lastGridPointer, row, vr);
+                _hoverBeat = beat; _hoverRow = row; _hoverLane = lane; _hoverVr = vr;
                 float topFrac = Mathf.Clamp01((beat - _chart.BeatOfRow(row)) / _chart.rowStepBeats);
                 _hoverRect.sizeDelta = new Vector2(colW - 4f, Mathf.Max(4f, NoteSlotHeight - 2f));
                 _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * colW + 2f,
@@ -1922,6 +1941,7 @@ namespace LumenLeap
             }
             else
             {
+                _hoverBeat = -1f;
                 _hoverRect.sizeDelta = new Vector2(colW - 4f, _rowHeight - 4f);
                 _hoverRect.anchoredPosition = new Vector2(RulerWidth + lane * colW + 2f, -(vr * _rowHeight + _previewFrac * _rowHeight + 2f));
             }
@@ -1929,6 +1949,7 @@ namespace LumenLeap
 
         public void EditorPointerExit()
         {
+            _pointerInGrid = false; _hoverBeat = -1f;
             if (_hoverRect != null) _hoverRect.gameObject.SetActive(false);
         }
 
@@ -1975,6 +1996,7 @@ namespace LumenLeap
 
         private void UpdateDragSelection(Vector2 local)
         {
+            _pointerInGrid = true; _lastGridPointer = local;
             int row, lane, vr;
             if (!LocateCell(local, out row, out lane, out vr)) return;
             _selMinRow = Mathf.Min(_dragStartRow, row); _selMaxRow = Mathf.Max(_dragStartRow, row);
@@ -2009,6 +2031,7 @@ namespace LumenLeap
             _dragSelecting = false;
             _dragStartValid = false;
             _suppressGridClickFrame = Time.frameCount;
+            RefreshPointerHover();
             if (_hasCellSelection)
             {
                 int rows = _selMaxRow - _selMinRow + 1;
@@ -2043,6 +2066,9 @@ namespace LumenLeap
             float clickedBeat = _chart.BeatOfRow(row); // clicking edits that row; the blue line never jumps to it
             bool notesMode = _editMode == ChartEditMode.Notes;
             float exactBeat = notesMode ? NoteBeatAtLocal(local, row, vr) : clickedBeat;
+            if (notesMode && _hoverBeat >= 0f && _hoverRect != null && _hoverRect.gameObject.activeSelf &&
+                _hoverRow == row && _hoverLane == lane && _hoverVr == vr)
+                exactBeat = _hoverBeat;
             string shownBeat = notesMode ? exactBeat.ToString("0.00") : clickedBeat.ToString("0.0");
             if (button == PointerEventData.InputButton.Right)
             {
@@ -2106,7 +2132,10 @@ namespace LumenLeap
             {
                 if (row >= _selMinRow && row <= _selMaxRow && lane >= _selMinLane && lane <= _selMaxLane)
                 {
-                    ApplyToolToSelection();
+                    if (notesMode && _noteDivisions > 4 && (_tool == 0 || _tool == 1 || _tool == 2))
+                        ApplyToolToSelection(Mathf.Clamp(exactBeat - _chart.BeatOfRow(row), 0f, _chart.rowStepBeats));
+                    else
+                        ApplyToolToSelection();
                     return;
                 }
                 ClearCellSelection();
@@ -2197,7 +2226,7 @@ namespace LumenLeap
         }
 
         /// <summary>v30: apply the currently selected brush to every cell of the drag rectangle in one undo step.</summary>
-        private void ApplyToolToSelection()
+        private void ApplyToolToSelection(float subOffset = -1f)
         {
             if (!_hasCellSelection) return;
             if (_tool == 3) { DeleteSelectedCells(); return; }
@@ -2237,7 +2266,8 @@ namespace LumenLeap
                     for (int r = r0; r <= r1; r++) for (int l = l0; l <= l1; l++) RemoveHoldsCoveringCell(r, l);
                 }
                 for (int r = r0; r <= r1; r++)
-                    for (int l = l0; l <= l1; l++) ApplyToolAt(r, l);
+                    for (int l = l0; l <= l1; l++)
+                        ApplyToolAt(r, l, subOffset >= 0f ? _chart.BeatOfRow(r) + subOffset : -1f);
             }
             finally { _batchApplyingTool = false; }
             _isDirty = true;
@@ -3166,6 +3196,50 @@ namespace LumenLeap
             return DevV34Probe() + " status=\"" + (_statusText != null ? _statusText.text : "") + "\"";
         }
         public int DevV52NoteCount() { return _chart != null && _chart.notes != null ? _chart.notes.Length : 0; }
+
+        /// <summary>v54 QA: the real pointer path — hover highlights a subdivision slot, then the same local pointer
+        /// clicks to place a note. Reports the highlight rectangle and the stored/drawn note position in the same row.</summary>
+        public string DevV54HoverPlace(int row, int lane, float cellFrac, bool click = true)
+        {
+            if (_chart == null || row < 0 || row >= _chart.RowCount) return "bad-row";
+            _playheadBeat = Mathf.Clamp(_chart.BeatOfRow(row), 0f, MaxPlayheadBeat);
+            SnapScrollToPlayhead(); RedrawGrid(); UpdatePlayheadVisual(); UpdatePositionInfo();
+            int vr = _viewRowStart + (_visibleRows - 1) - row;
+            float colW = (GridWidth - RulerWidth) / EditorLaneCount;
+            float x = RulerWidth + (lane + 0.5f) * colW;
+            float y = vr * _rowHeight + _previewFrac * _rowHeight + Mathf.Clamp01(cellFrac) * _rowHeight;
+            Vector2 local = new Vector2(x, -y);
+            EditorPointerDown(local, PointerEventData.InputButton.Left);
+            EditorPointerMove(local);
+            float hTop = _hoverRect != null && _hoverRect.gameObject.activeSelf ? -_hoverRect.anchoredPosition.y : -1f;
+            float hH = _hoverRect != null ? _hoverRect.sizeDelta.y : -1f;
+            int before = _chart.notes.Length;
+            if (click) EditorClick(local, PointerEventData.InputButton.Left);
+            int after = _chart.notes.Length;
+            string placed = "none";
+            for (int i = 0; i < _chart.notes.Length; i++)
+            {
+                var n = _chart.notes[i];
+                if (n == null || n.lane != lane || n.beat < _chart.BeatOfRow(row) - 0.0001f || n.beat >= _chart.BeatOfRow(row + 1) - 0.0001f) continue;
+                float frac = Mathf.Clamp01((n.beat - _chart.BeatOfRow(row)) / _chart.rowStepBeats);
+                float sz = _noteDivisions > 4 ? Mathf.Clamp(NoteSlotHeight - 2f, 10f, 34f) : 0f;
+                float iy = _noteDivisions > 4 ? Mathf.Clamp((_rowHeight - 4f) * frac + (NoteSlotHeight - sz) * 0.5f, 0f, Mathf.Max(0f, _rowHeight - 4f - sz)) : 0f;
+                placed = "beat=" + n.beat.ToString("0.0000") + " iconTopInRow=" + (2f + iy).ToString("0.00") + " iconCenterInRow=" + (2f + iy + sz * 0.5f).ToString("0.00");
+            }
+            float rowTop = vr * _rowHeight + _previewFrac * _rowHeight;
+            return "cellFrac=" + cellFrac.ToString("0.000") + " hoverTopInRow=" + (hTop - rowTop).ToString("0.00") + " hoverCenterInRow=" + (hTop + hH * 0.5f - rowTop).ToString("0.00") + " hoverH=" + hH.ToString("0.00") +
+                   " counts=" + before + "->" + after + " " + placed + " status=\"" + (_statusText != null ? _statusText.text : "") + "\"";
+        }
+        public void DevV54ZoomForQA(int index) { ChangeZoom(Mathf.Clamp(index, 0, RowHeights.Length - 1) - _zoomIndex); }
+        public void DevV54ClearSelectionForQA() { ClearCellSelection(); }
+        public string DevV54HoverState()
+        {
+            if (_hoverRect == null) return "no-hover";
+            float top = -_hoverRect.anchoredPosition.y;
+            return "active=" + _hoverRect.gameObject.activeSelf + " row=" + _hoverRow + " lane=" + _hoverLane + " beat=" + _hoverBeat.ToString("0.0000") +
+                   " topAbs=" + top.ToString("0.0") + " centerAbs=" + (top + _hoverRect.sizeDelta.y * 0.5f).ToString("0.0") + " h=" + _hoverRect.sizeDelta.y.ToString("0.0");
+        }
+
         /// <summary>v39 QA: click at any horizontal fraction of a lane (0.5 = centre, 1.0 = seam to the next lane).</summary>
         public bool DevV39YellowClick(int row, int lane, float cellFrac, float colFrac)
         {
