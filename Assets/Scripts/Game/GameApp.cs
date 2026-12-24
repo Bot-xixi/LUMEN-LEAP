@@ -530,8 +530,10 @@ namespace LumenLeap
             return h.ToString("x8");
         }
 
-        /// <summary>v46: validate and create a new sibling difficulty from a deep clone of the current chart.
-        /// The original chart is never modified; the new chart is saved as a separate custom JSON and opened in the editor.</summary>
+        /// <summary>v68: validate and create a new sibling difficulty as an EMPTY playable chart.
+        /// Only song-level metadata/timing (audio, BPM, length, width, preview and bpm map) is inherited;
+        /// notes/holds/yellow notes/pads/tiles effects/stage events are never copied. The original chart
+        /// is never modified; the new blank chart is saved as a separate custom JSON and opened in the editor.</summary>
         public bool TryCreateNewDifficultyFromSelected(string rawName, string rawValue, out string error)
         {
             error = "";
@@ -564,15 +566,55 @@ namespace LumenLeap
             string id = baseId; suffix = 2;
             while (HasChartId(all, id)) { id = baseId + "-" + suffix; suffix++; }
 
-            ChartData created = src.Clone();
+            ChartData created = SaveSystem.CreateBlankChart();
             created.id = id;
             created.songId = groupKey;
+            created.title = src.title;
+            created.subtitle = src.subtitle;
+            created.artist = src.artist;
+            created.audioName = src.audioName;
+            created.jacket = src.jacket;
+            created.songOrder = src.songOrder;
+            created.bpm = src.bpm;
+            created.sourceBpm = src.sourceBpm;
+            created.lengthBeats = src.lengthBeats;
+            created.rowStepBeats = src.rowStepBeats;
+            created.jumpAirBeats = src.jumpAirBeats;
+            created.musicOffsetMs = src.musicOffsetMs;
+            created.previewStartSec = src.previewStartSec;
+            created.previewEndSec = src.previewEndSec;
+            created.leftExtra = src.leftExtra;
+            created.rightExtra = src.rightExtra;
+            // A tempo map is song timing (needed to stay synced with the same recording), not note data.
+            // JsonUtility cannot deserialize a top-level array; Clone() deep-copies the
+            // chart as an object, then we detach only the tempo-map array from it.
+            created.bpmChanges = src.Clone().bpmChanges;
             created.difficulty = name;
             created.difficultyKey = key;
             created.difficultyValue = value;
             created.stars = Mathf.Clamp(Mathf.RoundToInt(value), 1, 20);
+            created.description = "新建空谱面：从空白的光轨开始编写《" + src.title + "》的新难度。";
             created.isBuiltIn = false;
             created.filePath = null;
+            created.format = 2;
+            created.noteCount = 0;
+            created.padCount = 0;
+            created.notes = new NoteData[0];
+            created.holds = new HoldData[0];
+            created.yellowNotes = new YellowData[0];
+            created.pads = new PadData[0];
+            created.slides = new SlideData[0];
+            created.tileEffects = new TileEffectData[0];
+            created.tileColors = new TileColorEntry[0];
+            created.stageEvents = new StageEventData[0];
+            created.autoRoute = new AutoRoutePoint[0];
+            created.autoRouteValid = false;
+            created.autoRouteError = "";
+            created.colorHex = "#" + ColorUtility.ToHtmlStringRGB(GameUi.DifficultyColor(created));
+            int blankRows = Mathf.CeilToInt(created.lengthBeats / created.rowStepBeats) + 12;
+            created.rows = new RowData[blankRows];
+            int blankMask = created.ActiveMask();
+            for (int r = 0; r < blankRows; r++) created.rows[r] = new RowData { mask = blankMask, fx = created.DefaultFx() };
             try { SaveSystem.SaveCustom(created); }
             catch (Exception e) { error = "保存新难度失败：" + e.Message; return false; }
 
@@ -584,8 +626,14 @@ namespace LumenLeap
             Ui.ClearOverlay();
             EnterEditor(persisted.Clone());
             _editorOpenedFromSongSelect = true;
-            Debug.Log("[LumenLeap] v46 newDifficulty id=" + persisted.id + " name=" + persisted.difficulty + " key=" + persisted.difficultyKey +
-                      " value=" + persisted.difficultyValue.ToString("0.0") + " from=" + src.id + " file=" + persisted.filePath);
+            Debug.Log("[LumenLeap] v68 blankDifficulty id=" + persisted.id + " name=" + persisted.difficulty + " key=" + persisted.difficultyKey +
+                      " value=" + persisted.difficultyValue.ToString("0.0") + " from=" + src.id + " file=" + persisted.filePath +
+                      " notes=" + persisted.notes.Length + " holds=" + persisted.holds.Length + " yellow=" + persisted.yellowNotes.Length +
+                      " pads=" + persisted.pads.Length + " slides=" + persisted.slides.Length + " tileEffects=" + persisted.tileEffects.Length +
+                      " tileColors=" + persisted.tileColors.Length + " stageEvents=" + persisted.stageEvents.Length +
+                      " rows=" + persisted.rows.Length + " rowStep=" + persisted.rowStepBeats.ToString("0.###") +
+                      " bpm=" + persisted.bpm.ToString("0.###") + " length=" + persisted.lengthBeats.ToString("0.###") +
+                      " lanes=" + persisted.LaneCount + " audio=" + persisted.audioName + " bpmChanges=" + persisted.bpmChanges.Length);
             return true;
         }
 
@@ -1911,15 +1959,47 @@ namespace LumenLeap
             string newId = SelectedChart != null ? SelectedChart.id : "none";
             string newPath = SelectedChart != null ? SelectedChart.filePath : "";
             int afterCount = SaveSystem.LoadAllCharts(true).Count;
+            ChartData blankPersisted = null;
+            var afterCharts = SaveSystem.LoadAllCharts();
+            for (int i = 0; i < afterCharts.Count; i++) if (afterCharts[i] != null && afterCharts[i].id == newId) { blankPersisted = afterCharts[i]; break; }
+            int blankNonFullRows = 0;
+            if (blankPersisted != null && blankPersisted.rows != null)
+            {
+                int blankActive = blankPersisted.ActiveMask();
+                for (int i = 0; i < blankPersisted.rows.Length; i++) if (blankPersisted.rows[i] == null || blankPersisted.rows[i].mask != blankActive || blankPersisted.rows[i].fx != blankPersisted.DefaultFx()) blankNonFullRows++;
+            }
+            int blankFullRows = blankPersisted != null && blankPersisted.rows != null ? blankPersisted.rows.Length - blankNonFullRows : 0;
+            bool blankAllEmpty = blankPersisted != null && blankPersisted.notes.Length == 0 && blankPersisted.holds.Length == 0 &&
+                                 blankPersisted.yellowNotes.Length == 0 && blankPersisted.pads.Length == 0 && blankPersisted.slides.Length == 0 &&
+                                 blankPersisted.tileEffects.Length == 0 && blankPersisted.tileColors.Length == 0 && blankPersisted.stageEvents.Length == 0;
+            bool blankSongKept = blankPersisted != null && blankPersisted.title == src.title && blankPersisted.audioName == src.audioName &&
+                                 Mathf.Abs(blankPersisted.bpm - src.bpm) < 0.001f && Mathf.Abs(blankPersisted.lengthBeats - src.lengthBeats) < 0.001f &&
+                                 blankPersisted.jacket == src.jacket && blankPersisted.LaneCount == src.LaneCount;
             Debug.Log("[LumenLeap] v46 created state=" + State + " editor=" + (_editor != null) + " fromSelect=" + EditorOpenedFromSongSelect +
                       " id=" + newId + " name=" + (SelectedChart != null ? SelectedChart.difficulty : "?") +
                       " key=" + (SelectedChart != null ? SelectedChart.difficultyKey : "?") + " value=" + (SelectedChart != null ? SelectedChart.difficultyValue.ToString("0.0") : "?") +
                       " count=" + beforeCount + "->" + afterCount + " file=" + newPath + " fileExists=" + (!string.IsNullOrEmpty(newPath) && File.Exists(newPath)));
+            Debug.Log("[LumenLeap] v68 blankDifficultyCheck allEmpty=" + blankAllEmpty + " songKept=" + blankSongKept +
+                      " notes=" + (blankPersisted != null ? blankPersisted.notes.Length : -1) +
+                      " holds=" + (blankPersisted != null ? blankPersisted.holds.Length : -1) +
+                      " yellow=" + (blankPersisted != null ? blankPersisted.yellowNotes.Length : -1) +
+                      " pads=" + (blankPersisted != null ? blankPersisted.pads.Length : -1) +
+                      " slides=" + (blankPersisted != null ? blankPersisted.slides.Length : -1) +
+                      " tileEffects=" + (blankPersisted != null ? blankPersisted.tileEffects.Length : -1) +
+                      " tileColors=" + (blankPersisted != null ? blankPersisted.tileColors.Length : -1) +
+                      " stageEvents=" + (blankPersisted != null ? blankPersisted.stageEvents.Length : -1) +
+                      " fullRows=" + blankFullRows + "/" + (blankPersisted != null && blankPersisted.rows != null ? blankPersisted.rows.Length : -1) +
+                      " nonFullRows=" + blankNonFullRows + " bpm=" + (blankPersisted != null ? blankPersisted.bpm.ToString("0.###") : "?") +
+                      " length=" + (blankPersisted != null ? blankPersisted.lengthBeats.ToString("0.###") : "?") +
+                      " lanes=" + (blankPersisted != null ? blankPersisted.LaneCount : -1) + " audio=" + (blankPersisted != null ? blankPersisted.audioName : "?") +
+                      " bpmChanges=" + (blankPersisted != null ? blankPersisted.bpmChanges.Length : -1));
             yield return Capture("v46_04_editor_created_difficulty");
             var again = SaveSystem.LoadAllCharts(true);
             ChartData origAfter = null; for (int i = 0; i < again.Count; i++) if (again[i] != null && again[i].id == src.id) origAfter = again[i];
             Debug.Log("[LumenLeap] v46 sourceUntouched id=" + src.id + " difficulty=" + (origAfter != null ? origAfter.difficulty : "MISSING") +
-                      " value=" + (origAfter != null ? origAfter.difficultyValue.ToString("0.0") : "?"));
+                      " value=" + (origAfter != null ? origAfter.difficultyValue.ToString("0.0") : "?") +
+                      " notes=" + (origAfter != null ? origAfter.notes.Length.ToString() : "?") + " pads=" + (origAfter != null ? origAfter.pads.Length.ToString() : "?") +
+                      " holds=" + (origAfter != null ? origAfter.holds.Length.ToString() : "?"));
             DevClickButton("BackButton");
             yield return new WaitForSecondsRealtime(0.8f);
             Debug.Log("[LumenLeap] v46 afterBack state=" + State + " selected=" + (SelectedChart != null ? SelectedChart.id : "none") + " sameNew=" + ((SelectedChart != null ? SelectedChart.id : "") == newId));

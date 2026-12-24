@@ -33,7 +33,7 @@ namespace LumenLeap
             var bar = UiKit.TL(panel, "Accent", 32, 34, 6, 62);
             UiKit.Round(bar, accent, false);
             UiKit.LabelTL(panel, "Title", "编辑该谱面", 58, 24, 600, 54, 40, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(panel, "Sub", "选择要修改当前难度，还是以它为模板创建一个新的难度。", 60, 82, 850, 28, 20, Palette.Muted);
+            UiKit.LabelTL(panel, "Sub", "选择要修改当前难度，还是为同一首歌新建一张空白的难度。", 60, 82, 850, 28, 20, Palette.Muted);
             UiKit.LabelTL(panel, "SongInfo", "《" + chart.title + "》  ·  当前  " + chart.difficulty + "  " + chart.difficultyValue.ToString("0.0"),
                 60, 118, 850, 28, 21, accent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
 
@@ -50,7 +50,7 @@ namespace LumenLeap
             UiKit.LabelTL(createBtn.transform, "ChoiceTitle", "＋  创建新难度", 26, 24, 392, 54, 34, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.LabelTL(createBtn.transform, "ChoiceDiff", "同一首曲目下的新难度", 26, 86, 392, 34, 24, Palette.Gold,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(createBtn.transform, "ChoiceDesc", "复制当前谱面内容，另存为一个新难度。\n创建后直接进入制谱器继续调整。", 26, 132, 392, 76, 19, Palette.Muted,
+            UiKit.LabelTL(createBtn.transform, "ChoiceDesc", "新建一张没有任何音符的空白谱面。\n保留曲目信息，创建后进入制谱器从零编写。", 26, 132, 392, 76, 19, Palette.Muted,
                 TextAnchor.UpperLeft, FontStyle.Normal, true);
 
             UiKit.MakeButton(panel, "CancelEditPromptButton", "取消  (Esc)", 0, 1, 0, 1, 372, -446, 256, 54, CloseEditChartPrompt, BtnStyle.Ghost, 22);
@@ -98,7 +98,7 @@ namespace LumenLeap
             var bar = UiKit.TL(panel, "Accent", 32, 34, 6, 62);
             UiKit.Round(bar, Palette.Gold, false);
             UiKit.LabelTL(panel, "Title", "创建新难度", 58, 24, 600, 54, 40, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(panel, "Sub", "为《" + chart.title + "》新增一个难度；默认复制当前 " + chart.difficulty + " 的整张谱面。", 60, 82, 850, 28, 20, Palette.Muted);
+            UiKit.LabelTL(panel, "Sub", "为《" + chart.title + "》新增一个难度；从空谱面开始，不复制当前 " + chart.difficulty + " 的音符。", 60, 82, 880, 28, 20, Palette.Muted);
 
             UiKit.LabelTL(panel, "NameLabel", "新难度名称", 64, 140, 480, 28, 21, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
             _newDifficultyNameField = UiKit.MakeInput(panel, "NewDifficultyName", 0, 1, 0, 1, 64, -178, 520, 56, SuggestNewDifficultyName(chart), null, 26);
@@ -110,9 +110,9 @@ namespace LumenLeap
             var template = UiKit.TL(panel, "TemplateCard", 64, 286, 872, 128);
             UiKit.Round(template, new Color(0.025f, 0.046f, 0.115f, 0.9f), false);
             UiKit.AddOutline(template, new Color(0.25f, 0.38f, 0.68f, 0.7f));
-            UiKit.LabelTL(template, "TemplateTitle", "模板：当前  " + chart.difficulty + "  ·  " + chart.difficultyValue.ToString("0.0"),
-                20, 10, 820, 32, 22, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.LabelTL(template, "TemplateDesc", "会复制：音符 / 长条 / 黄符 / 跳板 / 地砖与动效 / 演出事件 / BPM 与变速。\n新难度保存为单独的自定义谱面，不覆盖原难度、音频或曲绘。",
+            UiKit.LabelTL(template, "TemplateTitle", "空白谱面  ·  沿用《" + chart.title + "》的曲目与节奏信息",
+                20, 10, 832, 32, 22, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.LabelTL(template, "TemplateDesc", "不复制：音符 / 长条 / 黄符 / 跳板 / 地砖与动效 / 演出事件。\n沿用：音频 / 曲绘 / 基础 BPM、变速 / 谱面长度 / 轨道宽度；保存为独立的自定义谱面。",
                 20, 46, 840, 70, 18, Palette.Muted, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
             _newDifficultyPreview = UiKit.LabelTL(panel, "DifficultyColorPreview", "", 64, 426, 872, 28, 18, Palette.Muted);
@@ -123,7 +123,7 @@ namespace LumenLeap
                 () => ShowEditChartPrompt(_editPromptChart), BtnStyle.Ghost, 22);
             UiKit.MakeButton(panel, "ConfirmNewDifficultyButton", "创建新难度并进入编辑", 0, 1, 0, 1, 500, -552, 436, 56,
                 ConfirmNewDifficulty, BtnStyle.Gold, 25);
-            UiKit.LabelTL(panel, "NewPromptHint", "这一步只会新建谱面；之后在制谱器里修改并保存。", 64, 612, 872, 24, 15, Palette.Dim, TextAnchor.MiddleLeft);
+            UiKit.LabelTL(panel, "NewPromptHint", "这一步只会新建空白谱面；之后在制谱器里从零编写并保存。", 64, 612, 872, 24, 15, Palette.Dim, TextAnchor.MiddleLeft);
         }
 
         private void UpdateNewDifficultyPreview()

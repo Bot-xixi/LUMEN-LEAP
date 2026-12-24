@@ -5,8 +5,16 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v67（2026-12-24）**
-> 下文的 v4–v66 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为、旧曲长或旧配色的描述不代表当前行为；发生冲突时以本 v67 章节和文末当前说明为准。
+> **当前版本：v68（2026-12-24）**
+> 下文的 v4–v67 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为、旧曲长或旧配色的描述不代表当前行为；发生冲突时以本 v68 章节和文末当前说明为准。
+
+## v68 创建新难度改为从空白谱面开始
+
+- **修复**：`GameApp.TryCreateNewDifficultyFromSelected` 不再 `src.Clone()` 复制当前难度。现在从 `SaveSystem.CreateBlankChart()` 建立同曲新难度，**notes / holds / yellowNotes / pads / slides / tileEffects / tileColors / stageEvents / autoRoute 全部为空（0）**，所有行都是满砖、默认 `fx=SSSSSSSSSSS`（无缺口、无掉落/飞天砖、无跳板）。
+- **保留的曲目级信息**：`title / subtitle / artist / audioName / jacket / songOrder / songId`、基础 `bpm / sourceBpm / bpmChanges`、`lengthBeats / rowStepBeats / jumpAirBeats / musicOffsetMs / previewStartSec / previewEndSec`、`leftExtra / rightExtra` 的轨道宽度；新 `id / difficulty / difficultyKey / difficultyValue / stars` 按用户输入生成，`colorHex` 按新难度名绑定。曲名、音频、曲绘不复制难度内容；BPM 与变速属于同一录音的时间基准所以沿用，其他谱面编写内容不会带入新难度。
+- **UI 文案同步**：编辑选择框副标题改为「新建一张空白的难度」；右卡改为「新建一张没有任何音符的空白谱面。保留曲目信息，创建后进入制谱器从零编写」。新难度表单副标题改为「从空谱面开始，不复制当前 High 的音符」；信息卡从旧的「模板：当前 High」改为「空白谱面 · 沿用《…》的曲目与节奏信息」，明确列出「不复制：音符 / 长条 / 黄符 / 跳板 / 地砖与动效 / 演出事件」与「沿用：音频 / 曲绘 / 基础 BPM、变速 / 谱面长度 / 轨道宽度」。底部提示改为「这一步只会新建空白谱面；之后在制谱器里从零编写并保存。」
+- **QA**（`Logs/player_v68_v46qa.log`，`--v46qa`，对 `lumen-leap-high` 6.5 级 171 notes / 12 pads 操作）：创建 `QA 新难度 234534` 9.8 → `v68 blankDifficultyCheck allEmpty=True songKept=True notes=0 holds=0 yellow=0 pads=0 slides=0 tileEffects=0 tileColors=0 stageEvents=0 fullRows=556/556 nonFullRows=0 bpm=128 length=272 lanes=5 audio=song_normal bpmChanges=0`；新难度在制谱器打开，截图 `Screenshots/unity_v68_blank_difficulty/v68_02_create_new_difficulty_form.png`（更新后表单）、`v68_04_editor_created_difficulty.png`（打开即空轨道），原 `lumen-leap-high` 仍 `notes=171 pads=12 holds=2 value=6.5` 未改动。返回选曲选中新难度；QA 清理临时文件成功。`SelfTest PASS 98/98`，最终构建 `errors=0 warnings=0` size=186.9MB。
+
 
 ## v67 三首原创曲与全部 11 张谱面加倍：情感递进重编
 

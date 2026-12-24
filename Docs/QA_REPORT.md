@@ -1125,6 +1125,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - **Route/内容验证**：初版镜像 Final 的 yellow Touch 因 ±1 x 在 11 轨坐标的 .5 舍入不对称造成 neon-warmup 184.5 踩空，已在 flipped 段不复制 yellow 后修复。`SelfTest PASS 98/98`（含全部内置/自定义自动路线）；11张`Chart OK`与`Content validation PASSED`；build errors0 warnings0 size186.9MB。实机完整autoplay：neon-warmup-off 118s `Runfinished Complete total53 Perfect53`；lumen-leap `total344 Perfect344`；overclock-nebula-high 141s `total344 Perfect344`，后二者均触发 `completeTheme start`。`--v65qa` startBeat204正常完成，`--v65failqa` 读取 `song_easy length=116.229` 并正常FadeIn/循环/退出。
 - **用户旧自定义影子**：本机 `%LocalLow%/.../Charts/overclock-nebula.json` 是168拍/leftExtra=rightExtra=3 的旧自定义版，会覆盖内置Max。已备份到 `_work/v67_userdata_backup/overclock-nebula.v66.json`（SHA256 acda686d…）后用同一 extend_chart 扩成336拍/684 notes/pads11并保留宽轨设置；再跑 selftest 98/98。其他 custom-* 未改。
 
+### 8.72 v68：创建新难度改为空谱面
+
+- 旧 `TryCreateNewDifficultyFromSelected` 使用 `src.Clone()` 深拷贝源难度全部内容，导致新难度不是空谱。v68 改用 `SaveSystem.CreateBlankChart()` 为底：不继承 notes/holds/yellow/pads/slides/tileEffects/tileColors/stageEvents/autoRoute（全部长度0），重新按 `lengthBeats` 和继承的 `leftExtra/rightExtra` 建满砖 rows（mask=ActiveMask、fx默认全S）；只复制曲目级字段：title/subtitle/artist/audioName/jacket/songOrder/songId、bpm/sourceBpm/bpmChanges（用 `src.Clone().bpmChanges` 取得深拷贝，绕过 JsonUtility 不能读顶层数组的问题）、lengthBeats/rowStepBeats/jumpAirBeats/musicOffsetMs/previewStartSec/previewEndSec/leftExtra/rightExtra。新 id/key/difficulty/value/stars 仍按输入；colorHex 用新难度名对应 DifficultyColor。
+- UI `EditDifficultyDialog`：选择框副标题/右卡说明、新建表单副标题、信息卡（由「模板：当前 High」改「空白谱面 · 沿用《…》的曲目与节奏信息」）、底部提示全部改为空谱面措辞；明确「不复制：音符/长条/黄符/跳板/地砖与动效/演出事件」「沿用：音频/曲绘/基础 BPM、变速/谱面长度/轨道宽度」。
+- `--v46qa`（`Logs/player_v68_v46qa.log`）从 `lumen-leap-high`（171 notes/12 pads）打开表单→创建 `QA 新难度 234534` 9.8：`v68 blankDifficulty ... notes=0 holds=0 yellow=0 pads=0 slides=0 tileEffects=0 tileColors=0 stageEvents=0 rows=556 rowStep=0.5 bpm=128 length=272 lanes=5 audio=song_normal bpmChanges=0`；回读同样 `allEmpty=True songKept=True ... fullRows=556/556 nonFullRows=0`，进入编辑器、返回选曲自动选中新难度，原 High 仍171 notes/12 pads/value6.5，重名High被拒；QA 删除临时新难度文件成功、目录恢复。`SelfTest PASS 98/98`，构建 errors=0 warnings=0 size186.9MB。截图 `Screenshots/unity_v68_blank_difficulty/v68_02_create_new_difficulty_form.png`、`v68_04_editor_created_difficulty.png`。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。
