@@ -1091,6 +1091,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - 删除评级上方 `BestTag` 长行。`BestRank2` 由 52px/140×64/y=540 改为 84px/220×104/y=482；其下缘 586 与难度按钮 y=602 留 16px。底部难度按钮（`自定义 · 3.0`）保留。
 - 验收：v62 实际构建 `BuildWindows.bat` → `errors=0 warnings=0`；`--shots` 在 1920×1080 截取当前自建谱「Desultory Signals」，`Screenshots/unity_v62_songselect/v62_01_songselect_full.png`、`v62_02_detail_crop.png` 可见：原 3.0 处显示 `965,455 · 96.36%`（无标签）、评级 V 放大、上方「难度值」及评级上长行消失，底部「自定义 · 3.0」仍在。`Logs/player_v62_selftest.log` → `SelfTest PASS 94/94`；`Logs/player_v62_v57qa.log`、`Logs/player_v62_v60qa.log` exit0 且无 Exception；`Logs/player_v62_songselect.log` 无异常。未改用户存档。
 
+### 8.67 v63：Complete 结算专属音乐「光跃凯歌」
+
+- 新增 `Assets/Resources/Audio/result_lumen_anthem.wav`：44.1kHz stereo16bit，9.5MB，136 BPM，D大调，32小节，56.4706s，`Tools/generate_result_music.py` 全合成。编曲含铜管主旋律（Call/Anthem两动机）、Pluck 16分琶音、Bell、octave Bass、四拍底鼓/clap/hats、tom fill、Riser/Impact/Crash、宽Pad与高八度叠层；实测 integrated -9.0 LUFS、RMS -11.52 dBFS、peak0.92、无静音段、近削波2 samples、首尾防爆音并循环。
+- `AudioManager` 新增独立 `_completeTheme`（CompleteThemeClip=`result_lumen_anthem`、gain0.78、loop=true、`PlayCompleteTheme/StopCompleteTheme/DevCompleteThemeProbe`）；`GameApp.NotifyRunFinished` 仅在 `!result.failed` 调起；Failed 调 `StopCompleteTheme`，不碰现有下降变调 run-music。离开 Result 由 `AudioManager.Update` 与 EnterMenu/StartGame/ReturnToEditor/EnterEditor/ChartLibrary/PlayPreview/PlayMenuTheme 显式停止。
+- QA `Logs/player_v63_qa.log` (`--v63qa`): pre playing=False; after NotifyRunFinished0.35s playing=True time=.341 vol=.655 loop=True length=56.471 clip=result_lumen_anthem; settled2.325s stillTrue + anim Complete score0965455 target965455; seek to last0.22s then wait0.7s → time0.527 playing=True (loop wrap); leaveResult → playing=False; NotifyRunFailed → playing=False stateResult. `--selftest` PASS94/94；v60 result transition regression exit0；final build errors0 warnings0 size177.8MB. 新音频首次导入产生1条瞬时cache warning，第二次构建0/0。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

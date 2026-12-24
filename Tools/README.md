@@ -12,6 +12,7 @@ All Python commands are run from the project root with Python 3.11+ (tested on P
 | `prepare_winter_menu_sprite.py` | Flood-cuts the winter front view onto transparency and writes `Assets/Resources/Art/fish_winter_idle_0.png` at the same 512px scale as the original menu sprite. |
 | `add_winter_outfit_glb.py` | Appends the CC0 DeepFish3D winter wardrobe (7 skinned parts from upstream `src/winter.js` builders, exported as `winter_geometry.json`) to the pruned dafeiyu GLB. Usage: `python Tools/add_winter_outfit_glb.py base.glb winter_geometry.json out.glb`. |
 | `generate_audio.py` | Synthesises the three original songs (WAV) and all sound effects. |
+| `generate_result_music.py` | Synthesises the v63 Complete-result fanfare loop `result_lumen_anthem.wav` (136 BPM D major, 32 bars) using the same numpy instruments. Run with `python Tools/generate_result_music.py`. |
 | `generate_charts.py` | Builds the three charts and runs a playability bot over them with the real lateral-speed, jump-arc and nearest-lane rules. |
 | `window_launcher/create_shortcuts.ps1` | Creates `LumenLeap.lnk` / `鲸跃光轨.lnk` in the project root, both pointing at `Build\Windows\LumenLeap.exe` (Unity v2 player). |
 
@@ -21,6 +22,7 @@ Regenerate content:
 python Tools/prepare_whale_sprites.py   # whale-girl cutout sprites + portrait
 python Tools/generate_art.py            # remaining art, logo & icon (calls the cutout builder too)
 python Tools/generate_audio.py
+python Tools/generate_result_music.py   # Complete-result fanfare (optional; WAV is committed)
 python Tools/generate_charts.py
 ```
 

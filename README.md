@@ -5,8 +5,17 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v62（2026-12-24）**
-> 下文的 v4–v61 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v62 章节和文末当前说明为准。
+> **当前版本：v63（2026-12-24）**
+> 下文的 v4–v62 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v63 章节和文末当前说明为准。
+
+## v63 Complete 结算专属音乐：光跃凯歌 / Lumen Anthem
+
+- **新曲**：新增 `Assets/Resources/Audio/result_lumen_anthem.wav`（44.1 kHz 立体声 16-bit，9.5 MB，**136 BPM、D 大调、32 小节、56.4706 秒**）。它与通关/失败不同：更明亮、更激昂、层次更丰富，并作为完整循环在 Complete 后的结算界面播放。
+- **编曲**：`Tools/generate_result_music.py` 从零合成，不使用任何外部采样。由 **D–Bm–G–A 大调和声循环** 驱动：三声部合成铜管主旋律（开场「号召」+ 高潮「颂歌」两种动机）、16 分音符琶音 Pluck、铃音闪烁、八度驱动 Bass、四拍底鼓/拍手/16 分踩镲、大鼓过门、Riser/Impact/Crash 与宽立体声 Pad；后半加入铜管八度加倍和更密的 High 层。中段保留一段较轻的呼吸段，再推向最后 8 小节大合唱。实测综合响度 -9.0 LUFS（位于 song_easy 与 song_normal 之间），RMS -11.52 dBFS，峰值 0.92，无声/破音断点；首尾做 4 ms / 28 ms 防爆音处理并首尾循环。
+- **接入**：`AudioManager` 新增独立的 `_completeTheme` AudioSource（loop=true，音量=音乐音量×0.78），`PlayCompleteTheme()` 只在 `GameApp.NotifyRunFinished` 且 `!result.failed` 时由 **Complete / Full Combo / All Perfect** 结算调用。它不会影响 `NotifyRunFailed` 的现有行为：Failed 仍走原来的失败路径，不启动新 Complete 音乐。`AudioManager.Update` 在离开 `AppState.Result` 时自动停止；EnterMenu / StartGame / ReturnToEditor / EnterEditor / ChartLibrary / PlayPreview / PlayMenuTheme 也会即时停止，避免与菜单主题、试听、Retry 或制谱器预览叠播。
+- **QA（v63 最终构建）**：`--v63qa` 日志 `Logs/player_v63_qa.log`：开始前 `playing=False`；调用真实入口 `NotifyRunFinished` 0.35 s 后 `playing=True time=0.341 vol=0.655 loop=True length=56.471 clip=result_lumen_anthem`；2.325 s 仍播放且结算动画结算为 `hero=Complete score=0965455 target=965455`；从片尾前 0.22 s 起播放后 0.7 s 已自动回绕 `time=0.527 playing=True`；离开 Result 后 `playing=False`；Failed 结算后 `playing=False state=Result`，确认没有启动 Complete 音乐。`SelfTest PASS 94/94`，v60 结算转场回归 exit0；最终构建 `errors=0 warnings=0`（第二次构建；初次导入新 WAV 的瞬时缓存告警在重建后消失）。
+- 可独立试听的原始 WAV 在 `Assets/Resources/Audio/result_lumen_anthem.wav`；曲名“光跃凯歌 / Lumen Anthem”。
+
 
 ## v62 选曲详情右栏重排：最佳分数 / 准确率上移，放大评级
 

@@ -17,6 +17,7 @@
 | 等距柱状投影星空全景（2048×1024） | `sky_panorama.png` | 程序化噪声、星点、行星、环与城市剪影 |
 | 标题 Logo、应用图标 | `logo.png`, `icon.png`, `Assets/Icon/GameIcon.png` | 系统字体 + 程序化光刃/标牌/渐变 |
 | 三首原创电子曲（WAV，44.1 kHz 立体声 16-bit） | `Assets/Resources/Audio/song_easy/normal/hard.wav` | `Tools/generate_audio.py` 从零合成鼓、贝斯、和弦 Pad、琶音、Bell、Riser、Impact |
+| Complete 结算曲《光跃凯歌 / Lumen Anthem》（WAV，44.1 kHz 立体声 16-bit，136 BPM D 大调，32 小节循环） | `Assets/Resources/Audio/result_lumen_anthem.wav` | `Tools/generate_result_music.py` 从零合成铜管主旋律、Pluck 琶音、Bell、Bass、鼓组、Pad、Riser/Impact/Crash；不含任何外部采样 |
 | 15 个 SFX（点击/返回/挥刃×2/命中×3/MISS/跳板/落地/坠空/倒计时/开始/节拍器×2） | `Assets/Resources/Audio/sfx_*.wav` | 同脚本的 `make_sfx()` |
 | 三张谱面 | `Assets/Resources/Charts/*.json` | `Tools/generate_charts.py` 手工/动机序列生成并通过机器人验证 |
 | Unity 着色器（Glow/TileFace/SkyPanorama/AdditiveFace/Flat） | `Assets/Resources/Shaders/*.shader` | 本项目编写，无第三方代码 |

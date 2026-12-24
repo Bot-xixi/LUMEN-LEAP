@@ -13,8 +13,12 @@ namespace LumenLeap
         private AudioSource _preview;
         private AudioSource _sfx;
         private AudioSource _menuTheme;
+        private AudioSource _completeTheme;
         private const string MenuThemeClip = "menu_lumen_overture";
         private const float MenuThemeGain = 0.52f;
+        // v63: dedicated bright fanfare for the completed-result screen.
+        private const string CompleteThemeClip = "result_lumen_anthem";
+        private const float CompleteThemeGain = 0.78f;
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         private string _currentPreview = "";
         private bool _previewSegmentLoop;
@@ -41,6 +45,12 @@ namespace LumenLeap
             _menuTheme.spatialBlend = 0f;
             _menuTheme.volume = 0f;
             _menuTheme.priority = 80;
+            _completeTheme = gameObject.AddComponent<AudioSource>();
+            _completeTheme.playOnAwake = false;
+            _completeTheme.loop = true;
+            _completeTheme.spatialBlend = 0f;
+            _completeTheme.volume = 0f;
+            _completeTheme.priority = 60;
             ApplySettings();
         }
 
@@ -50,6 +60,7 @@ namespace LumenLeap
             AudioListener.volume = Mathf.Clamp01(s.master);
             if (_preview != null) ApplyPreviewEnvelope();
             if (_menuTheme != null) _menuTheme.volume = Mathf.Clamp01(s.music) * MenuThemeGain;
+            if (_completeTheme != null) _completeTheme.volume = Mathf.Clamp01(s.music) * CompleteThemeGain;
         }
 
         private void ApplyPreviewEnvelope()
@@ -79,6 +90,8 @@ namespace LumenLeap
                     ((app.State == AppState.SettingsOverlay || app.State == AppState.HowToOverlay) && app.OverlayReturnState == AppState.Menu);
                 if (!menuContext) StopMenuTheme();
             }
+            if (_completeTheme != null && _completeTheme.isPlaying && GameApp.Instance != null && GameApp.Instance.State != AppState.Result)
+                StopCompleteTheme();
             if (_preview == null || !_previewSegmentLoop || _preview.clip == null) return;
             if (!_preview.isPlaying)
             {
@@ -106,6 +119,7 @@ namespace LumenLeap
         {
             if (_menuTheme == null) return;
             if (_menuTheme.isPlaying) return;
+            StopCompleteTheme();
             var clip = Clip(MenuThemeClip);
             if (clip == null)
             {
@@ -121,6 +135,48 @@ namespace LumenLeap
         public void StopMenuTheme()
         {
             if (_menuTheme != null && _menuTheme.isPlaying) _menuTheme.Stop();
+        }
+
+        /// <summary>v63: play the original Complete-result fanfare. Failed results never call this.</summary>
+        public void PlayCompleteTheme()
+        {
+            if (_completeTheme == null) return;
+            var clip = Clip(CompleteThemeClip);
+            if (clip == null)
+            {
+                Debug.LogWarning("AudioManager: complete theme clip missing (" + CompleteThemeClip + ")");
+                return;
+            }
+            StopPreview();
+            StopMenuTheme();
+            _completeTheme.Stop();
+            _completeTheme.clip = clip;
+            _completeTheme.loop = true;
+            _completeTheme.pitch = 1f;
+            _completeTheme.time = 0f;
+            _completeTheme.volume = Mathf.Clamp01(SaveSystem.Settings.music) * CompleteThemeGain;
+            _completeTheme.Play();
+        }
+
+        public void StopCompleteTheme()
+        {
+            if (_completeTheme != null && _completeTheme.isPlaying) _completeTheme.Stop();
+        }
+
+        /// <summary>Dev-QA v63: inspect the Complete fanfare source (never affects the Failed path).</summary>
+        public string DevCompleteThemeProbe()
+        {
+            if (_completeTheme == null) return "none";
+            return "playing=" + _completeTheme.isPlaying + " time=" + _completeTheme.time.ToString("0.000") +
+                   " vol=" + _completeTheme.volume.ToString("0.000") + " loop=" + _completeTheme.loop +
+                   " length=" + (_completeTheme.clip != null ? _completeTheme.clip.length.ToString("0.000") : "0") +
+                   " clip=" + (_completeTheme.clip != null ? _completeTheme.clip.name : "null");
+        }
+
+        public void DevV63SeekCompleteNearEnd(float secondsLeft)
+        {
+            if (_completeTheme == null || _completeTheme.clip == null) return;
+            _completeTheme.time = Mathf.Max(0f, _completeTheme.clip.length - Mathf.Max(0.05f, secondsLeft));
         }
 
         /// <summary>Dev-QA: report both menu theme and song-select preview so BGM routing can be verified from the log.</summary>
@@ -224,6 +280,7 @@ namespace LumenLeap
         public void PlayPreview(ChartData chart, bool restartIfSame = false)
         {
             if (chart == null) return;
+            StopCompleteTheme();
             StopMenuTheme();
             var clip = Clip(chart.audioName);
             if (clip == null)

@@ -578,3 +578,8 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 
 - SongSelect right detail: removed `SelDiffNumLbl`/`SelDiffNum`; best score + accuracy (no text labels) move to the former difficulty number slot at x1348/y336, 46px difficulty colour. Removed `BestTag`/`BestNone`; max combo no longer shown here. `BestRank2` enlarged from 52px/140×64/y540 to 84px/220×104/y482. Bottom difficulty button such as `自定义 · 3.0` remains.
 - Verification: v62 build errors0 warnings0; 1920×1080 `--shots` screenshots `Screenshots/unity_v62_songselect/v62_01_songselect_full.png`, `v62_02_detail_crop.png` show `965,455 · 96.36%` at old 3.0 slot, bigger V, no upper difficulty number, no line above grade. `SelfTest PASS 94/94`; v57 QA and v60 QA exit0 with no exceptions.
+
+## v63 追加（2026-12-24）
+
+- New `Assets/Resources/Audio/result_lumen_anthem.wav` (136 BPM D-major, 32 bars, 56.4706s loop) synthesized from scratch by `Tools/generate_result_music.py`: layered synth-brass motifs, pluck arps, bells, bass, full drums, pads, tom fills, risers/impacts/crashes.
+- `AudioManager._completeTheme` loops the track at music-volume×0.78. `GameApp.NotifyRunFinished` starts it only for non-failed Complete results. Failed keeps existing lowered run-music path; leaving Result stops the new theme. `--v63qa` checks start, persistence, loop-wrap, leave stop, and failed no-start; selftest94/94; v60 regression pass; final build0 errors0 warnings.
