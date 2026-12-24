@@ -192,6 +192,10 @@ namespace LumenLeap.EditorTools
                     options = BuildOptions.None
                 };
                 BuildReport report = BuildPipeline.BuildPlayer(opts);
+                foreach (var step in report.steps)
+                    foreach (var msg in step.messages)
+                        if (msg.type == LogType.Warning || msg.type == LogType.Error)
+                            Debug.Log("[LumenLeap] BuildReport " + msg.type + " step=" + step.name + " :: " + msg.content);
                 Debug.Log("[LumenLeap] Build result: " + report.summary.result + " | errors=" + report.summary.totalErrors + " | warnings=" + report.summary.totalWarnings + " | size=" + (report.summary.totalSize / 1048576f).ToString("0.0") + " MB | time=" + report.summary.totalTime);
                 if (report.summary.result != BuildResult.Succeeded)
                 {

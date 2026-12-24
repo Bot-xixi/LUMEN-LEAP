@@ -16,18 +16,19 @@
 | UI 圆角/圆形/描边/渐变条 | `ui_*.png` | 程序化 SDF/渐变近似 |
 | 等距柱状投影星空全景（2048×1024） | `sky_panorama.png` | 程序化噪声、星点、行星、环与城市剪影 |
 | 标题 Logo、应用图标 | `logo.png`, `icon.png`, `Assets/Icon/GameIcon.png` | 系统字体 + 程序化光刃/标牌/渐变 |
-| 三首原创电子曲（WAV，44.1 kHz 立体声 16-bit） | `Assets/Resources/Audio/song_easy/normal/hard.wav` | `Tools/generate_audio.py` 从零合成鼓、贝斯、和弦 Pad、琶音、Bell、Riser、Impact |
+| 三首原创电子曲（v67 双倍时长，WAV，44.1 kHz 立体声 16-bit；208/272/336 拍，116.23/132.30/139.20 秒含尾音） | `Assets/Resources/Audio/song_easy/normal/hard.wav` | `Tools/generate_audio.py` 从零合成鼓、贝斯、和弦 Pad、琶音、Lead/Hook、Bell、Riser、Impact、全曲动态包络 |
 | Complete 结算曲《光跃凯歌 / Lumen Anthem》（WAV，44.1 kHz 立体声 16-bit，136 BPM D 大调，32 小节循环） | `Assets/Resources/Audio/result_lumen_anthem.wav` | `Tools/generate_result_music.py` 从零合成铜管主旋律、Pluck 琶音、Bell、Bass、鼓组、Pad、Riser/Impact/Crash；不含任何外部采样 |
 | 15 个 SFX（点击/返回/挥刃×2/命中×3/MISS/跳板/落地/坠空/倒计时/开始/节拍器×2） | `Assets/Resources/Audio/sfx_*.wav` | 同脚本的 `make_sfx()` |
-| 三张谱面 | `Assets/Resources/Charts/*.json` | `Tools/generate_charts.py` 手工/动机序列生成并通过机器人验证 |
+| 11 张内置谱面（3 曲的 Off/Low/High/Max 变体，其中霓虹起跑最高档为 High；v67 全长 208/272/336 拍） | `Assets/Resources/Charts/*.json` | v66 原谱前半原样保留；`Tools/extend_builtin_charts.py` 从旧谱选段续写后半（含镜像/换色 Final）；`generate_charts.py` 为早期模板；全部通过实机自动路线验证 |
 | Unity 着色器（Glow/TileFace/SkyPanorama/AdditiveFace/Flat） | `Assets/Resources/Shaders/*.shader` | 本项目编写，无第三方代码 |
 | 全部 C# 玩法、UI、编辑器与构建脚本 | `Assets/Scripts/`, `Assets/Editor/` | 本项目编写 |
 | 浏览器试玩版 | `Preview/` | 本项目编写，共用原始素材与谱面 |
 
 ### 曲目音乐说明
 
-- 曲名：《霓虹起跑》《鲸跃光轨》《超频星海》；BPM 112/128/150；时长约 55.7/63.8/67.2 秒（另有约 2.4 秒尾音）。
-- 调性与和声：C 大调；D 小调；E 小调。每首由四个和弦的循环和不同的节奏织体构成。
+- 曲名：《霓虹起跑》《鲸跃光轨》《超频星海》；BPM 112/128/150；v67 双倍曲长：可玩拍数 208/272/336 → 111.43/127.5/134.4 秒；含 4.8 秒尾音的 WAV 总长 116.2286/132.30/139.20 秒（正好是 v66 的 58.1143/66.15/69.60 秒之 2 倍）。
+- 调性与和声：C 大调；D 小调（后半向 F 大调抬升）；E 小调（B7 和声小调抬升）。v67 前半保留旧版的四和弦织体，后半扩展为含 Em7/Am7/B7、Fmaj7/Bb 等颜色的新进行、独立 Build/Break 与更大 Final。
+- 情感结构：两段 Verse、两次 Build（渐强 clap/riser/impact）、第一段副歌/落点、Break 呼吸、第二段能量副歌、Final 新 Hook + 八度叠加/额外鼓击/更亮铃音；分轨动态包络（intro/verse≈0.82–0.84、build 0.84→1.02、break0.78、final1.08）使副歌比主歌约高 2–3 dB、Final 再抬升。
 - 速度与内容：每一拍都按生成的 BPM 合成；音频时长与谱面长度对齐（编辑器校验 `clip.length >= lengthBeats×60/BPM`）。
 - 这些曲目由算法合成，未使用任何采样库或现有歌曲旋律；如你计划商业发行，建议自行替换为你拥有完整权利的音乐。
 

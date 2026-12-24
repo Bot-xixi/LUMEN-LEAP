@@ -823,6 +823,12 @@ def main():
         if path.exists():
             try:
                 old = json.loads(path.read_text(encoding="utf-8-sig"))
+                # v67: the eleven built-in charts were extended to twice the old length from
+                # the v66 baseline by Tools/extend_builtin_charts.py. Never let this legacy
+                # three-template builder silently shrink them back to the short versions.
+                if float(old.get("lengthBeats", 0)) > float(data["lengthBeats"]) + 0.01:
+                    print(f"  skip {path.name}: v67 extended chart ({old['lengthBeats']} beats) is newer than this legacy builder; use extend_builtin_charts.py instead")
+                    continue
                 for key in ("yellowNotes", "stageEvents", "bpmChanges", "tileColors"):
                     if key in old:
                         data[key] = old[key]

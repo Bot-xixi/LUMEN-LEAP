@@ -11,9 +11,10 @@ All Python commands are run from the project root with Python 3.11+ (tested on P
 | `generate_winter_menu_blades.py` | Draws the winter 2D menu swords `winter_blade_blue.png` / `winter_blade_red.png` (128×640 RGBA, ornate crystal blade + gold flower guard + tassel). |
 | `prepare_winter_menu_sprite.py` | Flood-cuts the winter front view onto transparency and writes `Assets/Resources/Art/fish_winter_idle_0.png` at the same 512px scale as the original menu sprite. |
 | `add_winter_outfit_glb.py` | Appends the CC0 DeepFish3D winter wardrobe (7 skinned parts from upstream `src/winter.js` builders, exported as `winter_geometry.json`) to the pruned dafeiyu GLB. Usage: `python Tools/add_winter_outfit_glb.py base.glb winter_geometry.json out.glb`. |
-| `generate_audio.py` | Synthesises the three original songs (WAV) and all sound effects. |
+| `generate_audio.py` | Synthesises the three original songs (v67: 208 / 272 / 336 beats, 113.83 / 129.90 / 136.80 s WAV, with intro/verse/build/break/drop/final arc and emotional dynamics) and all sound effects. |
 | `generate_result_music.py` | Synthesises the v63 Complete-result fanfare loop `result_lumen_anthem.wav` (136 BPM D major, 32 bars) using the same numpy instruments. Run with `python Tools/generate_result_music.py`. |
-| `generate_charts.py` | Builds the three charts and runs a playability bot over them with the real lateral-speed, jump-arc and nearest-lane rules. |
+| `extend_builtin_charts.py` | v67 migration: reads the v66 baseline (`f083eec`) of all 11 built-in charts, keeps the old half untouched, and appends copied/selected phrases + mirrored final chorus + matching rows/pads. Run `python Tools/extend_builtin_charts.py`. |
+| `generate_charts.py` | Legacy three-template builder for the original short charts; it refuses to overwrite v67-extended charts. Validated against the original 4-lane normalized layout. |
 | `window_launcher/create_shortcuts.ps1` | Creates `LumenLeap.lnk` / `鲸跃光轨.lnk` in the project root, both pointing at `Build\Windows\LumenLeap.exe` (Unity v2 player). |
 
 Regenerate content:
@@ -23,7 +24,7 @@ python Tools/prepare_whale_sprites.py   # whale-girl cutout sprites + portrait
 python Tools/generate_art.py            # remaining art, logo & icon (calls the cutout builder too)
 python Tools/generate_audio.py
 python Tools/generate_result_music.py   # Complete-result fanfare (optional; WAV is committed)
-python Tools/generate_charts.py
+python Tools/extend_builtin_charts.py  # v67 11-chart extension from the committed v66 baseline
 ```
 
 The Unity project does **not** need these scripts at build time; they are kept for reproducibility and future maintenance.

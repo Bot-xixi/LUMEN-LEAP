@@ -7,7 +7,7 @@
  "difficulty": "Off",
  "difficultyKey": "off",
  "colorHex": "#3EDCFF",
- "lengthBeats": 104,
+ "lengthBeats": 208,
  "audioName": "song_easy",
  "sourceBpm": 112,
  "stars": 2,
@@ -15,9 +15,841 @@
  "description": "适应双刃节奏：跟着蓝色与红色的灯光，一步一步跑进星海。",
  "rowStepBeats": 0.5,
  "jumpAirBeats": 2.0,
- "noteCount": 26,
- "padCount": 4,
+ "noteCount": 53,
+ "padCount": 8,
  "rows": [
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
+  {
+   "mask": 248,
+   "fx": "SSSSSSSSSSS"
+  },
   {
    "mask": 248,
    "fx": "SSSSSSSSSSS"
@@ -1043,6 +1875,168 @@
    "lane": 5,
    "color": 0,
    "height": 1.32
+  },
+  {
+   "beat": 104.0,
+   "lane": 3,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 112.0,
+   "lane": 5,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 120.0,
+   "lane": 4,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 124.0,
+   "lane": 4,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 134.0,
+   "lane": 6,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 138.0,
+   "lane": 6,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 140.5,
+   "lane": 5,
+   "color": 0,
+   "height": 2.45
+  },
+  {
+   "beat": 142.5,
+   "lane": 5,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 146.0,
+   "lane": 6,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 150.0,
+   "lane": 6,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 153.0,
+   "lane": 5,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 156.0,
+   "lane": 5,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 158.0,
+   "lane": 5,
+   "color": 0,
+   "height": 2.45
+  },
+  {
+   "beat": 161.0,
+   "lane": 6,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 165.0,
+   "lane": 6,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 168.0,
+   "lane": 5,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 170.0,
+   "lane": 5,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 174.0,
+   "lane": 5,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 176.0,
+   "lane": 4,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 180.5,
+   "lane": 5,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 186.0,
+   "lane": 3,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 190.0,
+   "lane": 3,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 193.0,
+   "lane": 4,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 196.0,
+   "lane": 4,
+   "color": 0,
+   "height": 1.32
+  },
+  {
+   "beat": 198.0,
+   "lane": 4,
+   "color": 1,
+   "height": 2.45
+  },
+  {
+   "beat": 201.0,
+   "lane": 3,
+   "color": 1,
+   "height": 1.32
+  },
+  {
+   "beat": 205.0,
+   "lane": 3,
+   "color": 1,
+   "height": 1.32
   }
  ],
  "pads": [
@@ -1061,6 +2055,22 @@
   {
    "beat": 88.0,
    "lane": 5
+  },
+  {
+   "beat": 140.0,
+   "lane": 5
+  },
+  {
+   "beat": 156.0,
+   "lane": 5
+  },
+  {
+   "beat": 168.0,
+   "lane": 5
+  },
+  {
+   "beat": 196.0,
+   "lane": 4
   }
  ],
  "holds": [

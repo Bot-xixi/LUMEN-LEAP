@@ -236,65 +236,96 @@ def make_impact(seed=5, duration=1.2):
 # Song arrangements
 # ---------------------------------------------------------------------------
 
+PEAK_LABELS = ("chorus", "drop", "drop2", "drop3", "final")
+CH_MAJ7 = (0, 4, 7, 11)
+CH_MIN7 = (0, 3, 7, 10)
+CH_DOM7 = (0, 4, 7, 10)
+CH_MAJ6 = (0, 4, 7, 9)
+
 
 SONGS = [
     {
         "id": "neon-warmup",
         "file": "song_easy.wav",
         "bpm": 112,
-        "beats": 104,
+        "beats": 208,
         "seed": 11,
         "key": "C major",
-        "roots": [48, 45, 41, 43],
-        "intervals": [[0, 4, 7, 11], [0, 3, 7, 10], [0, 4, 7, 11], [0, 4, 7, 10]],
+        # v67: the complete original 104-beat journey becomes the first half; an
+        # Em/Am colour turn, new build and a third, brighter final chorus extend it to
+        # 208 beats. 0..12 = C-Am-F-G x3 + C, then F-G-Em / Am-G / C-G-Am-F / G / F-G-C.
+        "roots": [48, 45, 41, 43, 48, 45, 41, 43, 48, 45, 41, 43, 48,
+                  41, 43, 40, 45, 43, 48, 43, 45, 41, 43, 41, 43, 48],
+        "intervals": ([CH_MAJ7, CH_MIN7, CH_MAJ7, CH_DOM7] * 3 + [CH_MAJ7] +
+                      [CH_MAJ7, CH_DOM7, CH_MIN7, CH_MIN7, CH_DOM7, CH_MAJ7, CH_DOM7, CH_MIN7,
+                       CH_MAJ7, CH_DOM7, CH_MAJ7, CH_DOM7, CH_MAJ7]),
         "sections": [(0, 16, 0, "intro"), (16, 56, 2, "verse"), (56, 64, 3, "build"),
-                     (64, 96, 3, "chorus"), (96, 104, 0, "outro")],
+                     (64, 96, 3, "chorus"), (96, 104, 1, "break"), (104, 128, 2, "verse"),
+                     (128, 144, 3, "build"), (144, 176, 3, "chorus"), (176, 184, 1, "break"),
+                     (184, 208, 3, "final")],
         "kick_gain": 0.92, "snare_gain": 0.72, "hat_gain": 0.68, "bass_gain": 0.74,
         "pad_gain": 0.25, "arp_gain": 0.42, "lead_gain": 0.26, "bell_gain": 0.28,
         "bright": 0.45,
         "pattern": "easy",
         "arp": [0, -1, 1, 2, -1, 3, 2, 1, 0, -1, 2, 4, 3, -1, 2, 1],
         "hook": [0, -1, 2, 3, 4, -1, 3, 2, -1, 1, 2, -1, 4, 3, 2, 1],
+        "hook_final": [4, -1, 5, 6, 5, -1, 4, 5, -1, 4, 5, 6, 5, 4, 3, 4],
         "bass_style": "groove",
     },
     {
         "id": "lumen-leap",
         "file": "song_normal.wav",
         "bpm": 128,
-        "beats": 136,
+        "beats": 272,
         "seed": 23,
-        "key": "D minor",
-        "roots": [38, 34, 41, 36],
-        "intervals": [[0, 3, 7, 10], [0, 4, 7, 11], [0, 4, 7, 11], [0, 4, 7, 9]],
+        "key": "D minor → F major lift",
+        # v67: the full 136-beat D-minor song stays as the first half; the second half
+        # returns through F-C-Dm-Bb and resolves Bb-C into the new F-C-Bb-C final lift.
+        "roots": ([38, 34, 41, 36] * 4 + [38, 41, 36, 38, 34, 36, 38, 41, 36, 38, 34, 38, 41, 36, 34, 36, 38, 34]),
+        "intervals": ([CH_MIN7, CH_MAJ7, CH_MAJ7, CH_MAJ6] * 4 + [CH_MIN7,
+                      CH_MAJ7, CH_MAJ6, CH_MIN7, CH_MAJ7, CH_MAJ6, CH_MIN7, CH_MAJ7, CH_MAJ6, CH_MIN7,
+                      CH_MAJ7, CH_MIN7, CH_MAJ7, CH_MAJ6, CH_MAJ7, CH_MAJ6, CH_MIN7, CH_MAJ7]),
         "sections": [(0, 16, 0, "intro"), (16, 48, 2, "verse"), (48, 64, 3, "build"),
-                     (64, 96, 3, "chorus"), (96, 104, 1, "break"), (104, 128, 3, "final"),
-                     (128, 136, 0, "outro")],
+                     (64, 96, 3, "chorus"), (96, 104, 1, "break"), (104, 128, 3, "chorus"),
+                     (128, 136, 1, "break"), (136, 160, 2, "verse"), (160, 184, 3, "build"),
+                     (184, 216, 3, "chorus"), (216, 224, 1, "break"), (224, 256, 3, "final"),
+                     (256, 272, 0, "outro")],
         "kick_gain": 1.0, "snare_gain": 0.8, "hat_gain": 0.76, "bass_gain": 0.82,
         "pad_gain": 0.26, "arp_gain": 0.48, "lead_gain": 0.31, "bell_gain": 0.3,
         "bright": 0.62,
         "pattern": "normal",
         "arp": [0, -1, 2, 3, -1, 4, 3, 2, 5, -1, 4, 3, 2, 4, -1, 1],
         "hook": [4, -1, 5, 4, 3, 2, 4, -1, 5, 6, 5, 4, 3, -1, 4, 2],
+        "hook_final": [6, -1, 5, 4, 3, 4, 5, -1, 6, 5, 4, 3, 4, -1, 5, 3],
         "bass_style": "octave",
     },
     {
         "id": "overclock-nebula",
         "file": "song_hard.wav",
         "bpm": 150,
-        "beats": 168,
+        "beats": 336,
         "seed": 37,
-        "key": "E minor",
-        "roots": [40, 36, 43, 38],
-        "intervals": [[0, 3, 7, 10], [0, 4, 7, 11], [0, 4, 7, 11], [0, 4, 7, 10]],
+        "key": "E minor (harmonic B7 lift)",
+        # v67: the original 168-beat first half stays. The second half adds a new
+        # C-D-B7→Em build, Am-C reflective break, a G-Am-B7 climb and an extended
+        # 32-beat Em-C-G-D final, ending on a quiet Em outro.
+        "roots": ([40, 36, 43, 38] * 5 + [40, 40, 36, 43, 38, 36, 38, 47, 40, 36, 43, 38, 45, 36, 43, 45, 47, 40, 36, 43, 38, 40]),
+        "intervals": ([CH_MIN7, CH_MAJ7, CH_MAJ7, CH_DOM7] * 5 + [CH_MIN7,
+                      CH_MIN7, CH_MAJ7, CH_MAJ7, CH_DOM7, CH_MAJ7, CH_DOM7, CH_DOM7, CH_MIN7,
+                      CH_MAJ7, CH_MAJ7, CH_DOM7, CH_MIN7, CH_MAJ7, CH_MAJ7, CH_MIN7, CH_DOM7,
+                      CH_MIN7, CH_MAJ7, CH_MAJ7, CH_DOM7, CH_MIN7]),
         "sections": [(0, 16, 0, "intro"), (16, 48, 2, "verse"), (48, 64, 3, "build"),
                      (64, 96, 3, "drop"), (96, 112, 1, "break"), (112, 144, 3, "drop2"),
-                     (144, 160, 3, "final"), (160, 168, 0, "outro")],
+                     (144, 160, 3, "drop3"), (160, 168, 1, "break"), (168, 200, 2, "verse"),
+                     (200, 224, 3, "build"), (224, 256, 3, "drop2"), (256, 272, 1, "break"),
+                     (272, 296, 3, "build"), (296, 328, 3, "final"), (328, 336, 0, "outro")],
         "kick_gain": 1.05, "snare_gain": 0.9, "hat_gain": 0.84, "bass_gain": 0.9,
         "pad_gain": 0.23, "arp_gain": 0.5, "lead_gain": 0.34, "bell_gain": 0.26,
         "bright": 0.82,
         "pattern": "hard",
         "arp": [0, 2, 4, 3, 5, 4, 2, 3, 4, 6, 5, 4, 7, 5, 4, 2],
         "hook": [5, 4, 6, 5, 7, -1, 6, 4, 5, 7, 6, 5, 4, 5, 3, 2],
+        "hook_final": [7, 6, 5, 7, 6, -1, 5, 4, 5, 6, 7, 5, 6, 4, 5, 3],
         "bass_style": "acid",
     },
 ]
@@ -309,7 +340,8 @@ def section_at(song, beat):
 
 
 def chord_at(song, beat):
-    idx = int(math.floor(beat / 8.0)) % 4
+    count = len(song["roots"])
+    idx = int(math.floor(beat / 8.0)) % count
     return song["roots"][idx], song["intervals"][idx], idx
 
 
@@ -324,7 +356,9 @@ def render_song(song):
     bpm = song["bpm"]
     beats = song["beats"]
     spb = 60.0 / bpm
-    tail = 2.4
+    # v67: the original 2.4 s tail is doubled too, so the WAV's total duration is
+    # exactly 2.0x the v66 file while the playable beat clock also doubles.
+    tail = 4.8
     total_dur = beats * spb + tail
     n = int(total_dur * SR) + SR
     rng = np.random.default_rng(song["seed"])
@@ -359,7 +393,7 @@ def render_song(song):
         m = min(len(pad), n - start)
         pads[start:start + m] += pad[:m] * song["pad_gain"] * gain_boost
         # small high harmonic shimmer
-        if label in ("chorus", "final", "drop", "drop2", "intro", "break"):
+        if label in PEAK_LABELS or label in ("intro", "break"):
             high = make_pad_chord([notes[1] + 24, notes[2] + 24], d, bright=0.25, detune=0.007, wobble=0.2)
             bells[start:start + m] += high[:m] * 0.035
         pad_cursor += 8
@@ -377,8 +411,10 @@ def render_song(song):
         # KICK
         if energy >= 2:
             drum(kick, b, song["kick_gain"] * 0.82)
-            if song["pattern"] == "hard" and energy == 3 and label in ("final", "drop2"):
+            if song["pattern"] == "hard" and energy == 3 and label in ("final", "drop2", "drop3"):
                 drum(kick, b + 0.5, song["kick_gain"] * 0.46)
+            if label == "final" and song["pattern"] != "hard":
+                drum(kick, b + 0.5, song["kick_gain"] * 0.30)
         elif energy == 1:
             if bar_beat in (0, 2):
                 drum(kick, b, song["kick_gain"] * 0.55)
@@ -403,6 +439,8 @@ def render_song(song):
         # HATS
         if energy >= 2:
             drum(hat_c, b + 0.5, song["hat_gain"] * 0.72, 0.15)
+            if label == "final" and bar_beat == 0:
+                drum(hat_o, b, song["hat_gain"] * 0.28, -0.10)
             if bar_beat in (1, 3):
                 drum(hat_o, b + 0.5, song["hat_gain"] * 0.5, -0.18)
             if energy == 3:
@@ -457,8 +495,11 @@ def render_song(song):
         step_in_chord = st % 32
         if pool is None or step_in_chord == 0:
             pool = chord_pool(song, beat)
-        is_chorus = energy == 3 and label in ("chorus", "drop", "drop2", "final")
+        is_chorus = energy == 3 and label in PEAK_LABELS
         is_build = label == "build"
+        is_final = label == "final"
+        hook_pattern = song.get("hook_final", song["hook"]) if is_final else song["hook"]
+        hook_from = 8 if (is_final and "hook_final" in song) else 16
         if song["pattern"] == "easy":
             if st % 2 == 1:
                 continue
@@ -469,7 +510,7 @@ def render_song(song):
                 bright = 0.3
                 octv = 0
             elif is_chorus:
-                pat = song["hook"] if (beat - bsec) >= 16 else song["arp"]
+                pat = hook_pattern if (beat - bsec) >= hook_from else song["arp"]
                 pidx = pat[st % 16]
                 if pidx < 0:
                     continue
@@ -493,17 +534,20 @@ def render_song(song):
             sig = make_pluck(midi_hz(note), dur, bright=bright, wave_mix=0.38)
             pan = 0.3 * math.sin(st * 0.8)
             add_stereo(arp, beat * spb, sig, gain, pan)
+            if is_final and is_chorus and (beat - bsec) >= hook_from:
+                add_stereo(lead, beat * spb, make_pluck(midi_hz(note + 12), dur * 0.92, bright=bright, wave_mix=0.34),
+                           gain * 0.34, -pan * 1.35)
             # echo
             add_stereo(arp, (beat + 0.5) * spb, make_pluck(midi_hz(note), dur * 0.9, bright=bright * 0.7, wave_mix=0.3), gain * 0.26, -pan)
         else:
             # normal / hard: a 16th-note arpeggio, with a separate hook phrase in choruses
-            use_hook = is_chorus and (beat - bsec) >= 16 and (st % 4 != 3)
+            use_hook = is_chorus and (beat - bsec) >= hook_from and (st % 4 != 3)
             if is_build and energy == 2:
                 # sparse pick-up in the first half of build
                 if st % 2 == 1:
                     continue
             if is_chorus and use_hook:
-                pat = song["hook"]
+                pat = hook_pattern
                 pidx = pat[st % 16]
                 if pidx < 0:
                     continue
@@ -527,6 +571,9 @@ def render_song(song):
             sig = make_pluck(midi_hz(note), dur, bright=bright, wave_mix=0.52 if dest is lead else 0.38)
             pan = 0.26 * math.sin(st * 0.73 + 0.4)
             add_stereo(dest, beat * spb, sig, gain, pan)
+            if is_final and dest is lead:
+                add_stereo(lead, beat * spb, make_pluck(midi_hz(note + 12), dur * 0.92, bright=bright, wave_mix=0.34),
+                           gain * 0.30, -pan * 1.35)
             # ping-pong echoes (dotted 8th and next 8th)
             add_stereo(dest, (beat + 0.5) * spb, make_pluck(midi_hz(note), dur * 0.8, bright=bright * 0.6, wave_mix=0.3), gain * 0.23, -pan)
             add_stereo(dest, (beat + 0.75) * spb, make_pluck(midi_hz(note), dur * 0.65, bright=bright * 0.45, wave_mix=0.2), gain * 0.10, pan)
@@ -559,7 +606,7 @@ def render_song(song):
     for i, (s, e, energy, label) in enumerate(song["sections"]):
         if i + 1 < len(song["sections"]):
             ns, ne, ne_energy, nlabel = song["sections"][i + 1]
-            if ne_energy == 3 and nlabel in ("chorus", "drop", "drop2", "final"):
+            if ne_energy == 3 and nlabel in PEAK_LABELS:
                 riser_dur = 4 * spb if label != "build" else 8 * spb
                 ris = make_riser(riser_dur, seed=song["seed"] + i)
                 add_stereo(fx, (ns * spb - riser_dur), ris, 0.27 if label != "build" else 0.32, 0.0)
@@ -580,6 +627,43 @@ def render_song(song):
     mix = drums * 0.88 + bass_mix + arp + lead + pads + bells + fx
     # gentle bus saturation (adds loudness and glue without sounding harsh)
     mix = np.tanh(mix * 1.28) / 1.28
+    # v67 emotional dynamics: verse and breakdown pull back, builds crescendo, and
+    # the last drop/final sit above the chorus. The level curve is smoothed by two
+    # short box filters so section changes have no audible steps.
+    dyn = np.ones(n, dtype=np.float32)
+    last_level = 1.0
+    for (ds, de, de_energy, dlabel) in song["sections"]:
+        da = max(0, int(round(ds * spb * SR)))
+        db = min(n, int(round(de * spb * SR)))
+        if db <= da:
+            continue
+        if dlabel == "build":
+            dyn[da:db] = np.linspace(0.84, 1.02, db - da, dtype=np.float32)
+            last_level = 1.02
+        else:
+            if dlabel == "final":
+                level = 1.08
+            elif dlabel == "drop3":
+                level = 1.05
+            elif dlabel == "drop2":
+                level = 1.03
+            elif de_energy == 3:
+                level = 1.0
+            elif de_energy == 2:
+                level = 0.84
+            elif de_energy == 1:
+                level = 0.78
+            else:
+                level = 0.82
+            dyn[da:db] = level
+            last_level = level
+    dyn[int(round(beats * spb * SR)):] = last_level
+    smooth_w = max(3, int(0.16 * SR))
+    for _ in range(2):
+        padw = smooth_w // 2
+        cs = np.cumsum(np.pad(dyn, (padw, padw), mode="edge"), dtype=np.float64)
+        dyn = ((cs[smooth_w:] - cs[:-smooth_w]) / smooth_w).astype(np.float32)
+    mix *= dyn[:n, None]
     # remove subsonic rumble / DC
     mix -= mix.mean(axis=0, keepdims=True)
     # trim to exact duration

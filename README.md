@@ -5,8 +5,22 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v66（2026-12-24）**
-> 下文的 v4–v65 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v66 章节和文末当前说明为准。
+> **当前版本：v67（2026-12-24）**
+> 下文的 v4–v66 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为、旧曲长或旧配色的描述不代表当前行为；发生冲突时以本 v67 章节和文末当前说明为准。
+
+## v67 三首原创曲与全部 11 张谱面加倍：情感递进重编
+
+- **时长正好翻倍**：`Tools/generate_audio.py` 重编三首原创曲，音乐拍数 **104→208 / 136→272 / 168→336**，BPM 仍为 112/128/150；可玩时长 **55.7→111.4 / 63.8→127.5 / 67.2→134.4 秒**。尾音也从 2.4→4.8 秒，所以最终 WAV **58.114→116.229 / 66.15→132.30 / 69.60→139.20 秒，文件时长和大小均正好 2×**（19.6 / 22.3 / 23.4 MB，44.1 kHz stereo 16-bit）。
+- **保留旧曲前半，续写第二段**：前半的和弦与乐句沿用 v66 结构，让原有谱面的前半仍与音乐对齐；后半不是简单重播，而是完整的新情感弧。整体加入 **二次 Verse → Build（加密军鼓/最后一拍 16 分 roll + Riser）→ 第二/第三副歌 → Breakdown 呼吸段 → Final**；新增 `hook_final` 更高音区的独立终章 Hook、Final 的八度 Pluck 叠加、额外反拍 Kick/开镲；`break` 更薄更安静，`final` 再抬一层。`render_song` 用分轨增益包络后处理：intro≈0.82、verse 0.84、build 0.84→1.02、break 0.78、final 1.08（双 0.16s 平滑，无台阶），实测段落 RMS 呈清晰阶梯，不再全程同样响。
+  - **霓虹起跑 / NEON WARM-UP（112 BPM，C 大调，208 拍）**：原前半完整保留；第二段以 F–G–Em7 抬色、Am–G→C 的明亮回归，进入 C–G–Am–F 新副歌、G 的短暂屏息，最终 F–G–C 收束并以新高处 Hook 收尾。段落 RMS：intro -17.4 → verse -11.9 → build -10.9 → chorus -10.2 → break -14.8 → verse -11.9 → build -11.0 → chorus -10.2 → break -14.7 → **final -9.6 dB**；综合 -9.3 LUFS。
+  - **鲸跃光轨 / LUMEN LEAP（128 BPM，D 小调→F 大调，272 拍）**：原前半保留；第二段从 D 小调的 F–C–Dm 重新上路，Bb–C–Dm 的 Build 推到 F–C–Dm–Bb 新副歌；Dm 的 Break 后，Final 用 **F–C–Bb–C** 的大调抬升与更高 Hook 结束，最后 Dm–Bb 的 Outro 回到余韵。段落 RMS：intro -15.9 → verse -10.7 → build -9.5 → chorus -9.1 → break -12.9 → verse -10.7 → build -9.8 → chorus -9.1 → break -13.1 → **final -8.4 dB** → outro -14.1；综合 -8.4 LUFS。
+  - **超频星海 / OVERCLOCK NEBULA（150 BPM，E 小调，336 拍）**：原前半保留；第二段续写新的 Em–C–G–D Verse、C–D–B7→Em 的 Build/Drop2、Am→C 喘息、G–Am–B7 的爬升 Build，最后 32 拍 Em–C–G–D Final 换上更高 Hook、八度叠加与更密鼓组，E 的 Outro 平息。段落 RMS：intro -15.7 → verse -9.9 → build -8.9 → drop -8.3 → break -12.6 → drop2 -8.1 → drop3 -7.8 → break -12.3 → verse -9.9 → build -8.8 → drop2 -8.0 → break -12.5 → build -9.0 → **final -7.6 dB** → outro -12.7；综合 -7.1 LUFS。三首峰值 0.92、True Peak -0.7 dBFS，无削波/断音。
+- **11 张谱面同步加倍**：`Tools/extend_builtin_charts.py` 从已提交 v66 基线（f083eec）读取全部 11 张：**前半 notes / pads / rows / holds 原样保留**，新增后半按音乐能量逐段选句续写，行内缺口、跳板 airtime 的 rows 与音符一起搬运；Final 采用 **轨道镜像（3↔6、4↔5）+ 蓝红换色** 的新副歌变奏，高难谱的黄色 Touch 只在未镜像的复制句里保留（避免半格舍入错位），舞台事件整段重复一次。最终谱面拍数：霓虹 208、鲸跃 272、超频 336。
+  - notes 数：neon-warmup-off 24→51、-low 47→102、high 94→204；lumen-leap-off 42→86、-low 56→115、-high 83→171、max 166→342；overclock-nebula-off 83→171、-low 110→229、-high 165→342、max 329→684。pads 4→8 / 5–7→11–15，黄色音符 `lumen-leap-low` 10→20、`neon-warmup` 10→20；HOLD 仍为开场 2 条。
+- **生成器与保护**：`generate_audio.py` 现为 208/272/336 拍及上述新和声/动态；`generate_charts.py` 的旧三模板构建器会检测到更大 `lengthBeats` 并跳过，避免误把 v67 长谱缩回；`Tools/README.md` 同步记录迁移脚本。
+- **QA（v67 最终构建）**：Build 内容校验 `Content validation PASSED`，11 张 `Chart OK`（audio=116.2/132.3/139.2s，均为拍数2倍），`errors=0 warnings=0`、size=186.9 MB。`SelfTest PASS 98/98`（其中自动路线回归覆盖全部内置/自定义谱，含新 v67 长谱与全部 11 张路由）；实机完整 autoplay：neon-warmup-off 118s 到 Result `total=53 Perfect53 Combo53 V+`；lumen-leap `total=344` 全 Perfect；内置 overclock-nebula-high 141s 到 Result `total=344 Perfect344 V+`，`Runfinished` 后 `completeTheme start playing=True`（v65/66结算音频链路仍正常）。`--v65qa` 的实际 FinishRun 从开始拍100→204仍exit0，`--v65failqa` on song_easy now `length=116.229` 通过。详细日志见 `Logs/player_v67_selftest.log`、`Logs/player_v67_full_easy.log`、`Logs/player_v67_full_normal.log`、`Logs/player_v67_full_hard_builtin.log`、`Logs/player_v67_v65qa.log`、`Logs/player_v67_v65failqa.log`。
+- **本机旧自定义 shadow 的处理**：用户持久化目录原有一份旧 `overclock-nebula` 自定义谱（168拍、宽轨设置）会覆盖内置 Max；已先把原文件备份到 `_work/v67_userdata_backup/overclock-nebula.v66.json`，再用同一 v67 迁移逻辑把它也扩成 336 拍/684 notes（保留 leftExtra/rightExtra=3），重新 `--selftest` 仍98/98。别的自定义谱没有被改写。
+
 
 ## v66 结算音乐起播淡入 + 退出小转场动画
 
