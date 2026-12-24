@@ -93,6 +93,15 @@ namespace LumenLeap
         public int easing = 0; // 0 linear, 1 slow->fast, 2 fast->slow, 3 ease-in-out
     }
 
+    /// <summary>v58: optional per-tile color override chosen from the editor spectrum.</summary>
+    [Serializable]
+    public class TileColorEntry
+    {
+        public int row;
+        public int lane;
+        public string colorHex = "#FFFFFF";
+    }
+
     /// <summary>v40: timeline stage cue — brightness, background palette or tile colour.</summary>
     [Serializable]
     public class StageEventData
@@ -152,6 +161,7 @@ namespace LumenLeap
         // v17: optional explicit slide-tile motion config (row/from/to/startBeat/endBeat)
         public SlideData[] slides = new SlideData[0];
         public TileEffectData[] tileEffects = new TileEffectData[0];
+        public TileColorEntry[] tileColors = new TileColorEntry[0];
         public StageEventData[] stageEvents = new StageEventData[0];
         public HoldData[] holds = new HoldData[0];
         public int format = 0;
@@ -341,6 +351,7 @@ namespace LumenLeap
             if (pads == null) pads = new PadData[0];
             if (slides == null) slides = new SlideData[0];
             if (tileEffects == null) tileEffects = new TileEffectData[0];
+            if (tileColors == null) tileColors = new TileColorEntry[0];
             if (stageEvents == null) stageEvents = new StageEventData[0];
             if (holds == null) holds = new HoldData[0];
             if (string.IsNullOrEmpty(colorHex)) colorHex = "#3EDCFF";
@@ -486,6 +497,17 @@ namespace LumenLeap
                 if (e != null && e.row == row && e.lane == lane) return e;
             }
             return null;
+        }
+
+        public string TileColorHex(int row, int lane)
+        {
+            if (tileColors == null) return "";
+            for (int i = 0; i < tileColors.Length; i++)
+            {
+                var c = tileColors[i];
+                if (c != null && c.row == row && c.lane == lane) return c.colorHex ?? "";
+            }
+            return "";
         }
 
         public List<NoteData> NotesInRow(int row, int lane)

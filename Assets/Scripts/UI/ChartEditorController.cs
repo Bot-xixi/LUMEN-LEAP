@@ -100,6 +100,12 @@ namespace LumenLeap
         private Text _fxTitle, _fxHint, _fxLoopText, _fxEaseText, _fxDirText, _fxPostureText;
         private Button[] _fxKindButtons;
         private InputField _fxStartBeat, _fxEndBeat, _fxStartX, _fxStartY, _fxStartZ, _fxEndX, _fxEndY, _fxEndZ, _fxSpeed;
+        private RectTransform _tileColorChooser, _tileColorCursor;
+        private RawImage _tileColorSpectrum;
+        private Image _tileColorSwatch;
+        private Texture2D _tileColorTexture;
+        private Text _tileColorHexText, _fxColorButtonText;
+        private float _tilePickHue = 0.55f, _tilePickSat = 0.72f;
         private RectTransform _slideRoot;
         private Text _slideTitle;
         private InputField _slideFromInput, _slideToInput, _slideStartInput, _slideEndInput;
@@ -204,6 +210,7 @@ namespace LumenLeap
             if (_root != null) { _root.gameObject.SetActive(false); Destroy(_root.gameObject); }
             if (_previewMetroClip != null) Destroy(_previewMetroClip);
             if (_advWaveTexture != null) Destroy(_advWaveTexture);
+            if (_tileColorTexture != null) Destroy(_tileColorTexture);
         }
 
         public void HideForTest()
@@ -578,10 +585,45 @@ namespace LumenLeap
             _fxDirText = Btn(_tileFxPanel, "FxDir", "方向：竖直向上", 12, 346, 172, 36, CycleFxDir, BtnStyle.Secondary, 16).transform.Find("Label").GetComponent<Text>();
             _fxPostureText = Btn(_tileFxPanel, "FxPosture", "姿态：始终水平", 196, 346, 172, 36, ToggleFxPosture, BtnStyle.Secondary, 16).transform.Find("Label").GetComponent<Text>();
 
-            Lbl(_tileFxPanel, "FxFootNote", "坐标为相对地砖原位的偏移（米）；飞入的方向自动由起点指向原位。\n循环=在起止点之间往返；翻转=边移动边翻滚。", 14, 394, 350, 44, 13, Palette.Dim, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            Lbl(_tileFxPanel, "FxFootNote", "坐标为相对地砖原位的偏移（米）；飞入方向自动指向原位。\n循环=起止点往返；翻转=边移动边翻滚。", 14, 390, 210, 58, 12, Palette.Dim, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            var colorBtn = Btn(_tileFxPanel, "FxColor", "地砖颜色…", 230, 404, 138, 36, OpenTileColorChooser, BtnStyle.Cyan, 15);
+            _fxColorButtonText = colorBtn.transform.Find("Label").GetComponent<Text>();
             Btn(_tileFxPanel, "FxClear", "清除这块地砖的动效", 12, 460, 222, 38, ClearSelectedTileFx, BtnStyle.Ghost, 16);
             Btn(_tileFxPanel, "FxDone", "完成", 242, 460, 126, 38, CloseTileFxSelection, BtnStyle.Primary, 18);
+            BuildTileColorChooser();
             _tileFxPanel.gameObject.SetActive(false);
+        }
+
+        private void BuildTileColorChooser()
+        {
+            _tileColorChooser = UiKit.TL(_tileFxPanel, "TileColorChooser", 0, 0, 380, 536);
+            UiKit.Round(_tileColorChooser, new Color(0.018f, 0.030f, 0.080f, 0.998f), true);
+            UiKit.AddOutline(_tileColorChooser, new Color(0.34f, 0.72f, 1f, 0.95f));
+            Lbl(_tileColorChooser, "ColorTitle", "地砖颜色 · 色谱选择", 16, 12, 280, 32, 22, Palette.Cyan, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Lbl(_tileColorChooser, "ColorHint", "横向=色相，纵向=饱和度；点击或拖动色谱，再应用。", 16, 46, 348, 22, 13, Palette.Muted);
+            _tileColorTexture = new Texture2D(168, 110, TextureFormat.RGBA32, false);
+            _tileColorTexture.name = "TileColorSpectrum";
+            _tileColorTexture.wrapMode = TextureWrapMode.Clamp;
+            var cp = new Color[168 * 110];
+            for (int y = 0; y < 110; y++) for (int x = 0; x < 168; x++)
+                cp[y * 168 + x] = Color.HSVToRGB(x / 167f, 1f - y / 109f, 1f, false);
+            _tileColorTexture.SetPixels(cp); _tileColorTexture.Apply(false, false);
+            var spectrumRt = UiKit.TL(_tileColorChooser, "Spectrum", 14, 76, 352, 220);
+            _tileColorSpectrum = spectrumRt.gameObject.AddComponent<RawImage>();
+            _tileColorSpectrum.texture = _tileColorTexture; _tileColorSpectrum.color = Color.white; _tileColorSpectrum.raycastTarget = true;
+            var picker = spectrumRt.gameObject.AddComponent<TileColorSpectrumInput>();
+            picker.onPick = OnTileColorPicked;
+            _tileColorCursor = UiKit.TL(spectrumRt, "Cursor", 180, 60, 18, 18);
+            var cursorImg = UiKit.AddImage(_tileColorCursor, new Color(1f, 1f, 1f, 0.95f), false, false, ArtLib.CircleOutline);
+            cursorImg.raycastTarget = false;
+            var swatchRt = UiKit.TL(_tileColorChooser, "CurrentSwatch", 16, 318, 104, 52);
+            _tileColorSwatch = UiKit.AddImage(swatchRt, Color.white, false, false);
+            _tileColorHexText = Lbl(_tileColorChooser, "CurrentHex", "#FFFFFF", 136, 326, 220, 36, 22, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            Btn(_tileColorChooser, "ColorApply", "应用颜色", 14, 394, 120, 42, ApplyTileColorSelection, BtnStyle.Primary, 17);
+            Btn(_tileColorChooser, "ColorReset", "恢复默认", 144, 394, 120, 42, ResetTileColorSelection, BtnStyle.Secondary, 17);
+            Btn(_tileColorChooser, "ColorClose", "关闭", 274, 394, 92, 42, CloseTileColorChooser, BtnStyle.Ghost, 17);
+            Lbl(_tileColorChooser, "ColorFoot", "颜色只作用于当前选中的这一块地砖；游戏内会同时染色顶面与砖体。", 16, 454, 348, 48, 13, Palette.Dim, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            _tileColorChooser.gameObject.SetActive(false);
         }
 
         private enum FxFieldId { StartBeat, EndBeat, Speed, StartX, StartY, StartZ, EndX, EndY, EndZ }
@@ -751,6 +793,7 @@ namespace LumenLeap
 
         private void CloseTileFxSelection()
         {
+            if (_tileColorChooser != null) _tileColorChooser.gameObject.SetActive(false);
             _selectedTileRow = _selectedTileLane = -1;
             RefreshTileFxUI();
             RedrawGrid();
@@ -769,6 +812,11 @@ namespace LumenLeap
                 return;
             }
             _tileFxPanel.gameObject.SetActive(true);
+            if (_fxColorButtonText != null)
+            {
+                string hex = _chart.TileColorHex(_selectedTileRow, _selectedTileLane);
+                _fxColorButtonText.text = string.IsNullOrEmpty(hex) ? "地砖颜色…" : hex;
+            }
             SetRightLowerVisible(false);
             _fxTitle.text = "地砖动效 · 第 " + _chart.BeatOfRow(_selectedTileRow).ToString("0.0") + " 拍 / 轨 " + (_selectedTileLane + 1);
             bool move = e.kind == "move", flyin = e.kind == "flyin", fly = e.kind == "flyup" || e.kind == "fall";
@@ -811,6 +859,70 @@ namespace LumenLeap
             _fxDirText.color = fly ? Palette.Text : Palette.Dim;
             _fxPostureText.text = e.posture == 1 ? "姿态：会翻转" : "姿态：始终水平";
             _fxPostureText.color = (fly || flyin) ? Palette.Text : Palette.Dim;
+        }
+
+        private void OpenTileColorChooser()
+        {
+            if (_selectedTileRow < 0 || _tileColorChooser == null) return;
+            string hex = _chart.TileColorHex(_selectedTileRow, _selectedTileLane);
+            Color c;
+            if (string.IsNullOrEmpty(hex) || !ColorUtility.TryParseHtmlString(hex, out c)) c = Palette.Cyan;
+            float h, s, v; Color.RGBToHSV(c, out h, out s, out v);
+            _tilePickHue = h; _tilePickSat = Mathf.Clamp01(s);
+            UpdateTileColorPreview();
+            _tileColorChooser.gameObject.SetActive(true);
+            _tileColorChooser.SetAsLastSibling();
+        }
+
+        private void OnTileColorPicked(float u, float topV)
+        {
+            _tilePickHue = Mathf.Clamp01(u);
+            _tilePickSat = 1f - Mathf.Clamp01(topV);
+            UpdateTileColorPreview();
+        }
+
+        private Color PickedTileColor() { return Color.HSVToRGB(_tilePickHue, _tilePickSat, 1f, false); }
+
+        private void UpdateTileColorPreview()
+        {
+            if (_tileColorSwatch != null) _tileColorSwatch.color = PickedTileColor();
+            if (_tileColorHexText != null) _tileColorHexText.text = "#" + ColorUtility.ToHtmlStringRGB(PickedTileColor());
+            if (_tileColorCursor != null) _tileColorCursor.anchoredPosition = new Vector2(_tilePickHue * 352f, -(1f - _tilePickSat) * 220f);
+        }
+
+        private void ApplyTileColorSelection()
+        {
+            if (_selectedTileRow < 0 || _chart == null) return;
+            string hex = "#" + ColorUtility.ToHtmlStringRGB(PickedTileColor());
+            PushUndo();
+            var list = new List<TileColorEntry>(_chart.tileColors ?? new TileColorEntry[0]);
+            list.RemoveAll(c => c == null || (c.row == _selectedTileRow && c.lane == _selectedTileLane));
+            list.Add(new TileColorEntry { row = _selectedTileRow, lane = _selectedTileLane, colorHex = hex });
+            _chart.tileColors = list.ToArray();
+            _isDirty = true;
+            if (_tileColorChooser != null) _tileColorChooser.gameObject.SetActive(false);
+            AfterChartEdited("第 " + _chart.BeatOfRow(_selectedTileRow).ToString("0.0") + " 拍 / 轨道 " + (_selectedTileLane + 1) + " 地砖颜色已设为 " + hex + "。", PickedTileColor());
+            RefreshTileFxUI();
+        }
+
+        private void ResetTileColorSelection()
+        {
+            if (_selectedTileRow < 0 || _chart == null) return;
+            int row = _selectedTileRow, lane = _selectedTileLane;
+            bool had = !string.IsNullOrEmpty(_chart.TileColorHex(row, lane));
+            if (!had) { SetStatus("这块地砖已经使用默认颜色。", Palette.Muted); return; }
+            PushUndo();
+            var list = new List<TileColorEntry>(_chart.tileColors ?? new TileColorEntry[0]);
+            list.RemoveAll(c => c == null || (c.row == row && c.lane == lane));
+            _chart.tileColors = list.ToArray(); _isDirty = true;
+            if (_tileColorChooser != null) _tileColorChooser.gameObject.SetActive(false);
+            AfterChartEdited("已恢复该地砖的默认颜色。", Palette.Muted);
+            RefreshTileFxUI();
+        }
+
+        private void CloseTileColorChooser()
+        {
+            if (_tileColorChooser != null) _tileColorChooser.gameObject.SetActive(false);
         }
 
         private void SetRightLowerVisible(bool visible)
@@ -1738,6 +1850,16 @@ namespace LumenLeap
                     {
                         fill = new Color(0.075f, 0.115f, 0.25f, 0.95f);
                         border = new Color(0.28f, 0.4f, 0.7f, 0.6f);
+                    }
+                    if (present)
+                    {
+                        string tileHex = _chart.TileColorHex(row, lane);
+                        Color tileTint;
+                        if (!string.IsNullOrEmpty(tileHex) && ColorUtility.TryParseHtmlString(tileHex, out tileTint))
+                        {
+                            fill = Color.Lerp(tileTint, new Color(0.035f, 0.05f, 0.11f, 1f), 0.50f);
+                            border = Color.Lerp(tileTint, Color.white, 0.18f);
+                        }
                     }
                     if (_holdAnchorActive && row == _holdAnchorRow && lane == _holdAnchorLane) border = Palette.Cyan;
                     UiKit.Round(cell, fill, false);
@@ -3224,6 +3346,20 @@ namespace LumenLeap
         public void DevV54ClearSelectionForQA() { ClearCellSelection(); }
         public void DevV55SetPreviewSpeed(float value) { SetPreviewSpeed(value); }
         public float DevPreviewSpeedForQA() { return _previewSpeed; }
+        public string DevV58SetTileColor(int row, int lane, float hue, float saturation)
+        {
+            DevV34Mode(true); DevV34SelectTool(5); DevClickCellForQA(row, lane);
+            OnTileColorPicked(Mathf.Clamp01(hue), 1f - Mathf.Clamp01(saturation));
+            ApplyTileColorSelection();
+            return "hex=" + _chart.TileColorHex(row, lane) + " entries=" + (_chart.tileColors != null ? _chart.tileColors.Length : 0) + " fx=" + (_chart.TileEffectAt(row, lane) != null);
+        }
+        public string DevV58OpenColorChooser()
+        {
+            OpenTileColorChooser();
+            return "active=" + (_tileColorChooser != null && _tileColorChooser.gameObject.activeSelf) +
+                   " spectrum=" + (_tileColorTexture != null ? _tileColorTexture.width + "x" + _tileColorTexture.height : "none");
+        }
+        public void DevV58CloseColorChooser() { CloseTileColorChooser(); }
         public string DevV54HoverState()
         {
             if (_hoverRect == null) return "no-hover";
@@ -3786,6 +3922,25 @@ namespace LumenLeap
         public void OnDrag(PointerEventData e)
         {
             if (controller != null) controller.AcceptProgressPointer(e, rect);
+        }
+    }
+
+    /// <summary>v58: normalized pointer bridge for the tile color spectrum (u=left→right, v=top→bottom).</summary>
+    public class TileColorSpectrumInput : MonoBehaviour, IPointerDownHandler, IDragHandler
+    {
+        public Action<float, float> onPick;
+        public void OnPointerDown(PointerEventData e) { Pick(e); }
+        public void OnDrag(PointerEventData e) { Pick(e); }
+        private void Pick(PointerEventData e)
+        {
+            var rt = transform as RectTransform;
+            if (rt == null || onPick == null) return;
+            Vector2 local;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, e.position, e.pressEventCamera, out local)) return;
+            var rect = rt.rect;
+            float u = Mathf.Clamp01((local.x - rect.xMin) / Mathf.Max(1f, rect.width));
+            float topV = Mathf.Clamp01((rect.yMax - local.y) / Mathf.Max(1f, rect.height));
+            onPick(u, topV);
         }
     }
 }

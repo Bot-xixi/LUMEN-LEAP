@@ -238,7 +238,7 @@ namespace LumenLeap
             if (!ValidPortableReference(c.audioName) || !ValidPortableReference(c.jacket)) { error = "资源引用包含不可移植的本机绝对路径"; return false; }
             if (Count(c.rows) > MaxRows || Count(c.notes) > MaxNotes || Count(c.yellowNotes) > MaxNotes || Count(c.stageEvents) > MaxNotes || Count(c.pads) > MaxPads || Count(c.holds) > MaxHolds ||
                 Count(c.bpmChanges) > MaxBpmChanges ||
-                Count(c.slides) > MaxSlides || Count(c.tileEffects) > MaxTileEffects || Count(c.autoRoute) > MaxAutoRoute)
+                Count(c.slides) > MaxSlides || Count(c.tileEffects) > MaxTileEffects || Count(c.tileColors) > MaxTileEffects || Count(c.autoRoute) > MaxAutoRoute)
             { error = "谱面数组超过安全数量上限"; return false; }
             double neededRows = Math.Ceiling(c.lengthBeats / c.rowStepBeats) + 12d;
             if (!Finite((float)Math.Min(double.MaxValue, neededRows)) || neededRows > MaxRows)
@@ -311,6 +311,15 @@ namespace LumenLeap
                     e.direction < 0 || e.direction > 3 || (e.posture != 0 && e.posture != 1) ||
                     (e.loop != 0 && e.loop != 1) || e.easing < 0 || e.easing > 3)
                 { error = "第 " + (i + 1) + " 个地砖动效配置无效"; return false; }
+            }
+            for (int i = 0; i < c.tileColors.Length; i++)
+            {
+                var tc = c.tileColors[i];
+                Color parsed;
+                if (tc == null || tc.row < 0 || tc.row >= c.RowCount || tc.lane < 0 || tc.lane >= ChartData.MaxLanes ||
+                    string.IsNullOrEmpty(tc.colorHex) || tc.colorHex.Length != 7 || tc.colorHex[0] != '#' ||
+                    !ColorUtility.TryParseHtmlString(tc.colorHex, out parsed))
+                { error = "第 " + (i + 1) + " 个地砖颜色配置无效"; return false; }
             }
             return true;
         }

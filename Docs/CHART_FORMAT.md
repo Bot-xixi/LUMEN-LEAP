@@ -26,6 +26,7 @@
 | `yellowNotes[]` | YellowData[] | v39 黄色触击：`{ beat, x, height }`，x 为真实世界横坐标 |
 | `holds[]` | HoldData[] | 长短条：`{ beat, lane, color, lengthBeats, height }` |
 | `tileEffects[]` / `slides[]` | 动效配置 | v34/v17 地砖动效与平移砖 |
+| `tileColors[]` | TileColorEntry[] | v58 单块地砖颜色：`{ row, lane, colorHex }` |
 | `stageEvents[]` | StageEventData[] | v40 演出事件：`brightness / background / tilecolor` |
 | `autoRoute[]` | AutoRoutePoint[] | 自动演示路点 |
 

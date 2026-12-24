@@ -823,7 +823,7 @@ def main():
         if path.exists():
             try:
                 old = json.loads(path.read_text(encoding="utf-8-sig"))
-                for key in ("yellowNotes", "stageEvents", "bpmChanges"):
+                for key in ("yellowNotes", "stageEvents", "bpmChanges", "tileColors"):
                     if key in old:
                         data[key] = old[key]
                 if "yellowNotes" in data:

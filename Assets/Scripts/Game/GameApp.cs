@@ -66,6 +66,8 @@ namespace LumenLeap
         private string _devV54QADir;
         private string _devV55QADir;
         private string _devV56QADir;
+        private string _devV58QADir;
+        private string _devV60QADir;
         private string _devV57QADir;
         private string _devV37QADir;
         private string _devV38QADir;
@@ -153,6 +155,8 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV54QADir)) { EnterMenu(); StartCoroutine(V54HoverPlaceQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV55QADir)) { EnterMenu(); StartCoroutine(V55PlanarSwingAndAutoSpeedQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV56QADir)) { EnterMenu(); StartCoroutine(V56AlignAndBatchClearQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV58QADir)) { EnterMenu(); StartCoroutine(V58TileColorAndJumpQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV60QADir)) { EnterMenu(); StartCoroutine(V60ResultTransitionQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV57QADir)) { EnterMenu(); StartCoroutine(V57FreeSnapPlacementQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
@@ -219,6 +223,8 @@ namespace LumenLeap
                 else if (a.StartsWith("--v54qa=")) { _devV54QADir = a.Substring("--v54qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v55qa=")) { _devV55QADir = a.Substring("--v55qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v56qa=")) { _devV56QADir = a.Substring("--v56qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v58qa=")) { _devV58QADir = a.Substring("--v58qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v60qa=")) { _devV60QADir = a.Substring("--v60qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v57qa=")) { _devV57QADir = a.Substring("--v57qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
@@ -1610,6 +1616,7 @@ namespace LumenLeap
             src.audioName = audioCopy; src.sourceBpm = src.bpm; src.jacket = coverCopy;
             float qaSlowBpm = Mathf.Max(40f, src.bpm * 0.75f);
             src.bpmChanges = new[] { new BpmChangeData { beat = 4f, bpm = qaSlowBpm }, new BpmChangeData { beat = 8f, bpm = src.bpm } };
+            src.tileColors = new[] { new TileColorEntry { row = 18, lane = 5, colorHex = "#FF0000" } };
             string pkg = Path.Combine(dir, "qa_roundtrip.llchart");
             string em; bool eOk = ChartPackage.Export(src, pkg, out em);
             Debug.Log("[LumenLeap] packageTest export ok=" + eOk + " msg=" + em + " bytes=" + (eOk && File.Exists(pkg) ? new FileInfo(pkg).Length : 0));
@@ -1621,6 +1628,7 @@ namespace LumenLeap
                 bool info = imp.title == src.title && imp.artist == src.artist && imp.difficulty == src.difficulty &&
                             imp.notes.Length == src.notes.Length && imp.pads.Length == src.pads.Length && imp.holds.Length == src.holds.Length &&
                             imp.bpmChanges != null && imp.bpmChanges.Length == 2 && Mathf.Abs(imp.bpmChanges[0].bpm - qaSlowBpm) < 0.001f &&
+                            imp.tileColors != null && imp.tileColors.Length == 1 && imp.tileColors[0].colorHex == "#FF0000" &&
                             Mathf.Abs(imp.bpm - src.bpm) < 0.001f && imp.leftExtra == src.leftExtra && imp.rightExtra == src.rightExtra;
                 bool sameAudio = imp.audioName != audioCopy && File.Exists(imp.audioName) && new FileInfo(imp.audioName).Length == new FileInfo(audioCopy).Length;
                 bool sameCover = imp.jacket != coverCopy && File.Exists(imp.jacket) && new FileInfo(imp.jacket).Length == new FileInfo(coverCopy).Length;
@@ -2109,12 +2117,14 @@ namespace LumenLeap
             {
                 chart = chart, finished = true, failed = false, score = 550000, accuracy = 0.55f,
                 perfect = 10, great = 5, good = 4, bad = 2, miss = 3, totalNotes = 24, maxCombo = 12,
-                derivedRank = ResultData.RankFromScore(550000)
+                derivedRank = ResultData.RankFromScore(550000), newBest = true
             };
             Ui.ShowResult(complete);
-            yield return null;
+            yield return new WaitForSecondsRealtime(0.25f);
             Debug.Log("[LumenLeap] v38 result complete outcome=" + complete.OutcomeLabel + " rank=" + complete.RankLetter +
-                      " color=" + GameUi.OutcomeColor(complete.failed));
+                      " color=" + GameUi.OutcomeColor(complete.failed) + " newBest=" + complete.newBest + " anim=" + Ui.DevResultAnimatorProbe());
+            yield return new WaitForSecondsRealtime(2.45f);
+            Debug.Log("[LumenLeap] v38 result completeFinal anim=" + Ui.DevResultAnimatorProbe());
             yield return Capture("v38_01_complete_rank_f");
             var failed = new ResultData
             {
@@ -2123,9 +2133,11 @@ namespace LumenLeap
                 derivedRank = ResultData.RankFromScore(720000)
             };
             Ui.ShowResult(failed);
-            yield return null;
+            yield return new WaitForSecondsRealtime(0.25f);
             Debug.Log("[LumenLeap] v38 result failed outcome=" + failed.OutcomeLabel + " rank=" + failed.RankLetter +
-                      " color=" + GameUi.OutcomeColor(failed.failed));
+                      " color=" + GameUi.OutcomeColor(failed.failed) + " anim=" + Ui.DevResultAnimatorProbe());
+            yield return new WaitForSecondsRealtime(2.45f);
+            Debug.Log("[LumenLeap] v38 result failedFinal anim=" + Ui.DevResultAnimatorProbe());
             yield return Capture("v38_02_failed_rank_c");
             Debug.Log("[LumenLeap] v38qa complete");
             yield return new WaitForSecondsRealtime(0.2f);
@@ -2191,6 +2203,86 @@ namespace LumenLeap
             Debug.Log("[LumenLeap] v57 gridBoundaryScreen " + _editor.DevV57HoverScreen() + " " + _editor.DevV57IconScreens());
             Debug.Log("[LumenLeap] v57 notes final " + _editor.DevV57Notes());
             Debug.Log("[LumenLeap] v57 freeEnd " + _editor.DevV52ClearProbe());
+            Application.Quit();
+        }
+
+        /// <summary>--v60qa=&lt;dir&gt;: transition statuses (Complete/Full Combo/All Perfect/Failed), reveal and padded score roll.</summary>
+        private IEnumerator V60ResultTransitionQARoutine()
+        {
+            Directory.CreateDirectory(_devV60QADir);
+            _devShotsDir = _devV60QADir;
+            yield return new WaitForSecondsRealtime(1.0f);
+            var chart = SaveSystem.GetChart("lumen-leap-low") ?? SaveSystem.GetChart("lumen-leap");
+            var normal = new ResultData { chart = chart, finished = true, failed = false, score = 12345, totalNotes = 100, perfect = 10, great = 5,
+                good = 3, bad = 1, miss = 2, maxCombo = 20, derivedRank = ResultData.RankFromScore(12345) };
+            Ui.ShowResult(normal);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v60 normalEarly " + Ui.DevResultAnimatorProbe());
+            yield return new WaitForSecondsRealtime(2.45f);
+            Debug.Log("[LumenLeap] v60 normalFinal " + Ui.DevResultAnimatorProbe());
+            yield return Capture("v60_01_complete_score_roll");
+
+            var fc = new ResultData { chart = chart, finished = true, failed = false, score = 800000, totalNotes = 100, perfect = 80, great = 20,
+                maxCombo = 100, fullCombo = true, derivedRank = ResultData.RankFromScore(800000) };
+            Ui.ShowResult(fc);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v60 fullComboEarly " + Ui.DevResultAnimatorProbe());
+            yield return new WaitForSecondsRealtime(2.4f);
+            Debug.Log("[LumenLeap] v60 fullComboFinal " + Ui.DevResultAnimatorProbe());
+
+            var ap = new ResultData { chart = chart, finished = true, failed = false, score = 1000000, totalNotes = 100, perfect = 100,
+                maxCombo = 100, fullCombo = true, derivedRank = ResultData.RankFromScore(1000000) };
+            Ui.ShowResult(ap);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v60 allPerfectEarly " + Ui.DevResultAnimatorProbe());
+            yield return new WaitForSecondsRealtime(0.57f);
+            yield return Capture("v60_02_all_perfect_transition");
+            yield return new WaitForSecondsRealtime(1.9f);
+            Debug.Log("[LumenLeap] v60 allPerfectFinal " + Ui.DevResultAnimatorProbe());
+
+            var failed = new ResultData { chart = chart, finished = false, failed = true, failReason = "踩空", score = 321, totalNotes = 100,
+                perfect = 1, miss = 1, maxCombo = 1, derivedRank = ResultData.RankFromScore(321) };
+            Ui.ShowResult(failed);
+            yield return new WaitForSecondsRealtime(0.28f);
+            Debug.Log("[LumenLeap] v60 failed " + Ui.DevResultAnimatorProbe());
+            yield return Capture("v60_03_failed_transition");
+            Debug.Log("[LumenLeap] v60qa complete");
+            Application.Quit();
+        }
+
+        /// <summary>--v58qa=&lt;dir&gt;: per-tile spectrum color survives into rendering; jump pads never trigger a slash.</summary>
+        private IEnumerator V58TileColorAndJumpQARoutine()
+        {
+            Directory.CreateDirectory(_devV58QADir);
+            _devShotsDir = _devV58QADir;
+            yield return new WaitForSecondsRealtime(1.0f);
+            var ch = SaveSystem.GetChart("lumen-leap-low").Clone();
+            EnterEditor(ch);
+            yield return new WaitForSecondsRealtime(0.4f);
+            string picked = _editor.DevV58SetTileColor(18, 5, 0f, 1f);
+            yield return null;
+            yield return Capture("v58_tile_color_editor");
+            Debug.Log("[LumenLeap] v58 colorChooser " + _editor.DevV58OpenColorChooser());
+            yield return null;
+            yield return Capture("v58_tile_color_spectrum");
+            _editor.DevV58CloseColorChooser();
+            var play = _editor.DevV34ChartCopy();
+            Debug.Log("[LumenLeap] v58 colorEditor " + picked + " savedCount=" + play.tileColors.Length);
+            StartGame(play, true, 0f, true);
+            yield return new WaitForSecondsRealtime(0.45f);
+            Debug.Log("[LumenLeap] v58 colorRuntime " + (Runner != null ? Runner.DevV58TileColorProbe(18, 5) : "no-runner"));
+            ReturnToEditor();
+            yield return new WaitForSecondsRealtime(0.2f);
+
+            var jump = SaveSystem.CreateBlankChart();
+            jump.id = "qa-v58-jump"; jump.bpm = 120f; jump.sourceBpm = 120f; jump.lengthBeats = 8f; jump.EnsureDefaults();
+            jump.notes = new NoteData[0]; jump.holds = new HoldData[0]; jump.yellowNotes = new YellowData[0];
+            jump.pads = new[] { new PadData { beat = 0f, lane = ChartData.CenterLane, airBeats = 2f } };
+            StartGame(jump, true, 0f, true);
+            float wait = 0f; while (Runner != null && !Runner.InAir && wait < 2f) { wait += Time.unscaledDeltaTime; yield return null; }
+            Debug.Log("[LumenLeap] v58 jump " + (Runner != null ? Runner.DevV58JumpProbe() : "no-runner") + " waited=" + wait.ToString("0.000"));
+            Debug.Log("[LumenLeap] v58qa complete");
+            yield return new WaitForSecondsRealtime(0.2f);
             Application.Quit();
         }
 

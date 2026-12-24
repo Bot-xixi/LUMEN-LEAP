@@ -33,6 +33,7 @@ namespace LumenLeap
         private CanvasGroup _loadingGroup;
         private Text _loadingPct;
         private float _loadingBarWidth = 760f;
+        private ResultRevealAnimator _resultAnimator;
         private const int SongPerPage = 3;
         private int _rebindSlot = -1; // 0..3 while waiting for a new movement key
         public bool IsRebinding => _rebindSlot >= 0;
@@ -646,17 +647,16 @@ namespace LumenLeap
             UiKit.LabelTL(root, "SelArtist", selected.artist, 1350f, 252f, 500f, 28f, 20f, Palette.Muted);
             UiKit.LabelTL(root, "SelBpm", Mathf.RoundToInt(selected.bpm) + " BPM   ·   " + Mathf.RoundToInt(selected.lengthBeats * 60f / selected.bpm) + " 秒",
                 1350f, 286f, 520f, 28f, 18f, Palette.Muted);
-            UiKit.LabelTL(root, "SelDiffNumLbl", "难度值", 1350f, 330f, 120f, 26f, 19f, Palette.Muted);
-            UiKit.LabelTL(root, "SelDiffNum", selected.difficultyValue.ToString("0.0"), 1348f, 348f, 220f, 64f, 52f, selAccent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             var descText = UiKit.LabelTL(root, "SelDesc", selected.description, 1350f, 418f, 500f, 92f, 20f, new Color(0.78f, 0.84f, 0.96f), TextAnchor.UpperLeft, FontStyle.Normal, true);
             descText.lineSpacing = 1.1f;
             var best = SaveSystem.GetBest(selected.id);
             if (best.hasRecord)
             {
-                UiKit.LabelTL(root, "BestTag", "最佳成绩   " + best.score.ToString("N0") + "   ·   准确率 " + (best.accuracy * 100f).ToString("0.00") + "%   ·   最大连击 " + best.maxCombo, 1350f, 512f, 510f, 30f, 20f, Palette.Muted);
-                UiKit.LabelTL(root, "BestRank2", best.rank, 1350f, 540f, 140f, 64f, 52f, RankColor(best.rank, best.fullCombo), TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+                // v62: 原难度值/最佳成绩长行移除；在难度值原位只显示最佳分数与准确率，评级单独放大。
+                UiKit.LabelTL(root, "SelBestScore", best.score.ToString("N0") + "   ·   " + (best.accuracy * 100f).ToString("0.00") + "%",
+                    1348f, 336f, 520f, 68f, 46f, selAccent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+                UiKit.LabelTL(root, "BestRank2", best.rank, 1348f, 482f, 220f, 104f, 84f, RankColor(best.rank, best.fullCombo), TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             }
-            else UiKit.LabelTL(root, "BestNone", "这张谱面还没有最佳成绩", 1350f, 522f, 500f, 32f, 21f, Palette.Dim);
 
             // difficulty buttons for the selected song
             var curGroup = groups[Mathf.Max(0, selGroup)];
@@ -1303,7 +1303,6 @@ namespace LumenLeap
             string badge = null; Color badgeCol = Palette.Gold;
             if (r.isTest) { badge = "制谱工坊试玩 · 不计入最佳成绩"; badgeCol = Palette.HotPink; }
             else if (r.isAutoplay) { badge = "AUTOPLAY · 自动演示 · 成绩不保存"; badgeCol = Palette.Cyan; }
-            else if (r.newBest) { badge = "NEW BEST  ·  新纪录"; badgeCol = Palette.Gold; }
             else if (r.fullCombo) { badge = "FULL COMBO  ·  全连"; badgeCol = Palette.Cyan; }
             if (!string.IsNullOrEmpty(badge))
             {
@@ -1318,9 +1317,17 @@ namespace LumenLeap
             UiKit.AddImage(sep, new Color(0.29f, 0.4f, 0.68f, 0.35f), false, false);
             UiKit.LabelTL(root, "ScoreKicker", "总 得 分   /   S C O R E", 620, 180, 600, 26, 18, Palette.Muted,
                 TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
-            var scoreText = UiKit.LabelTL(root, "ScoreBig", r.score.ToString("N0"), 614, 198, 820, 112, 88, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
+            var scoreText = UiKit.LabelTL(root, "ScoreBig", "0000000", 614, 198, 820, 112, 88, Palette.Text, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
             UiKit.AddShadow(scoreText, new Color(0, 0, 0, 0.45f), 0, -5);
-            UiKit.LabelTL(root, "ComboKicker", "最大连击  /  MAX COMBO", 620, 324, 500, 28, 20, Palette.Muted);
+            // v59: NEW BEST sits directly beside the large total score, separate from run-status badges.
+            if (r.newBest && !r.isTest && !r.isAutoplay)
+            {
+                var nb = UiKit.TL(root, "NewBestBadge", 1132, 226, 228, 48);
+                UiKit.Round(nb, new Color(0.32f, 0.25f, 0.055f, 0.96f), true);
+                UiKit.AddOutline(nb, new Color(Palette.Gold.r, Palette.Gold.g, Palette.Gold.b, 0.88f));
+                UiKit.LabelCenter(nb, "Text", "NEW BEST  ·  新纪录", 0, 0, 214, 40, 18, Palette.Gold, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            }
+            UiKit.LabelTL(root, "ComboKicker", "MAX COMBO", 620, 324, 500, 28, 20, Palette.Muted, TextAnchor.MiddleLeft, FontStyle.Normal, false, ArtLib.FontNum);
             UiKit.LabelTL(root, "MaxComboBig", r.maxCombo.ToString(), 618, 344, 500, 82, 68, accent, TextAnchor.MiddleLeft, FontStyle.Bold, false, ArtLib.FontNum);
 
             var circle = UiKit.TL(root, "RankCircle", 1510, 182, 300, 300);
@@ -1360,6 +1367,13 @@ namespace LumenLeap
                 UiKit.MakeButton(root, "BackSelect", "选择曲目", 1, 0, 1, 0, -326f, 32f, 240f, 68f, () => _app.ReturnToSongSelect(), BtnStyle.Secondary, 26);
                 UiKit.MakeButton(root, "BackMenu", "主菜单", 1, 0, 1, 0, -582f, 32f, 200f, 68f, () => _app.ReturnToMenu(), BtnStyle.Ghost, 23);
             }
+            _resultAnimator = root.gameObject.AddComponent<ResultRevealAnimator>();
+            _resultAnimator.Init(root, scoreText, r, accent);
+        }
+
+        public string DevResultAnimatorProbe()
+        {
+            return _resultAnimator != null ? _resultAnimator.Probe() : "no-animator";
         }
         private void AddResultStat(RectTransform panel, string label, string value, float x, float y, float w, float h, Color accent)
         {
@@ -1514,6 +1528,149 @@ namespace LumenLeap
         public void Toast(string message, Color? color = null)
         {
             // Not implemented as a persistent manager here; chart editor owns its own status label.
+        }
+    }
+
+    /// <summary>v60: full-screen Complete/qualification/Failed transition followed by staggered result reveal and score roll-up.</summary>
+    public class ResultRevealAnimator : MonoBehaviour
+    {
+        private class Module
+        {
+            public CanvasGroup group;
+            public RectTransform rt;
+            public Vector2 basePos;
+            public float delay;
+        }
+
+        private CanvasGroup _transition;
+        private RectTransform _heroRt, _subRt, _lineRt;
+        private Text _hero, _sub, _scoreText;
+        private readonly List<Module> _modules = new List<Module>();
+        private Color _completeColor, _fullComboColor, _allPerfectColor, _failedColor;
+        private int _targetScore, _displayedScore;
+        private float _time;
+        private bool _failed, _fullCombo, _allPerfect;
+        private string _heroWord = "Complete";
+        private string _subWord = "";
+
+        public void Init(RectTransform root, Text scoreText, ResultData r, Color outcomeColor)
+        {
+            _scoreText = scoreText;
+            _targetScore = Mathf.Clamp(r.score, 0, 9999999);
+            _failed = r.failed;
+            _fullCombo = r.fullCombo;
+            _allPerfect = r.fullCombo && r.totalNotes > 0 && r.perfect == r.totalNotes && r.great == 0 && r.good == 0 && r.bad == 0 && r.miss == 0;
+            _completeColor = Palette.Gold;
+            _fullComboColor = GameUi.RankColor("V", true);
+            _allPerfectColor = GameUi.RankColor("V+", false);
+            _failedColor = Palette.Red;
+            if (_scoreText != null) _scoreText.text = "0000000";
+
+            var overlayRt = UiKit.Stretch(root, "ResultTransition");
+            _transition = overlayRt.gameObject.AddComponent<CanvasGroup>();
+            _transition.alpha = 0f; _transition.blocksRaycasts = true; _transition.interactable = false;
+            UiKit.AddImage(overlayRt, new Color(0.006f, 0.010f, 0.035f, 1f), false, true);
+            var glowRt = UiKit.Center(overlayRt, "ResultTransitionGlow", 0, 30, 1050, 520);
+            var glow = UiKit.AddImage(glowRt, new Color(outcomeColor.r, outcomeColor.g, outcomeColor.b, 0.18f), false, false, ArtLib.Spr("glow_soft"));
+            glow.preserveAspect = true;
+            _heroRt = UiKit.Center(overlayRt, "ResultTransitionHero", 0, 30, 1500, 190);
+            _hero = UiKit.AddText(_heroRt, "Complete", 112, outcomeColor, TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            _subRt = UiKit.Center(overlayRt, "ResultTransitionSub", 0, -92, 1200, 46);
+            _sub = UiKit.AddText(_subRt, "", 24, Palette.Muted, TextAnchor.MiddleCenter, FontStyle.Normal, false, ArtLib.FontNum);
+            _lineRt = UiKit.Center(overlayRt, "ResultTransitionLine", 0, -126, 420, 4);
+            UiKit.AddImage(_lineRt, outcomeColor, false, false);
+            overlayRt.SetAsLastSibling();
+
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var child = root.GetChild(i) as RectTransform;
+                if (child == null || child == overlayRt) continue;
+                string n = child.name;
+                if (n == "Dim" || n == "TopAccent" || n == "ResultGlow") continue;
+                var cg = child.gameObject.GetComponent<CanvasGroup>();
+                if (cg == null) cg = child.gameObject.AddComponent<CanvasGroup>();
+                cg.alpha = 0f; cg.interactable = false; cg.blocksRaycasts = false;
+                _modules.Add(new Module { group = cg, rt = child, basePos = child.anchoredPosition, delay = ModuleDelay(n, i) });
+            }
+        }
+
+        private static float ModuleDelay(string n, int index)
+        {
+            if (n == "ResultKicker" || n == "ResultStatus" || n == "Headline" || n == "Subline") return 1.08f + index * 0.045f;
+            if (n == "ResultCover") return 1.15f;
+            if (n == "SongTitle" || n == "SongArtist" || n == "SongDiff" || n == "ResultBadge") return 1.22f + index * 0.030f;
+            if (n == "ScoreKicker" || n == "ScoreBig" || n == "NewBestBadge") return 1.18f + index * 0.035f;
+            if (n == "ComboKicker" || n == "MaxComboBig") return 1.28f + index * 0.035f;
+            if (n == "RankCircle" || n == "RankCaption") return 1.34f;
+            if (n.StartsWith("JudgeCard_")) return 1.42f + index * 0.055f;
+            if (n == "Retry" || n == "BackSelect" || n == "BackMenu" || n == "BackToEditor" || n == "RetryTest" || n == "TestToMenu") return 1.72f;
+            return 1.20f;
+        }
+
+        private static float Smooth(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
+
+        private void Update()
+        {
+            _time += Time.unscaledDeltaTime;
+            float t = _time;
+            if (_transition != null)
+            {
+                float fadeIn = Smooth(t / 0.14f);
+                float fadeOut = 1f - Smooth((t - 1.18f) / 0.34f);
+                _transition.alpha = fadeIn * fadeOut;
+                _transition.blocksRaycasts = fadeOut > 0.02f;
+                if (fadeOut <= 0f && _transition.gameObject.activeSelf) _transition.gameObject.SetActive(false);
+            }
+
+            Color hc; float stageStart;
+            if (_failed)
+            {
+                _heroWord = "Failed"; _subWord = "RUN FAILED  /  中途跌落"; hc = _failedColor; stageStart = 0.12f;
+            }
+            else if (_allPerfect)
+            {
+                _heroWord = "All Perfect"; _subWord = "ALL PERFECT  /  全 Perfect"; hc = _allPerfectColor; stageStart = 0.10f;
+            }
+            else if (_fullCombo)
+            {
+                _heroWord = "Full Combo"; _subWord = "FULL COMBO  /  全连"; hc = _fullComboColor; stageStart = 0.10f;
+            }
+            else
+            {
+                _heroWord = "Complete"; _subWord = "STAGE COMPLETE  /  演奏完成"; hc = _completeColor; stageStart = 0.10f;
+            }
+            if (_hero != null)
+            {
+                _hero.text = _heroWord; _hero.color = hc;
+                float pop = 1f - Mathf.Exp(-(t - stageStart) * 7.5f);
+                _heroRt.localScale = Vector3.one * (0.84f + 0.16f * Smooth((t - stageStart) / 0.28f) + 0.025f * pop);
+            }
+            if (_sub != null) { _sub.text = _subWord; _sub.color = new Color(hc.r, hc.g, hc.b, 0.88f); }
+            if (_lineRt != null) _lineRt.GetComponent<Image>().color = hc;
+
+            for (int i = 0; i < _modules.Count; i++)
+            {
+                var m = _modules[i];
+                float u = Smooth((t - m.delay) / 0.42f);
+                m.group.alpha = u;
+                m.group.interactable = u > 0.92f;
+                m.group.blocksRaycasts = u > 0.92f;
+                m.rt.anchoredPosition = m.basePos + new Vector2(0f, 24f * (1f - u));
+            }
+
+            const float rollStart = 1.18f, rollDuration = 1.35f;
+            float p = Mathf.Clamp01((t - rollStart) / rollDuration);
+            float roll = 1f - Mathf.Pow(1f - p, 3f); // fast first, then slows into the exact score
+            _displayedScore = Mathf.RoundToInt(_targetScore * roll);
+            if (_scoreText != null) _scoreText.text = _displayedScore.ToString("D7");
+            if (p >= 1f) _displayedScore = _targetScore;
+        }
+
+        public string Probe()
+        {
+            return "t=" + _time.ToString("0.00") + " hero=" + _heroWord + " score=" + (_scoreText != null ? _scoreText.text : "?") +
+                   " target=" + _targetScore + " transition=" + (_transition != null && _transition.gameObject.activeSelf) +
+                   " modules=" + _modules.Count;
         }
     }
 }

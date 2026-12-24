@@ -1063,6 +1063,34 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - QA `--v57qa` final Logs/player_v57_qa.log: blank chart, Notes/toolBlue/div16/zoom5, Time normal, EventSystem disabled and simulated real pointer path via DevV54HoverPlace/EditorClick. `viewBefore ... frac=0.558 gridY=-58.0 previewing=False`. Free mode (snapMode2) five clicks frac .10,.30,.50,.70,.90 → hover screen y175.7,159.0,142.4,125.8,109.1, newly labelled iconScreens same y to0.1px. After edge cases: hover100.9→new13.9995 icon100.9; hover100.8→14.4999 icon100.8; boundary click→14.0 icon100.8. snap mode0 grid: hover121.6→17.375 icon121.6; pointer bottom boundary: hover100.8→17.0 icon100.8 (two visible icons second is17.375 at38.4). notes final list includes 14.49990@row28 and14.00000@row28 (previously14.4999 excluded to row29); smallest gap.375. Screenshots unity_v57_pointer_fix (v57_free_after_click, near_bottom, edge, zoom cropped nearest). QA exits0; selftest94/94; v56 align + batchClear pass; v54 selection etc pass; v52 fourSlots/clear pass. Build errors0 warnings0 175.1MB. No saved charts touched.
 - Note: QA diagnostic names NoteIcon@<beat> and helpers DevV57* are dev-only; gameplay/VFX untouched since v56.
 
+### 8.62 v58：跳板无误挥砍、地砖色谱换色
+
+- `RunnerGame.StartJump` 移除遗留 `_avatar.TriggerHand(0)`；QA 在纯跳板谱上确认 `inAir=True attacking=False`。
+- 新增 `ChartData.tileColors / TileColorEntry`；地砖面板提供 168×110 HSV 色谱 RawImage、点击/拖动取样、#RRGGBB 预览、应用与恢复默认。运行时用 `MaterialPropertyBlock` 单独染色 Body/TopFace。
+- Package 校验/往返覆盖 tileColors；generator 保留该编辑层。QA `player_v58_qa.log` 纯红 `#FF0000` 保存与运行时 RGBA 读取成功、跳板无挥砍；packageTest info=True；selftest94/94；build0/0。
+
+### 8.63 v59：NEW BEST 移到总分旁
+
+- `GameUi.ShowResult` 从 ResultBadge 优先级中移除 newBest；左下方只处理试玩、Autoplay、Full Combo。
+- 新增独立金色 `NewBestBadge`，位于 ScoreBig 右侧 x=1132/y=226；仅 `newBest && !isTest && !isAutoplay` 显示。
+- QA `player_v59_resultqa.log`: complete fixture newBest=True 输出并截图 `qa_v59_result/v38_01_complete_rank_f.png`，exit0 无异常；build errors0 warnings0。
+
+### 8.64 v60：结算转场、模块入场、七位分数滚动
+
+- 新增 `ResultRevealAnimator`：全屏 overlay 直接显示最终状态 Complete / Full Combo / All Perfect / Failed（不做中间升级），再淡出；对结算页直接子模块添加 CanvasGroup，延迟上浮淡入；按钮在入场完成前不可交互。
+- ScoreBig 固定 7 位 D7：从 0000000 用 `1-(1-p)^3` 先快后慢滚到目标分；ComboKicker 文案改为 MAX COMBO。
+- QA `player_v60_qa.log`: normal early Complete/0000000 → final 0012345；FC t=.55 Full Combo → 0800000；AP t=.82 All Perfect → 1000000；Failed t=.28 Failed；无异常。selftest94/94；build errors0 warnings0。
+
+### 8.65 v61：直接显示最终转场状态
+
+- ResultRevealAnimator 去掉 t=.44/t=.72 的升级门槛；FC/AP 从 t=.10 起直接采用最终 hero 文案。QA `player_v60_qa.log` 早段 t=.25 分别读到 Full Combo / All Perfect，普通 Complete、Failed 和最终分数不变。
+
+### 8.66 v62：选曲详情右栏改为数字成绩 + 大评级
+
+- `GameUi.ShowSongSelect` 删除 `SelDiffNumLbl`/`SelDiffNum`，上方难度值不再出现；有最佳成绩时在该位置只放 `SelBestScore`：`best.score.ToString("N0") + "   ·   " + (best.accuracy * 100f).ToString("0.00") + "%"`（46px、难度色、x=1348/y=336），不保留「最佳成绩 / 准确率」文案，也不显示最大连击。无记录时不渲染该行，旧的 `BestNone` 提示一并删除。
+- 删除评级上方 `BestTag` 长行。`BestRank2` 由 52px/140×64/y=540 改为 84px/220×104/y=482；其下缘 586 与难度按钮 y=602 留 16px。底部难度按钮（`自定义 · 3.0`）保留。
+- 验收：v62 实际构建 `BuildWindows.bat` → `errors=0 warnings=0`；`--shots` 在 1920×1080 截取当前自建谱「Desultory Signals」，`Screenshots/unity_v62_songselect/v62_01_songselect_full.png`、`v62_02_detail_crop.png` 可见：原 3.0 处显示 `965,455 · 96.36%`（无标签）、评级 V 放大、上方「难度值」及评级上长行消失，底部「自定义 · 3.0」仍在。`Logs/player_v62_selftest.log` → `SelfTest PASS 94/94`；`Logs/player_v62_v57qa.log`、`Logs/player_v62_v60qa.log` exit0 且无 Exception；`Logs/player_v62_songselect.log` 无异常。未改用户存档。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

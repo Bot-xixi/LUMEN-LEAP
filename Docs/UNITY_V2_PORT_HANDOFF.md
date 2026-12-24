@@ -488,6 +488,26 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 - `DeleteSelectedCells` filters notes/yellow/holds directly by selection beat interval × lane interval before handling pads/slides, so batch clearing cannot miss subdivided or free-snap notes.
 - QA: `player_v56_qa.log` hover/icon centers 26/52/78 equal and notes4→0; v52/v54 regression logs pass; selftest94/94, build0/0.
 
+## v58 追加（2026-12-24）
+
+- Removed the jump pad's automatic `_avatar.TriggerHand(0)`; jumping has Jump pose/jump SFX/particles only, no attack unless a note is actually hit.
+- `ChartData.tileColors` stores row/lane/colorHex overrides. Tile panel includes a draggable HSV spectrum picker; RunnerGame applies per-tile color via MaterialPropertyBlock to Body/TopFace. Package validation/roundtrip and chart generator preserve the layer.
+- QA: spectrum active 168x110; #FF0000 applied/persisted and runtime body/emission/face red; jump `inAir=True attacking=False`; packageTest pass; selftest94/94 build0/0.
+
+## v59 追加（2026-12-24）
+
+- Result page: NEW BEST removed from left status badge and rendered as a dedicated gold `NewBestBadge` beside the large total score. Test/autoplay/full-combo badge behavior unchanged.
+- QA: `player_v59_resultqa.log` newBest=True screen completes without exception; build0/0.
+
+## v60 追加（2026-12-24）
+
+- Added `ResultRevealAnimator`: full-screen transition immediately shows the final state (Complete / Full Combo / All Perfect / Failed) with no intermediate upgrade; after fade-out, result modules stagger in and score rolls from 0000000 to a zero-padded 7-digit target with cubic ease-out.
+- Combo label changed to `MAX COMBO`. QA `player_v60_qa.log` verifies all four transition states and exact final scores; selftest94/94 build0/0.
+
+## v61 追加（2026-12-24）
+
+- Removed intermediate Complete→FC/AP upgrade state; Full Combo and All Perfect are shown directly from transition start. QA reads FC/AP already at t=.25.
+
 ### v43
 - SongSelect declutter: row Counts label removed; SelBpm only BPM + duration; removed SelDiffLabel/SelDiffName (difficulty value kept, moved to left).
 - GameUi.DifficultyColor: Off steel #93A6CB, Low green #58E6B2, High amber #FFB454, Max pink #FF5BAE; deterministic fallback for custom. Used for row/detail frames, stripes, covers, accents, difficulty buttons; unselected rows use same difficulty via PickChartPreservingDifficulty. Does not depend on song colorHex.
@@ -553,3 +573,8 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 ### v57
 - Two root causes of editor click/visual mismatch after v56. (A) SnapScrollToPlayhead sets _previewFrac fractional in static editing (e.g .558) but RedrawGrid only shifted _gridVisuals when _previewing; hover/LocateCell always added previewFrac. Fix RedrawGrid anchoredPosition=(0,-_previewFrac*_rowHeight) unconditionally. (B) free-snap clamp hi-.0001 equals strict upper limit in NotesInRow -> excluded and drawn next row top. Fix NotesInRow canonical RowOfBeat(n.beat)==row; also RedrawGrid yellow filter, TryHitExistingNoteIcon, RemoveNotesInCell. Beat stored is unchanged/gameplay same.
 - QA screen-space via WorldToScreenPoint transform centers (old numeric formulas were in mismatched frames): v57 Logs/player_v57_qa.log shows static frac.558 gridY-58; free clicks hover y175.7/159/142.4/125.8/109.1 equal new icon y; boundary hover100.8 ->14.4999 icon100.8; grid17.375 ->121.6 equal; boundary17 ->100.8 equal. Screenshots unity_v57_pointer_fix, zoom confirms diamond centered on cyan line. EventSystem disabled in QA so OS cursor cannot override. Selftest94, v56/v54/v52 regressions pass, build0/0 175.1MB. No saved charts changed. NoteIcon@beat naming + DevV57* probes retained for QA.
+
+## v62 追加（2026-12-24）
+
+- SongSelect right detail: removed `SelDiffNumLbl`/`SelDiffNum`; best score + accuracy (no text labels) move to the former difficulty number slot at x1348/y336, 46px difficulty colour. Removed `BestTag`/`BestNone`; max combo no longer shown here. `BestRank2` enlarged from 52px/140×64/y540 to 84px/220×104/y482. Bottom difficulty button such as `自定义 · 3.0` remains.
+- Verification: v62 build errors0 warnings0; 1920×1080 `--shots` screenshots `Screenshots/unity_v62_songselect/v62_01_songselect_full.png`, `v62_02_detail_crop.png` show `965,455 · 96.36%` at old 3.0 slot, bigger V, no upper difficulty number, no line above grade. `SelfTest PASS 94/94`; v57 QA and v60 QA exit0 with no exceptions.

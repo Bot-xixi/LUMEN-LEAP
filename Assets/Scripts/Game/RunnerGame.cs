@@ -521,10 +521,14 @@ namespace LumenLeap
                     root.transform.SetParent(_tileRoot, false);
                     Vector3 basePos = new Vector3(LaneCenterX(lane), 0f, (r * ChartData.RowDepth + ChartData.RowDepth * 0.5f) * _runMul);
                     root.transform.localPosition = basePos;
-                    ArtLib.Cube(root.transform, "Body", ArtLib.TileCube(kind.ToString()), new Vector3(0f, -0.29f, 0f),
+                    var tileBody = ArtLib.Cube(root.transform, "Body", ArtLib.TileCube(kind.ToString()), new Vector3(0f, -0.29f, 0f),
                         new Vector3(1.94f, 0.58f, 1.94f * _runMul), Quaternion.identity);
-                    ArtLib.TopQuad(root.transform, "TopFace", ArtLib.TileFace(isPad ? "PAD" : kind.ToString()), new Vector3(0f, 0.013f, 0f),
+                    var tileFaceGo = ArtLib.TopQuad(root.transform, "TopFace", ArtLib.TileFace(isPad ? "PAD" : kind.ToString()), new Vector3(0f, 0.013f, 0f),
                         new Vector2(1.94f, 1.94f * _runMul));
+                    string customHex = Chart.TileColorHex(r, lane);
+                    Color customColor;
+                    if (!string.IsNullOrEmpty(customHex) && ColorUtility.TryParseHtmlString(customHex, out customColor))
+                        ApplyTileColor(tileBody, tileFaceGo, customColor);
                     if (kind == 'D') ArtLib.TopQuad(root.transform, "DropMark", ArtLib.TileFace("D"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
                     if (kind == 'X') ArtLib.TopQuad(root.transform, "ShiftMark", ArtLib.TileFace("X"), new Vector3(0f, 0.016f, 0f), new Vector2(1.94f, 1.94f * _runMul));
                     SlideData slideCfg = kind == 'X' ? Chart.SlideAt(r, lane) : null;
@@ -1309,7 +1313,6 @@ namespace LumenLeap
             _jumpEndBeat = centerBeat + Chart.PadAirBeats(pad);
             _playerY = 0f;
             _avatar.SetMode(AvatarMode.Jump);
-            _avatar.TriggerHand(0); // little stylish spin-up with the blue saber
             _app.Audio.PlaySfx("sfx_jump", 0.82f);
             var pos = new Vector3(_playerX, 0.05f, _z);
             _fx.SpawnPad(pos);
@@ -1645,6 +1648,23 @@ namespace LumenLeap
                    " beat=" + _beat.ToString("0.000") + " time=" + _chartTime.ToString("0.000") +
                    " z=" + (_playerRoot != null ? _playerRoot.position.z.ToString("0.000") : "?") +
                    " test=" + IsTestMode + " autoplay=" + IsAutoplay;
+        }
+        public string DevV58JumpProbe()
+        {
+            return "inAir=" + _inAir + " attacking=" + (_avatar != null && _avatar.IsAttacking);
+        }
+        public string DevV58TileColorProbe(int row, int lane)
+        {
+            TileView tv;
+            if (_tileMap == null || !_tileMap.TryGetValue(row * 11 + lane, out tv) || tv == null || tv.go == null) return "missing";
+            var body = tv.go.transform.Find("Body");
+            var face = tv.go.transform.Find("TopFace");
+            var bm = body != null ? body.GetComponent<MeshRenderer>() : null;
+            var fm = face != null ? face.GetComponent<MeshRenderer>() : null;
+            var bp = new MaterialPropertyBlock(); var fp = new MaterialPropertyBlock();
+            if (bm != null) bm.GetPropertyBlock(bp);
+            if (fm != null) fm.GetPropertyBlock(fp);
+            return "body=" + bp.GetColor("_Color") + " emission=" + bp.GetColor("_Emission") + " face=" + fp.GetColor("_Color");
         }
         public bool DevV37Holding => _holdNote != null;
         public string DevV37HoldProbe()
@@ -2115,6 +2135,25 @@ namespace LumenLeap
                 _cam.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
             }
             _cam.fieldOfView = _camFov;
+        }
+
+        private static void ApplyTileColor(GameObject body, GameObject face, Color color)
+        {
+            var bodyRenderer = body != null ? body.GetComponent<MeshRenderer>() : null;
+            if (bodyRenderer != null)
+            {
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_Color", Color.Lerp(color, new Color(0.035f, 0.05f, 0.11f), 0.38f));
+                block.SetColor("_Emission", color * 0.52f);
+                bodyRenderer.SetPropertyBlock(block);
+            }
+            var faceRenderer = face != null ? face.GetComponent<MeshRenderer>() : null;
+            if (faceRenderer != null)
+            {
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_Color", Color.Lerp(color, Color.white, 0.10f));
+                faceRenderer.SetPropertyBlock(block);
+            }
         }
 
         private void OnDestroy()

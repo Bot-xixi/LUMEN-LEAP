@@ -5,8 +5,48 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v57（2026-12-24）**
-> 下文的 v4–v56 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v57 章节和文末当前说明为准。
+> **当前版本：v62（2026-12-24）**
+> 下文的 v4–v61 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v62 章节和文末当前说明为准。
+
+## v62 选曲详情右栏重排：最佳分数 / 准确率上移，放大评级
+
+- **去掉上方难度值**：删除 `SelDiffNumLbl`（「难度值」）与 `SelDiffNum`（大号难度数）；谱面底部的难度按钮（如 `自定义 · 3.0`）仍保留，不改变切难度功能。
+- **原 3.0 的位置换成绩**：有最佳成绩时，在 `(1348, 336)` 的位置只显示 `最佳分数 · 准确率` 两个数字（例如 `965,455   ·   96.36%`，46px、难度色），不再保留「难度值 / 最佳成绩 / 准确率 / 最大连击」等标签或 `最大连击` 字段；没有记录时该位置不显示数字，不出现旧的无记录提示。
+- **放大评级、删除上方长行**：删除右栏原来的 `BestTag`/`BestNone` 行（即评级上方那行「最佳成绩…准确率…最大连击」）；`BestRank2` 从 52px / 140×64 / y=540 改为 **84px / 220×104 / y=482**，下缘与 y=602 的难度按钮留出 16px，不遮挡按钮。
+- 验证：在 `BuildWindows.bat` 重建的 v62 实际构建上以 1920×1080 走 `--shots`，实拍 `Screenshots/unity_v62_songselect/v62_01_songselect_full.png` 与 `v62_02_detail_crop.png`；当前自建谱「Desultory Signals」右栏显示 `965,455 · 96.36%` 放大 V，难度值行和评级上方长行均已不见。构建 `errors=0 warnings=0`；`SelfTest PASS 94/94`；v57 制谱落点回归、v60 结算转场回归均 exit0，无异常。
+
+
+## v61 结果转场直接显示最终状态
+
+- 删除 Complete → Full Combo / All Perfect 的中间升级阶段：进入转场 0.25 秒内 Full Combo 已直接显示 `Full Combo`，All Perfect 已直接显示 `All Perfect`；普通通关仍直接 `Complete`，跌落直接 `Failed`。
+- QA `player_v60_qa.log` 早段实测：普通 `Complete`、FC `Full Combo`、AP `All Perfect`、跌落 `Failed`；最终七位分数仍正确滚动。
+
+## v60 结算转场与计分滚动动画
+
+- **结果转场**：一进入转场就显示最终状态——普通通关 `Complete`、Full Combo 直接 `Full Combo`、All Perfect 直接 `All Perfect`、半路跌落 `Failed`，不再先显示 Complete 再升级。转场约 1.5 秒后淡出到结算页。
+- **模块入场**：结算页标题/状态、曲绘信息、总分、评级、五张判定卡和底部按钮依次上浮并淡入（间隔延迟约 0.42 秒），未完成入场前按钮不可点击。
+- **分数滚动**：总分统一为 7 位数字，从 `0000000` 开始用 ease-out 曲线先快后慢滚动约 1.35 秒，最终精确落在目标分（如 12345 → `0012345`，1000000 → `1000000`）。
+- **文案**：最大连击标签改为纯 `MAX COMBO`。
+- **QA**：`player_v60_qa.log` 依次验证 `Complete/Full Combo/All Perfect/Failed` 四个转场阶段及最终滚动值 `0012345 / 0800000 / 1000000`；`SelfTest PASS 94/94`，构建 errors=0 warnings=0。
+
+---
+
+## v59 结算页 NEW BEST 移到总分旁
+
+- `ShowResult` 不再把 `NEW BEST · 新纪录` 放进左下角通用徽章；该位置只保留制谱工坊试玩、Autoplay 不保存、Full Combo 状态。
+- 新纪录徽章 `NewBestBadge` 独立使用金色圆角样式，固定在总得分大数字右侧（`x=1132, y=226`），且仅在真实游玩刷新最佳成绩时显示。
+- QA：`player_v59_resultqa.log` 用 `newBest=True` 渲染 Complete+新纪录页面并成功退出，无异常；构建 errors=0 warnings=0。
+
+---
+
+## v58 跳板不再误挥砍 · 地砖色谱换色
+
+- **跳板只起跳**：删除 `RunnerGame.StartJump()` 中遗留的 `_avatar.TriggerHand(0)`。踩跳板现在只进入 Jump 姿态并播放 `sfx_jump`、跳板环/尘粒；没有点击音符时蓝红双刃都不会挥砍。QA `player_v58_qa.log`：起跳瞬间 `inAir=True attacking=False`。
+- **地砖颜色**：`ChartData.tileColors: TileColorEntry[] { row, lane, colorHex }` 保存每块实心砖的颜色覆盖。地砖编辑面板新增「地砖颜色…」，打开后是可点击、可拖动的色相 × 饱和度色谱，带当前色块、`#RRGGBB` 读数、应用/恢复默认/关闭；编辑器网格同步显示该颜色。
+- **游戏内渲染**：`RunnerGame.BuildWorld` 对配置过的地砖使用 `MaterialPropertyBlock` 单独染色砖体与顶面，不修改共享材质，也不会把其它地砖或舞台事件染色。`.llchart` 导入校验与导出往返支持 `tileColors`。
+- **QA**：`player_v58_qa.log` 色谱面板 `active=True spectrum=168x110`，选择纯红后保存 `#FF0000`，运行时实测砖体/自发光/顶面均变红；跳板 `attacking=False`；`player_v58_packagetest.log` 地砖颜色往返通过；`SelfTest PASS 94/94`，构建 errors=0 warnings=0。
+
+---
 
 ## v57 制谱器「点哪出哪」：修复静态拍线偏移与行边界归属
 
