@@ -69,6 +69,7 @@ namespace LumenLeap
         private string _devV58QADir;
         private string _devV60QADir;
         private string _devV63QADir;
+        private string _devV64QADir;
         private string _devV57QADir;
         private string _devV37QADir;
         private string _devV38QADir;
@@ -159,6 +160,7 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV58QADir)) { EnterMenu(); StartCoroutine(V58TileColorAndJumpQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV60QADir)) { EnterMenu(); StartCoroutine(V60ResultTransitionQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV63QADir)) { EnterMenu(); StartCoroutine(V63CompleteResultMusicQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV64QADir)) { EnterMenu(); StartCoroutine(V64HoldNoBadQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV57QADir)) { EnterMenu(); StartCoroutine(V57FreeSnapPlacementQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
@@ -228,6 +230,7 @@ namespace LumenLeap
                 else if (a.StartsWith("--v58qa=")) { _devV58QADir = a.Substring("--v58qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v60qa=")) { _devV60QADir = a.Substring("--v60qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v63qa=")) { _devV63QADir = a.Substring("--v63qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v64qa=")) { _devV64QADir = a.Substring("--v64qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v57qa=")) { _devV57QADir = a.Substring("--v57qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
@@ -1307,6 +1310,10 @@ namespace LumenLeap
             check(RunnerGame.V2Tier(0f, 0.070f, true) == 2, "wrong colour great->good");
             check(RunnerGame.V2Tier(0f, 0.110f, true) == 3, "wrong colour good->bad");
             check(RunnerGame.V2Tier(0f, 0.170f, true) == 3, "wrong colour bad stays bad");
+            check(RunnerGame.HoldHeadJudgement(0) == Judgement.Perfect, "hold head perfect stays perfect");
+            check(RunnerGame.HoldHeadJudgement(1) == Judgement.Great, "hold head great stays great");
+            check(RunnerGame.HoldHeadJudgement(2) == Judgement.Good, "hold head good stays good");
+            check(RunnerGame.HoldHeadJudgement(3) == Judgement.Miss, "hold head bad tier becomes miss");
 
             check(!RunnerGame.V2OutOfTrack(5.99f, 3, 7), "edge 5.99 supported");
             check(RunnerGame.V2OutOfTrack(6.02f, 3, 7), "edge 6.02 falls");
@@ -2306,6 +2313,44 @@ namespace LumenLeap
             yield return new WaitForSecondsRealtime(0.25f);
             Debug.Log("[LumenLeap] v63 failedDoesNotStart " + Audio.DevCompleteThemeProbe() + " state=" + State);
             Debug.Log("[LumenLeap] v63qa complete");
+            Application.Quit();
+        }
+
+        /// <summary>--v64qa=&lt;dir&gt;: wrong-colour hold head in the BAD tier becomes an immediate MISS; normal BAD still exists.</summary>
+        private IEnumerator V64HoldNoBadQARoutine()
+        {
+            Directory.CreateDirectory(_devV64QADir);
+            _devShotsDir = _devV64QADir;
+            yield return new WaitForSecondsRealtime(0.8f);
+            Debug.Log("[LumenLeap] v64 holdTier P=" + (int)RunnerGame.HoldHeadJudgement(0) +
+                      " G=" + (int)RunnerGame.HoldHeadJudgement(1) + " Good=" + (int)RunnerGame.HoldHeadJudgement(2) +
+                      " BadTier=" + RunnerGame.HoldHeadJudgement(3));
+            var chart = SaveSystem.GetChart("lumen-leap-low");
+            if (chart == null) chart = SelectedChart;
+
+            // One runner, three direct manual-hand probes at explicit judge times (no restart needed).
+            StartGame(chart, true, 0f, false);
+            yield return null;
+
+            // 1) Blue HOLD at beat 1, pressed with RED hand 120 ms late: normal-timing Good + wrong colour
+            // would have been a BAD-tier hold head. v64 must immediately record MISS and never enter HOLD.
+            float t1 = Runner.Chart.SecondsAtBeat(1f) + 0.120f;
+            Runner.DevV64Attempt(1, t1);
+            Debug.Log("[LumenLeap] v64 wrongColorGoodTier->miss " + Runner.DevV64HoldStateProbe());
+            Debug.Log("[LumenLeap] v64 holdViews after miss " + Runner.DevV64HoldViewsProbe());
+            yield return null;
+            yield return Capture("v64_01_hold_bad_to_miss");
+
+            // 2) Normal tap (beat 8 blue, correct colour, 170 ms within BAD): ordinary notes still keep BAD.
+            Runner.DevV64Attempt(0, Runner.Chart.SecondsAtBeat(8f) + 0.170f);
+            Debug.Log("[LumenLeap] v64 normalTapBadKept " + Runner.DevV64HoldStateProbe());
+
+            // 3) The second (red) HOLD at beat 4 with BLUE hand exactly on time: Perfect demotes to
+            // Great (not MISS) and still begins the HOLD with holdKind=Great.
+            Runner.DevV64Attempt(0, Runner.Chart.SecondsAtBeat(4f));
+            Debug.Log("[LumenLeap] v64 wrongColorPerfect->great " + Runner.DevV64HoldStateProbe());
+            Debug.Log("[LumenLeap] v64 holdViews after perfect " + Runner.DevV64HoldViewsProbe());
+            Debug.Log("[LumenLeap] v64qa complete");
             Application.Quit();
         }
 

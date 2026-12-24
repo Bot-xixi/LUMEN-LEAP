@@ -583,3 +583,8 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 
 - New `Assets/Resources/Audio/result_lumen_anthem.wav` (136 BPM D-major, 32 bars, 56.4706s loop) synthesized from scratch by `Tools/generate_result_music.py`: layered synth-brass motifs, pluck arps, bells, bass, full drums, pads, tom fills, risers/impacts/crashes.
 - `AudioManager._completeTheme` loops the track at music-volume×0.78. `GameApp.NotifyRunFinished` starts it only for non-failed Complete results. Failed keeps existing lowered run-music path; leaving Result stops the new theme. `--v63qa` checks start, persistence, loop-wrap, leave stop, and failed no-start; selftest94/94; v60 regression pass; final build0 errors0 warnings.
+
+## v64 追加（2026-12-24）
+
+- HOLD heads no longer keep the BAD tier. `RunnerGame.HoldHeadJudgement(tier)` maps Perfect/Great/Good unchanged (after normal wrong-colour demotion) but any BAD-tier result → immediate MISS. `TryJudgeCandidate` uses it for `nv.hold != null`; `ProcessHand` calls `MissNote` instead of `StartHold` when a hold candidate is MISS. Ordinary tap notes still keep BAD.
+- QA `--v64qa`, `Logs/player_v64_qa.log`: blue HOLD beat1 red-hand +120ms (old Good→BAD) → `holding=False bad=0 miss=1`; normal tap +170ms → BAD1; red HOLD beat4 blue-hand on-time → `holding=True holdKind=Great`; `SelfTest PASS98/98`, v63 result-music regression pass, build0/0. Screenshot `Screenshots/unity_v64_hold_judgement/v64_01_hold_bad_to_miss.png`.

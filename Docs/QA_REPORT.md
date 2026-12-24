@@ -1097,6 +1097,13 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - `AudioManager` 新增独立 `_completeTheme`（CompleteThemeClip=`result_lumen_anthem`、gain0.78、loop=true、`PlayCompleteTheme/StopCompleteTheme/DevCompleteThemeProbe`）；`GameApp.NotifyRunFinished` 仅在 `!result.failed` 调起；Failed 调 `StopCompleteTheme`，不碰现有下降变调 run-music。离开 Result 由 `AudioManager.Update` 与 EnterMenu/StartGame/ReturnToEditor/EnterEditor/ChartLibrary/PlayPreview/PlayMenuTheme 显式停止。
 - QA `Logs/player_v63_qa.log` (`--v63qa`): pre playing=False; after NotifyRunFinished0.35s playing=True time=.341 vol=.655 loop=True length=56.471 clip=result_lumen_anthem; settled2.325s stillTrue + anim Complete score0965455 target965455; seek to last0.22s then wait0.7s → time0.527 playing=True (loop wrap); leaveResult → playing=False; NotifyRunFailed → playing=False stateResult. `--selftest` PASS94/94；v60 result transition regression exit0；final build errors0 warnings0 size177.8MB. 新音频首次导入产生1条瞬时cache warning，第二次构建0/0。
 
+### 8.68 v64：HOLD 去 BAD，BAD 档直接 MISS
+
+- Bug: `TryJudgeCandidate` 把 HOLD 与普通单点共用 `V2Tier`，wrong-color `Good→Bad` 或 BAD-window tier3 仍会 `StartHold(Bad)` 并在尾判入账 BAD，与“长条没有 BAD”的规则冲突。
+- Fix: `RunnerGame.HoldHeadJudgement(tier)` 只保留 P/G/Good，tier3→Judgement.Miss；`TryJudgeCandidate` 对 hold 用此映射；`ProcessHand` 在 hold 候选为 MISS 时立即 `MissNote`（state2，不启动 `_holdNote`）。普通 notes 的 V2Tier 与 BAD 完全未改；错色 Perfect→Great 的 HOLD 仍可正常开始。
+- `--v64qa` (`Logs/player_v64_qa.log`): `holdTier P=0 G=1 Good=2 BadTier=Miss`; 内置 Low 蓝 hold beat1 用红手晚120ms（旧：Good→BAD）→`holding=False holdKind=- bad=0 miss=1 combo=0`，holdViews state2；普通蓝单点 beat8 晚170ms→`bad=1 miss=1`（普通BAD仍在）；红 hold beat4 蓝手正时→`holding=True holdKind=Great`，holdViews state3 kind1。截图 `Screenshots/unity_v64_hold_judgement/v64_01_hold_bad_to_miss.png` 可见 MISS 且 BAD0/MISS1（截图拍摄于普通单点 BAD 测试之前，因此画面干净）。
+- `SelfTest PASS 98/98`（新增4条 HOLD tier 检查）；v63 结果音乐QA exit0；build errors0 warnings0 size177.8MB。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

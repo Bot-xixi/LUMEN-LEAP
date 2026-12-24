@@ -5,8 +5,16 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v63（2026-12-24）**
-> 下文的 v4–v62 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v63 章节和文末当前说明为准。
+> **当前版本：v64（2026-12-24）**
+> 下文的 v4–v63 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v64 章节和文末当前说明为准。
+
+## v64 HOLD 长条不再有 BAD：BAD 档直接判 MISS
+
+- **问题**：长条起手沿用了普通光块的 `V2Tier`，错色/偏差落入 BAD 档时会 `StartHold(_holdKind=Bad)`，到长条结束再记 BAD。用户反馈「长条没有 BAD；红剑砍蓝长条却触发 BAD」，因此 v64 把长条起手判定与普通单点分开。
+- **规则**：`RunnerGame.HoldHeadJudgement(tier)` 对 HOLD 起手只保留 **Perfect / Great / Good**；任何 BAD 档（包括错色由 Good 降级、或原本就在 160–180 ms 的 BAD 窗）都直接返回 **MISS**。`TryJudgeCandidate` 对 `nv.hold != null` 使用该映射；`ProcessHand` 遇到 HOLD 候选为 MISS 时立即调用 `MissNote`，**不会进入 HOLD**。普通光块仍走原 `V2Tier`，BAD 保留。
+- **未改变的部分**：长条错色仍按原规则从 Perfect→Great、Great→Good；如红剑正好在蓝长条拍点打中，仍为 Great 并开始长条（`holding=True, holdKind=Great`），不会误伤成 MISS。按住后松手/移开/坠空仍为整条 MISS。
+- **v64 QA**（`Logs/player_v64_qa.log`，`--v64qa`）：规则探针 `P=0 G=1 Good=2 BadTier=Miss`；对内置 Low 蓝长条 beat1 用红手晚 120 ms（普通 Good 档 + 错色，旧版会 BAD）：`holding=False, good=0, bad=0, miss=1, combo=0`，holdViews 该条 `state=2`（立即 MISS，不进 HOLD）；普通单点晚 170 ms 仍记 `BAD=1`；red HOLD beat4 用蓝手正时：`holding=True holdKind=Great`、holdViews `state=3 kind=1`。实拍 `Screenshots/unity_v64_hold_judgement/v64_01_hold_bad_to_miss.png` 显示中央 **MISS**、右下 `BAD 0 / MISS 1`。`SelfTest PASS 98/98`（新增 4 条 HOLD tier 规则）；v63 结算音乐回归通过；最终构建 `errors=0 warnings=0` size=177.8MB。
+
 
 ## v63 Complete 结算专属音乐：光跃凯歌 / Lumen Anthem
 

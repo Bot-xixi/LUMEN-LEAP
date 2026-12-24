@@ -143,6 +143,16 @@ namespace LumenLeap
             Judgement demoted = V2Demote(ti == 0 ? Judgement.Perfect : ti == 1 ? Judgement.Great : ti == 2 ? Judgement.Good : Judgement.Bad);
             return (int)demoted;
         }
+        /// <summary>v64: HOLD heads never retain a BAD judgement. Perfect/Great/Good are kept
+        /// (after the same wrong-colour demotion as taps); any BAD-tier hold head becomes an
+        /// immediate MISS instead of starting a BAD hold.</summary>
+        public static Judgement HoldHeadJudgement(int tier)
+        {
+            if (tier == 0) return Judgement.Perfect;
+            if (tier == 1) return Judgement.Great;
+            if (tier == 2) return Judgement.Good;
+            return Judgement.Miss;
+        }
         /// <summary>v2 score = round(50000 * maxCombo / total + 950000 * accuracy), clamped to 1,000,000.</summary>
         public static int ComputeV2Score(int totalNotes, int maxCombo, int perfect, int great, int good)
         {
@@ -1348,7 +1358,9 @@ namespace LumenLeap
             bool wrong = nv.data.color != color;
             int ti = V2Tier(dx, adt, wrong);
             if (ti < 0) return false;
-            Judgement j = ti == 0 ? Judgement.Perfect : ti == 1 ? Judgement.Great : ti == 2 ? Judgement.Good : Judgement.Bad;
+            Judgement j = nv.hold != null
+                ? HoldHeadJudgement(ti)
+                : (ti == 0 ? Judgement.Perfect : ti == 1 ? Judgement.Great : ti == 2 ? Judgement.Good : Judgement.Bad);
             cand.nv = nv; cand.kind = j; cand.absDt = adt; cand.dt = dt; cand.dx = dx; cand.wrongColor = wrong;
             return true;
         }
@@ -1397,7 +1409,11 @@ namespace LumenLeap
             }
             if (has)
             {
-                if (best.nv.hold != null) StartHold(best.nv, best.kind, color);
+                if (best.nv.hold != null)
+                {
+                    if (best.kind == Judgement.Miss) MissNote(best.nv);
+                    else StartHold(best.nv, best.kind, color);
+                }
                 else HitNote(best.nv, best.kind);
             }
             // An empty swing only plays the slash feedback (avatar + sfx); it is not punished.
@@ -1652,6 +1668,28 @@ namespace LumenLeap
         public string DevV58JumpProbe()
         {
             return "inAir=" + _inAir + " attacking=" + (_avatar != null && _avatar.IsAttacking);
+        }
+        /// <summary>v64 QA: invoke the real manual-hand judgement entry at a chosen judge time.</summary>
+        public void DevV64Attempt(int color, float judgeNow)
+        {
+            ProcessHand(color, judgeNow, 0);
+        }
+        public string DevV64HoldStateProbe()
+        {
+            return "holding=" + (_holdNote != null) + " holdKind=" + (_holdNote != null ? _holdKind.ToString() : "-") +
+                   " perfect=" + _perfect + " great=" + _great + " good=" + _good + " bad=" + _bad + " miss=" + _miss +
+                   " combo=" + _combo + " maxCombo=" + _maxCombo + " beat=" + _beat.ToString("0.000");
+        }
+        public string DevV64HoldViewsProbe()
+        {
+            string s = "";
+            for (int i = 0; i < _noteViews.Count; i++)
+            {
+                var nv = _noteViews[i];
+                if (nv.hold == null) continue;
+                s += " [beat=" + nv.data.beat.ToString("0.0") + " color=" + nv.data.color + " state=" + nv.state + " kind=" + nv.holdKind + "]";
+            }
+            return s;
         }
         public string DevV58TileColorProbe(int row, int lane)
         {
