@@ -23,7 +23,12 @@ namespace LumenLeap
         // v65: Failed uses the current run track, slowed/lowered during the fall, as its own
         // manager-owned loop at result time; both result themes fade out after leaving Result.
         private const float FailedThemeGain = 0.68f;
-        private const float ResultFadeOutSeconds = 0.45f;
+        // v66: both result themes ease in when the result frame appears, and exit transitions use
+        // the same duration as the fade-out so the visual can cover the whole dissolve.
+        public const float ResultFadeInSeconds = 0.45f;
+        public const float ResultFadeOutSeconds = 0.45f;
+        private bool _resultFadeIn;
+        private float _resultFadeInElapsed;
         private bool _resultFading;
         private float _resultFadeElapsed;
         private float _resultFadeCompleteStart;
@@ -76,7 +81,7 @@ namespace LumenLeap
             AudioListener.volume = Mathf.Clamp01(s.master);
             if (_preview != null) ApplyPreviewEnvelope();
             if (_menuTheme != null) _menuTheme.volume = Mathf.Clamp01(s.music) * MenuThemeGain;
-            if (!_resultFading)
+            if (!_resultFading && !_resultFadeIn)
             {
                 if (_completeTheme != null) _completeTheme.volume = Mathf.Clamp01(s.music) * CompleteThemeGain;
                 if (_failedTheme != null) _failedTheme.volume = Mathf.Clamp01(s.music) * FailedThemeGain;
@@ -111,6 +116,7 @@ namespace LumenLeap
                 if (!menuContext) StopMenuTheme();
             }
             if (GameApp.Instance != null && GameApp.Instance.State != AppState.Result) FadeOutResultMusic();
+            UpdateResultMusicFadeIn(Time.unscaledDeltaTime);
             UpdateResultMusicFade(Time.unscaledDeltaTime);
             if (_preview == null || !_previewSegmentLoop || _preview.clip == null) return;
             if (!_preview.isPlaying)
@@ -168,6 +174,8 @@ namespace LumenLeap
                 return;
             }
             _resultFading = false;
+            _resultFadeIn = true;
+            _resultFadeInElapsed = 0f;
             _failedTheme.Stop();
             ReleaseOwnedFailedClip();
             StopPreview();
@@ -177,7 +185,7 @@ namespace LumenLeap
             _completeTheme.loop = true;
             _completeTheme.pitch = 1f;
             _completeTheme.time = 0f;
-            _completeTheme.volume = Mathf.Clamp01(SaveSystem.Settings.music) * CompleteThemeGain;
+            _completeTheme.volume = 0f;
             _completeTheme.Play();
             if (GameApp.DevDiag) Debug.Log("[LumenLeap] completeTheme start " + DevCompleteThemeProbe());
         }
@@ -207,12 +215,14 @@ namespace LumenLeap
             }
             StopPreview();
             StopMenuTheme();
+            _resultFadeIn = true;
+            _resultFadeInElapsed = 0f;
             _failedThemeOwnsClip = ownsClip;
             _failedTheme.clip = runMusic.clip;
             _failedTheme.loop = true;
             _failedTheme.pitch = Mathf.Clamp(runMusic.pitch, 0.5f, 1.5f);
             _failedTheme.timeSamples = Mathf.Clamp(runMusic.timeSamples, 0, Mathf.Max(0, _failedTheme.clip.samples - 1));
-            _failedTheme.volume = Mathf.Clamp01(SaveSystem.Settings.music) * FailedThemeGain;
+            _failedTheme.volume = 0f;
             _failedTheme.Play();
             runMusic.Stop();
             if (GameApp.DevDiag) Debug.Log("[LumenLeap] failedTheme start " + DevFailedThemeProbe());
@@ -226,10 +236,23 @@ namespace LumenLeap
             bool failed = _failedTheme != null && _failedTheme.isPlaying;
             if (!complete && !failed) return;
             _resultFading = true;
+            _resultFadeIn = false;
             _resultFadeElapsed = 0f;
             _resultFadeCompleteStart = complete ? _completeTheme.volume : 0f;
             _resultFadeFailedStart = failed ? _failedTheme.volume : 0f;
             if (GameApp.DevDiag) Debug.Log("[LumenLeap] resultMusic fadeOut start");
+        }
+
+        private void UpdateResultMusicFadeIn(float dt)
+        {
+            if (!_resultFadeIn) return;
+            _resultFadeInElapsed += Mathf.Min(Mathf.Max(0f, dt), 0.05f);
+            float k = Mathf.Clamp01(_resultFadeInElapsed / ResultFadeInSeconds);
+            float gain = Mathf.SmoothStep(0f, 1f, k);
+            float music = Mathf.Clamp01(SaveSystem.Settings.music);
+            if (_completeTheme != null && _completeTheme.isPlaying) _completeTheme.volume = music * CompleteThemeGain * gain;
+            if (_failedTheme != null && _failedTheme.isPlaying) _failedTheme.volume = music * FailedThemeGain * gain;
+            if (k >= 1f) _resultFadeIn = false;
         }
 
         private void UpdateResultMusicFade(float dt)
@@ -279,7 +302,8 @@ namespace LumenLeap
             return "playing=" + _completeTheme.isPlaying + " time=" + _completeTheme.time.ToString("0.000") +
                    " vol=" + _completeTheme.volume.ToString("0.000") + " loop=" + _completeTheme.loop +
                    " length=" + (_completeTheme.clip != null ? _completeTheme.clip.length.ToString("0.000") : "0") +
-                   " clip=" + (_completeTheme.clip != null ? _completeTheme.clip.name : "null") + " fading=" + _resultFading;
+                   " clip=" + (_completeTheme.clip != null ? _completeTheme.clip.name : "null") +
+                   " fadeIn=" + _resultFadeIn + " fading=" + _resultFading;
         }
 
         public string DevFailedThemeProbe()
@@ -289,7 +313,8 @@ namespace LumenLeap
                    " vol=" + _failedTheme.volume.ToString("0.000") + " loop=" + _failedTheme.loop +
                    " pitch=" + _failedTheme.pitch.ToString("0.000") +
                    " length=" + (_failedTheme.clip != null ? _failedTheme.clip.length.ToString("0.000") : "0") +
-                   " clip=" + (_failedTheme.clip != null ? _failedTheme.clip.name : "null") + " fading=" + _resultFading;
+                   " clip=" + (_failedTheme.clip != null ? _failedTheme.clip.name : "null") +
+                   " fadeIn=" + _resultFadeIn + " fading=" + _resultFading;
         }
 
         public void DevV63SeekCompleteNearEnd(float secondsLeft)

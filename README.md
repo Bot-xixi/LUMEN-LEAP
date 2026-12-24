@@ -5,8 +5,16 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v65（2026-12-24）**
-> 下文的 v4–v64 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v65 章节和文末当前说明为准。
+> **当前版本：v66（2026-12-24）**
+> 下文的 v4–v65 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v66 章节和文末当前说明为准。
+
+## v66 结算音乐起播淡入 + 退出小转场动画
+
+- **起播淡入（Complete / Failed 都生效）**：`PlayCompleteTheme` 与 `PlayFailedResultTheme` 现在从 **volume 0** 起播，`AudioManager.Update` 用 0.45 s SmoothStep 在结果界面淡入到目标音量（Complete：音乐音量×0.78；Failed：音乐音量×0.68），完成后锁定目标音量；在淡入途中退出也会从当前音量平滑淡出。实测 Complete Result 首帧 `playing=True time=0.000 vol=0.000 fadeIn=True` → 0.15 s `vol=0.273` → 0.6 s `vol=0.655 fadeIn=False`；Failed Result 首帧 `playing=True vol=0.000 fadeIn=True` → 0.15 s `vol=0.238` → 1 s `vol=0.571 fadeIn=False`。
+- **退出转场**：Result 页 6 个退出按钮（普通/试玩两套）与 Enter/Esc 热键全部改走 `GameApp.RequestResultExit(kind)`。点击后先锁定重复输入并启动新的 `ResultExitAnimator`：0.45 s 内（与音乐淡出时长一致）深色幕布压暗，结果对应色（Complete 蓝 / Failed 白）的柔光展开、两条交叉光刃从中心扫开、细光线伸展与 `LUMEN LEAP` 小字闪烁；到达 0.45 s 的幕布全黑中点才创建目标界面（Retry / SongSelect / Menu / Editor，重试/新一局/菜单主题在幕布后开始），随后用 0.24 s 淡出幕布揭示新界面，总时长约 0.69 s。全屏遮罩拦截鼠标、`_resultExitPending` 阻断热键与重复触发。
+- **实测**（`Logs/player_v66_qa.log` / `player_v66_failqa.log`）：Complete 点选曲后 0.167 s 仍是 `state=Result pending=True exit=t=0.167 phase=exit veil=0.310 slash=0.462`、音乐 `playing=True vol=0.452 fading=True`；0.300 s 仍为 Result（未提前切页）；0.467 s `state=SongSelect pending=True exit=phase=reveal mid=True alpha=1.000`、音乐已 `playing=False vol=0`；约 0.69 s 后 `exit=none pending=False`。Failed 点主菜单路径同样：0.167 s 仍 `state=Result`、`vol=0.394 fading=True`；0.567 s 已 `state=Menu phase=reveal`、音乐已停；最终 `exit=none pending=False`。截图 `Screenshots/unity_v66_result_fade/v66_02_complete_exit_transition.png`、`v66_04_failed_exit_transition.png` 可见压暗中的交叉光刃幕布。
+- **回归**：`SelfTest PASS 98/98`；`--v63qa`（含新淡入）、`--v64qa`、`--v60qa` 均 exit0；最终构建 `errors=0 warnings=0` size=177.8MB。之前 v65 已验证的“Result 首帧起播、Complete/Failed 双循环、离场淡出”均保留。
+
 
 ## v65 结算音乐起播时机、循环与淡出
 

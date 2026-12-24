@@ -72,6 +72,7 @@ namespace LumenLeap
         private string _devV64QADir;
         private string _devV65QADir;
         private string _devV65FailQADir;
+        private bool _resultExitPending;
         private string _devV57QADir;
         private string _devV37QADir;
         private string _devV38QADir;
@@ -784,6 +785,42 @@ namespace LumenLeap
             StartGame(_playChart, test, sb, _lastRunAutoplay, _lastRunPlaybackSpeed);
         }
 
+        public bool ResultExitPending => _resultExitPending;
+
+        /// <summary>v66: every Result exit button/hotkey goes through a short visual transition that
+        /// covers the 0.45 s result-music fade before the destination is built.</summary>
+        public void RequestResultExit(ResultExitKind kind)
+        {
+            if (State != AppState.Result || _resultExitPending || Ui == null) return;
+            if (kind == ResultExitKind.Retry && _playChart == null) return;
+            _resultExitPending = true;
+            Audio.FadeOutResultMusic();
+            if (DevDiag) Debug.Log("[LumenLeap] resultExit begin kind=" + kind);
+            Ui.PlayResultExitTransition(
+                () =>
+                {
+                    if (DevDiag) Debug.Log("[LumenLeap] resultExit midpoint kind=" + kind);
+                    CommitResultExit(kind);
+                },
+                () =>
+                {
+                    _resultExitPending = false;
+                    if (DevDiag) Debug.Log("[LumenLeap] resultExit done kind=" + kind);
+                });
+        }
+
+        private void CommitResultExit(ResultExitKind kind)
+        {
+            if (State != AppState.Result) return;
+            switch (kind)
+            {
+                case ResultExitKind.Retry: RetryRun(); break;
+                case ResultExitKind.SongSelect: ReturnToSongSelect(); break;
+                case ResultExitKind.Menu: ReturnToMenu(); break;
+                case ResultExitKind.Editor: ReturnToEditor(); break;
+            }
+        }
+
         public void ReturnToSongSelect()
         {
             Audio.FadeOutResultMusic();
@@ -1197,6 +1234,12 @@ namespace LumenLeap
         private void Update()
         {
             if (Ui != null && Ui.Hud != null) Ui.Hud.Tick(Time.unscaledDeltaTime);
+            if (_resultExitPending)
+            {
+                // Block Result hotkeys / double-activation until the visual covers the destination switch.
+                if (Ui != null && Ui.IsResultExitTransitionActive) return;
+                _resultExitPending = false;
+            }
             // tutorial subtitles: driven by the chart beat, non-modal, never pause the music
             if (State == AppState.Playing && Runner != null && _tutorialCaptions != null) UpdateTutorialCaptions();
             else if (_tutorialCaptions != null && Ui != null)
@@ -1268,12 +1311,8 @@ namespace LumenLeap
                     if (Input.GetKeyDown(KeyCode.Escape)) CloseOverlay();
                     break;
                 case AppState.Result:
-                    if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) RetryRun();
-                    else if (Input.GetKeyDown(KeyCode.Escape))
-                    {
-                        if (_playTest && _editor != null) ReturnToEditor();
-                        else ReturnToSongSelect();
-                    }
+                    if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) RequestResultExit(ResultExitKind.Retry);
+                    else if (Input.GetKeyDown(KeyCode.Escape)) RequestResultExit(_playTest && _editor != null ? ResultExitKind.Editor : ResultExitKind.SongSelect);
                     break;
             }
         }
@@ -2388,22 +2427,34 @@ namespace LumenLeap
             }
             Debug.Log("[LumenLeap] v65 completeResultFirstFrame state=" + State + " waited=" + waited.ToString("0.000") +
                       " complete=" + Audio.DevCompleteThemeProbe() + " anim=" + Ui.DevResultAnimatorProbe());
-            yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] v65 completeFadeInMid " + Audio.DevCompleteThemeProbe());
+            yield return new WaitForSecondsRealtime(0.45f);
             Debug.Log("[LumenLeap] v65 completePlaying state=" + State + " complete=" + Audio.DevCompleteThemeProbe());
-            yield return Capture("v65_01_complete_result_music");
+            yield return Capture("v66_01_complete_result_music");
 
             Audio.DevV63SeekCompleteNearEnd(0.22f);
             yield return new WaitForSecondsRealtime(0.70f);
             Debug.Log("[LumenLeap] v65 completeLoopWrap " + Audio.DevCompleteThemeProbe());
 
-            ReturnToSongSelect(); // same path as the "选择曲目" / Esc exit button
-            yield return null;
-            yield return null;
-            Debug.Log("[LumenLeap] v65 completeFadeStart state=" + State + " " + Audio.DevCompleteThemeProbe());
+            RequestResultExit(ResultExitKind.SongSelect); // same path as the select-song / Esc exit button
+            Debug.Log("[LumenLeap] v65 completeExitRequest state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " complete=" + Audio.DevCompleteThemeProbe());
             yield return new WaitForSecondsRealtime(0.15f);
-            Debug.Log("[LumenLeap] v65 completeFadeMid " + Audio.DevCompleteThemeProbe());
-            yield return new WaitForSecondsRealtime(0.50f);
-            Debug.Log("[LumenLeap] v65 completeFadeDone " + Audio.DevCompleteThemeProbe());
+            Debug.Log("[LumenLeap] v65 completeExitMid state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " complete=" + Audio.DevCompleteThemeProbe());
+            yield return Capture("v66_02_complete_exit_transition");
+            Debug.Log("[LumenLeap] v65 completeExitAfterShot state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " complete=" + Audio.DevCompleteThemeProbe());
+            yield return new WaitForSecondsRealtime(0.10f);
+            Debug.Log("[LumenLeap] v65 completeExitStillResult state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " complete=" + Audio.DevCompleteThemeProbe());
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v65 completeExitReveal state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " complete=" + Audio.DevCompleteThemeProbe());
+            yield return new WaitForSecondsRealtime(0.40f);
+            Debug.Log("[LumenLeap] v65 completeExitDone state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " complete=" + Audio.DevCompleteThemeProbe());
             Debug.Log("[LumenLeap] v65qa complete");
             Application.Quit();
         }
@@ -2430,22 +2481,34 @@ namespace LumenLeap
             }
             Debug.Log("[LumenLeap] v65 failedResultFirstFrame state=" + State + " waited=" + waited.ToString("0.000") +
                       " failed=" + Audio.DevFailedThemeProbe() + " run=" + Runner.DevV65RunMusicProbe());
-            yield return new WaitForSecondsRealtime(1.0f);
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] v65 failedFadeInMid " + Audio.DevFailedThemeProbe());
+            yield return new WaitForSecondsRealtime(0.85f);
             Debug.Log("[LumenLeap] v65 failedPlayingAfter1s state=" + State + " failed=" + Audio.DevFailedThemeProbe());
-            yield return Capture("v65_02_failed_result_music");
+            yield return Capture("v66_03_failed_result_music");
 
             Audio.DevV65SeekFailedNearEnd(0.25f);
             yield return new WaitForSecondsRealtime(0.65f);
             Debug.Log("[LumenLeap] v65 failedLoopWrap " + Audio.DevFailedThemeProbe());
 
-            ReturnToMenu(); // same path as the "主菜单" exit button
-            yield return null;
-            yield return null;
-            Debug.Log("[LumenLeap] v65 failedFadeStart state=" + State + " " + Audio.DevFailedThemeProbe());
+            RequestResultExit(ResultExitKind.Menu); // same path as the main-menu exit button
+            Debug.Log("[LumenLeap] v65 failedExitRequest state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " failed=" + Audio.DevFailedThemeProbe());
             yield return new WaitForSecondsRealtime(0.15f);
-            Debug.Log("[LumenLeap] v65 failedFadeMid " + Audio.DevFailedThemeProbe());
-            yield return new WaitForSecondsRealtime(0.50f);
-            Debug.Log("[LumenLeap] v65 failedFadeDone " + Audio.DevFailedThemeProbe());
+            Debug.Log("[LumenLeap] v65 failedExitMid state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " failed=" + Audio.DevFailedThemeProbe());
+            yield return Capture("v66_04_failed_exit_transition");
+            Debug.Log("[LumenLeap] v65 failedExitAfterShot state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " failed=" + Audio.DevFailedThemeProbe());
+            yield return new WaitForSecondsRealtime(0.10f);
+            Debug.Log("[LumenLeap] v65 failedExitStillResult state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " failed=" + Audio.DevFailedThemeProbe());
+            yield return new WaitForSecondsRealtime(0.25f);
+            Debug.Log("[LumenLeap] v65 failedExitReveal state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " failed=" + Audio.DevFailedThemeProbe());
+            yield return new WaitForSecondsRealtime(0.40f);
+            Debug.Log("[LumenLeap] v65 failedExitDone state=" + State + " pending=" + _resultExitPending +
+                      " exit=" + Ui.DevResultExitProbe() + " failed=" + Audio.DevFailedThemeProbe());
             Debug.Log("[LumenLeap] v65failqa complete");
             Application.Quit();
         }

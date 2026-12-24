@@ -19,6 +19,8 @@ namespace LumenLeap
         HowToOverlay
     }
 
+    public enum ResultExitKind { Retry, SongSelect, Menu, Editor }
+
     public enum Judgement { Perfect, Great, Good, Bad, Miss }
 
     [Serializable]

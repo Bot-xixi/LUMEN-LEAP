@@ -34,6 +34,8 @@ namespace LumenLeap
         private Text _loadingPct;
         private float _loadingBarWidth = 760f;
         private ResultRevealAnimator _resultAnimator;
+        private ResultExitAnimator _resultExitAnimator;
+        private bool _resultWasFailed;
         private const int SongPerPage = 3;
         private int _rebindSlot = -1; // 0..3 while waiting for a new movement key
         public bool IsRebinding => _rebindSlot >= 0;
@@ -1261,6 +1263,7 @@ namespace LumenLeap
 
         public void ShowResult(ResultData r)
         {
+            _resultWasFailed = r.failed;
             ClearScreen();
             ClearOverlay();
             _hud.Hide();
@@ -1357,15 +1360,15 @@ namespace LumenLeap
             // ---- bottom actions ----
             if (r.isTest)
             {
-                UiKit.MakeButton(root, "BackToEditor", "返回制谱器", 1, 0, 1, 0, -60f, 32f, 250f, 68f, () => _app.ReturnToEditor(), BtnStyle.Primary, 27);
-                UiKit.MakeButton(root, "RetryTest", "再试一次", 1, 0, 1, 0, -326f, 32f, 240f, 68f, () => _app.RetryRun(), BtnStyle.Secondary, 25);
-                UiKit.MakeButton(root, "TestToMenu", "主菜单", 1, 0, 1, 0, -582f, 32f, 200f, 68f, () => _app.ReturnToMenu(), BtnStyle.Ghost, 23);
+                UiKit.MakeButton(root, "BackToEditor", "返回制谱器", 1, 0, 1, 0, -60f, 32f, 250f, 68f, () => _app.RequestResultExit(ResultExitKind.Editor), BtnStyle.Primary, 27);
+                UiKit.MakeButton(root, "RetryTest", "再试一次", 1, 0, 1, 0, -326f, 32f, 240f, 68f, () => _app.RequestResultExit(ResultExitKind.Retry), BtnStyle.Secondary, 25);
+                UiKit.MakeButton(root, "TestToMenu", "主菜单", 1, 0, 1, 0, -582f, 32f, 200f, 68f, () => _app.RequestResultExit(ResultExitKind.Menu), BtnStyle.Ghost, 23);
             }
             else
             {
-                UiKit.MakeButton(root, "Retry", "再来一次", 1, 0, 1, 0, -60f, 32f, 250f, 68f, () => _app.RetryRun(), BtnStyle.Primary, 27);
-                UiKit.MakeButton(root, "BackSelect", "选择曲目", 1, 0, 1, 0, -326f, 32f, 240f, 68f, () => _app.ReturnToSongSelect(), BtnStyle.Secondary, 26);
-                UiKit.MakeButton(root, "BackMenu", "主菜单", 1, 0, 1, 0, -582f, 32f, 200f, 68f, () => _app.ReturnToMenu(), BtnStyle.Ghost, 23);
+                UiKit.MakeButton(root, "Retry", "再来一次", 1, 0, 1, 0, -60f, 32f, 250f, 68f, () => _app.RequestResultExit(ResultExitKind.Retry), BtnStyle.Primary, 27);
+                UiKit.MakeButton(root, "BackSelect", "选择曲目", 1, 0, 1, 0, -326f, 32f, 240f, 68f, () => _app.RequestResultExit(ResultExitKind.SongSelect), BtnStyle.Secondary, 26);
+                UiKit.MakeButton(root, "BackMenu", "主菜单", 1, 0, 1, 0, -582f, 32f, 200f, 68f, () => _app.RequestResultExit(ResultExitKind.Menu), BtnStyle.Ghost, 23);
             }
             _resultAnimator = root.gameObject.AddComponent<ResultRevealAnimator>();
             _resultAnimator.Init(root, scoreText, r, accent);
@@ -1374,6 +1377,27 @@ namespace LumenLeap
         public string DevResultAnimatorProbe()
         {
             return _resultAnimator != null ? _resultAnimator.Probe() : "no-animator";
+        }
+
+        public bool IsResultExitTransitionActive => _resultExitAnimator != null && _resultExitAnimator.isActiveAndEnabled;
+
+        public void PlayResultExitTransition(Action onMidpoint, Action onFinished)
+        {
+            if (_resultExitAnimator != null) return;
+            var fxRoot = UiKit.Stretch(_canvasRoot, "ResultExitFx");
+            fxRoot.SetAsLastSibling();
+            var animator = fxRoot.gameObject.AddComponent<ResultExitAnimator>();
+            _resultExitAnimator = animator;
+            animator.Init(OutcomeColor(_resultWasFailed), onMidpoint, () =>
+            {
+                _resultExitAnimator = null;
+                if (onFinished != null) onFinished();
+            });
+        }
+
+        public string DevResultExitProbe()
+        {
+            return _resultExitAnimator != null ? _resultExitAnimator.Probe() : "none";
         }
         private void AddResultStat(RectTransform panel, string label, string value, float x, float y, float w, float h, Color accent)
         {
@@ -1671,6 +1695,122 @@ namespace LumenLeap
             return "t=" + _time.ToString("0.00") + " hero=" + _heroWord + " score=" + (_scoreText != null ? _scoreText.text : "?") +
                    " target=" + _targetScore + " transition=" + (_transition != null && _transition.gameObject.activeSelf) +
                    " modules=" + _modules.Count;
+        }
+    }
+
+    /// <summary>v66: short blade-flash veil between the Result screen and its destination. The exit half
+    /// lasts exactly as long as AudioManager.ResultFadeOutSeconds so the music dissolve is covered;
+    /// the midpoint builds the destination while the veil is opaque, then reveals it.</summary>
+    public class ResultExitAnimator : MonoBehaviour
+    {
+        private const float ExitSeconds = AudioManager.ResultFadeOutSeconds;
+        private const float RevealSeconds = 0.24f;
+
+        private CanvasGroup _group;
+        private Image _veil, _glow, _slashA, _slashB, _hairline;
+        private RectTransform _glowRt, _slashARt, _slashBRt, _hairRt;
+        private Text _mark;
+        private Color _accent;
+        private float _t;
+        private bool _midpointSent, _done;
+        private Action _onMidpoint, _onFinished;
+
+        public void Init(Color accent, Action onMidpoint, Action onFinished)
+        {
+            _accent = accent;
+            _onMidpoint = onMidpoint;
+            _onFinished = onFinished;
+            _group = gameObject.AddComponent<CanvasGroup>();
+            _group.alpha = 1f;
+            _group.interactable = false;
+            _group.blocksRaycasts = true;
+
+            var veilRt = UiKit.Stretch(transform, "Veil");
+            _veil = UiKit.AddImage(veilRt, new Color(0.006f, 0.010f, 0.035f, 0f), false, true);
+
+            _glowRt = UiKit.Center(transform, "ExitGlow", 0f, 0f, 1500f, 460f);
+            _glow = UiKit.AddImage(_glowRt, new Color(accent.r, accent.g, accent.b, 0f), false, false, ArtLib.Spr("glow_soft"));
+            _glow.preserveAspect = true;
+
+            _slashARt = UiKit.Center(transform, "ExitSlashA", 0f, 0f, 1320f, 7f);
+            _slashA = UiKit.AddImage(_slashARt, new Color(accent.r, accent.g, accent.b, 0f), false, false);
+            _slashARt.localRotation = Quaternion.Euler(0f, 0f, 18f);
+
+            _slashBRt = UiKit.Center(transform, "ExitSlashB", 0f, 0f, 1320f, 3f);
+            _slashB = UiKit.AddImage(_slashBRt, new Color(1f, 1f, 1f, 0f), false, false);
+            _slashBRt.localRotation = Quaternion.Euler(0f, 0f, -18f);
+
+            _hairRt = UiKit.Center(transform, "ExitHairline", 0f, 0f, 440f, 3f);
+            _hairline = UiKit.AddImage(_hairRt, new Color(1f, 1f, 1f, 0f), false, false);
+            _mark = UiKit.LabelCenter(transform, "ExitMark", "L U M E N   L E A P", 0f, -172f, 720f, 30f, 17f,
+                new Color(accent.r, accent.g, accent.b, 0f), TextAnchor.MiddleCenter, FontStyle.Bold, false, ArtLib.FontNum);
+            ApplyExitPose(0f);
+        }
+
+        private static float Smooth(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
+
+        private void ApplyExitPose(float u)
+        {
+            float e = Smooth(u);
+            float pulse = Mathf.Sin(Mathf.Clamp01(u) * Mathf.PI);
+            _veil.color = new Color(0.006f, 0.010f, 0.035f, e);
+            _glow.color = new Color(_accent.r, _accent.g, _accent.b, 0.24f * pulse);
+            _glowRt.localScale = Vector3.one * (0.72f + 0.38f * e);
+            float swA = Smooth(u / 0.78f);
+            float swB = Smooth((u - 0.08f) / 0.78f);
+            _slashARt.localScale = new Vector3(Mathf.Max(0.001f, swA), 1f, 1f);
+            _slashBRt.localScale = new Vector3(Mathf.Max(0.001f, swB), 1f, 1f);
+            _slashA.color = new Color(_accent.r, _accent.g, _accent.b, 0.92f * pulse);
+            _slashB.color = new Color(1f, 1f, 1f, 0.68f * pulse);
+            _hairRt.sizeDelta = new Vector2(140f + 560f * e, 3f);
+            _hairline.color = new Color(1f, 1f, 1f, 0.78f * pulse);
+            _mark.color = new Color(_accent.r, _accent.g, _accent.b, 0.86f * pulse);
+        }
+
+        private void Update()
+        {
+            if (_done) return;
+            _t += Mathf.Min(Mathf.Max(0f, Time.unscaledDeltaTime), 0.05f);
+            if (!_midpointSent)
+            {
+                float u = Mathf.Clamp01(_t / ExitSeconds);
+                ApplyExitPose(u);
+                if (u < 1f) return;
+                _veil.color = new Color(0.006f, 0.010f, 0.035f, 1f);
+                _glow.color = new Color(_accent.r, _accent.g, _accent.b, 0f);
+                _slashA.color = new Color(_accent.r, _accent.g, _accent.b, 0f);
+                _slashB.color = new Color(1f, 1f, 1f, 0f);
+                _hairline.color = new Color(1f, 1f, 1f, 0f);
+                _mark.color = new Color(_accent.r, _accent.g, _accent.b, 0f);
+                _midpointSent = true;
+                if (_onMidpoint != null) _onMidpoint();
+                return;
+            }
+            float r = Mathf.Clamp01((_t - ExitSeconds) / RevealSeconds);
+            _group.alpha = 1f - Smooth(r);
+            if (r >= 1f) Finish();
+        }
+
+        private void Finish()
+        {
+            if (_done) return;
+            _done = true;
+            _group.alpha = 0f;
+            _group.blocksRaycasts = false;
+            _group.interactable = false;
+            var cb = _onFinished;
+            _onFinished = null;
+            _onMidpoint = null;
+            if (cb != null) cb();
+            Destroy(gameObject);
+        }
+
+        public string Probe()
+        {
+            string phase = _done ? "done" : (_midpointSent ? "reveal" : "exit");
+            return "t=" + _t.ToString("0.000") + " phase=" + phase + " mid=" + _midpointSent + " done=" + _done +
+                   " veil=" + _veil.color.a.ToString("0.000") + " alpha="+_group.alpha.ToString("0.000") +
+                   " slash=" + _slashARt.localScale.x.ToString("0.000");
         }
     }
 }
