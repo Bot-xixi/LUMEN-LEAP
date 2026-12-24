@@ -1635,6 +1635,7 @@ namespace LumenLeap
 
         public void PauseAudio() { if (_music != null) _music.Pause(); }
         public void ResumeAudio() { if (_music != null) _music.UnPause(); }
+        public AudioSource RunMusicSource => _music;
 
         public void ApplyLiveSettings()
         {
@@ -1690,6 +1691,18 @@ namespace LumenLeap
                 s += " [beat=" + nv.data.beat.ToString("0.0") + " color=" + nv.data.color + " state=" + nv.state + " kind=" + nv.holdKind + "]";
             }
             return s;
+        }
+        /// <summary>v65 QA: force the real fall/result hand-off without waiting for a miss.</summary>
+        public void DevV65BeginFall()
+        {
+            BeginFall("v65 QA 强制坠落");
+        }
+        public string DevV65RunMusicProbe()
+        {
+            if (_music == null) return "none";
+            return "playing=" + _music.isPlaying + " time=" + _music.time.ToString("0.000") +
+                   " vol=" + _music.volume.ToString("0.000") + " pitch=" + _music.pitch.ToString("0.000") +
+                   " loop=" + _music.loop + " clip=" + (_music.clip != null ? _music.clip.name : "null");
         }
         public string DevV58TileColorProbe(int row, int lane)
         {
@@ -2203,7 +2216,7 @@ namespace LumenLeap
             if (_holdMatCyan != null) Destroy(_holdMatCyan);
             if (_holdMatRed != null) Destroy(_holdMatRed);
             if (_holdCoreMat != null) Destroy(_holdCoreMat);
-            if (_metronomeClip != null) Destroy(_metronomeClip);
+            if (_metronomeClip != null && (_app == null || _app.Audio == null || !_app.Audio.IsFailedThemeOwningClip(_metronomeClip))) Destroy(_metronomeClip);
         }
 
         /// <summary>v40: latest timeline cue of each kind wins; brightness is a sky/ambient exposure multiplier.</summary>

@@ -5,8 +5,16 @@
 
 ![Unity v4 实窗画面：背面视角 / 双光剑 / 实机赛道](Screenshots/unity_v4/saber_check_idle.png)
 
-> **当前版本：v64（2026-12-24）**
-> 下文的 v4–v63 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v64 章节和文末当前说明为准。
+> **当前版本：v65（2026-12-24）**
+> 下文的 v4–v64 是保留的历史迭代记录，其中涉及旧 HUD、旧角色、旧操作模式、旧评级、旧编辑器行为或旧配色的描述不代表当前行为；发生冲突时以本 v65 章节和文末当前说明为准。
+
+## v65 结算音乐起播时机、循环与淡出
+
+- **Complete 真实流程验证**：用内置曲「Neon Warmup」测试模式从最后 4 拍自动跑完，经过真实 `FinishRun → _finishDelay → FreezeForResult → NotifyRunFinished → Ui.ShowResult`；Result 第一帧日志为 `state=Result waited=2.666 complete=playing=True time=0.000 vol=0.655 loop=True length=56.471 clip=result_lumen_anthem fading=False`，接着 0.6 s 时 `time=0.597`。即 **结算画面出现的同一帧，新曲从 0 秒开始响**；`.wav` 开头实测 0–10 ms RMS -10.1 dBFS，本身没有空白前奏。
+- **Failed 起播**：此前失败后只是 `RunnerGame._music`（已经降调/压低到约 0.15 的游玩曲）留在后台自然播完：结算画面出现时没有独立的重新起播、不循环，音量也只剩约 0.11。v65 在 `NotifyRunFailed`（与 `Ui.ShowResult` 同一帧）把当前播放位置、降调后的 pitch（0.55×）的同一段 run track 交给 `AudioManager._failedTheme`，`loop=True`，结果界面目标音量=音乐音量×0.68（默认约 0.571），原 Runner 音源立即停止，因此 **与结算画面同一帧、同一段旋律续播且清楚可闻**。`--v65failqa`（强制真实坠落）：Result 第一帧 `state=Result waited=1.016 failed=playing=True time=0.624 vol=0.571 loop=True pitch=0.550 length=58.114 clip=song_easy fading=False run=playing=False`；1 s 后 `time=1.164` 仍在播；片尾前 0.25 s 切入后 0.65 s 自动回绕 `time=0.125 playing=True`。
+- **两首均循环、退出淡出**：新增 `FadeOutResultMusic()`。离开 Result（主菜单、选择曲目、重试、返回制谱器、Esc/Enter）时不再硬切：`AudioManager.Update` 与各退出方法触发 0.45 s SmoothStep 淡出（按 0.05 s 为单帧步长上限，避免切页加载卡顿一帧把淡出跳完）；菜单主题和选曲预览可同时淡入，重试或新一局的新曲也照常启动，旧结算曲继续淡出到 0 再 Stop。实测 Complete 退出：`playing=True vol=0.616 fading=True` → 0.15 s 后 `vol=0.346` → 0.5 s 后 `playing=False vol=0`；Failed 退出：`vol=0.562 fading=True` → `0.364` → `playing=False vol=0`。无外部音频的节拍器谱也会把节拍器 clip 的所有权交给管理器，淡出结束才释放，不会在切页时提前销毁导致硬切。
+- **QA**：`Logs/player_v65_qa.log`、`player_v65_failqa.log`、`player_v65_selftest.log`、`player_v65_v63qa.log`、`player_v65_v64qa.log`；`SelfTest PASS 98/98`；v63 结算/回绕/淡出与 v64 HOLD 回归 exit0；最终构建 `errors=0 warnings=0` size=177.8MB。实拍 `Screenshots/unity_v65_result_music/v65_01_complete_result_music.png`（All Perfect 转场首段即已播新曲）、`v65_02_failed_result_music.png`（Failed 转场首段已播降调曲）。
+
 
 ## v64 HOLD 长条不再有 BAD：BAD 档直接判 MISS
 

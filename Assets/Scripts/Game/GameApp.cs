@@ -70,6 +70,8 @@ namespace LumenLeap
         private string _devV60QADir;
         private string _devV63QADir;
         private string _devV64QADir;
+        private string _devV65QADir;
+        private string _devV65FailQADir;
         private string _devV57QADir;
         private string _devV37QADir;
         private string _devV38QADir;
@@ -161,6 +163,8 @@ namespace LumenLeap
             if (!string.IsNullOrEmpty(_devV60QADir)) { EnterMenu(); StartCoroutine(V60ResultTransitionQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV63QADir)) { EnterMenu(); StartCoroutine(V63CompleteResultMusicQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV64QADir)) { EnterMenu(); StartCoroutine(V64HoldNoBadQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV65QADir)) { EnterMenu(); StartCoroutine(V65CompleteResultMusicQARoutine()); return; }
+            if (!string.IsNullOrEmpty(_devV65FailQADir)) { EnterMenu(); StartCoroutine(V65FailedResultMusicQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV57QADir)) { EnterMenu(); StartCoroutine(V57FreeSnapPlacementQARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV37QADir)) { EnterMenu(); StartCoroutine(V37QARoutine()); return; }
             if (!string.IsNullOrEmpty(_devV38QADir)) { EnterMenu(); StartCoroutine(V38QARoutine()); return; }
@@ -231,6 +235,8 @@ namespace LumenLeap
                 else if (a.StartsWith("--v60qa=")) { _devV60QADir = a.Substring("--v60qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v63qa=")) { _devV63QADir = a.Substring("--v63qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v64qa=")) { _devV64QADir = a.Substring("--v64qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v65qa=")) { _devV65QADir = a.Substring("--v65qa=".Length).Trim('"'); }
+                else if (a.StartsWith("--v65failqa=")) { _devV65FailQADir = a.Substring("--v65failqa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v57qa=")) { _devV57QADir = a.Substring("--v57qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--v46qa=")) { _devV46QADir = a.Substring("--v46qa=".Length).Trim('"'); }
                 else if (a.StartsWith("--winterqa=")) { _devWinterQADir = a.Substring("--winterqa=".Length).Trim('"'); }
@@ -347,6 +353,7 @@ namespace LumenLeap
         public void EnterMenu()
         {
             State = AppState.Menu;
+            Audio.FadeOutResultMusic();
             DestroyRunner();
             if (_editor != null) { Destroy(_editor.gameObject); _editor = null; }
             Ui.ClearScreen();
@@ -358,7 +365,7 @@ namespace LumenLeap
             Time.timeScale = 1f;
             Ui.ShowMainMenu(SelectedChart, SaveSystem.GetBest(SelectedChart != null ? SelectedChart.id : ""));
             Audio.StopPreview();
-            Audio.StopCompleteTheme();
+            Audio.FadeOutResultMusic();
             Audio.PlayMenuTheme();
         }
 
@@ -609,7 +616,7 @@ namespace LumenLeap
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             Audio.StopPreview();
-            Audio.StopCompleteTheme();
+            Audio.FadeOutResultMusic();
             Audio.StopMenuTheme();
             Ui.ClearScreen();
             Ui.ClearOverlay();
@@ -668,7 +675,7 @@ namespace LumenLeap
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             Audio.StopPreview();
-            Audio.StopCompleteTheme();
+            Audio.FadeOutResultMusic();
             Audio.StopMenuTheme();
             if (_editor != null) Destroy(_editor.gameObject);
             if (source == null) source = SaveSystem.CreateBlankChart();
@@ -726,7 +733,7 @@ namespace LumenLeap
             Cursor.visible = false;
             Cursor.lockState = CursorLockMode.Confined;
             Audio.StopPreview();
-            Audio.StopCompleteTheme();
+            Audio.FadeOutResultMusic();
             Audio.StopMenuTheme();
             var go = new GameObject("RunnerGame");
             Runner = go.AddComponent<RunnerGame>();
@@ -779,6 +786,7 @@ namespace LumenLeap
 
         public void ReturnToSongSelect()
         {
+            Audio.FadeOutResultMusic();
             DestroyRunner();
             if (_editor != null) { Destroy(_editor.gameObject); _editor = null; }
             EnsureStage();
@@ -808,7 +816,7 @@ namespace LumenLeap
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             Audio.StopPreview();
-            Audio.StopCompleteTheme();
+            Audio.FadeOutResultMusic();
             if (_editor != null)
             {
                 _editor.ShowAfterTest();
@@ -840,7 +848,8 @@ namespace LumenLeap
             State = AppState.Result;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
-            Audio.StopCompleteTheme();
+            // v65: hand the current slowed run-track to AudioManager as the loopable Failed theme.
+            Audio.PlayFailedResultTheme(runner != null ? runner.RunMusicSource : null, runner != null && runner.UsingMetronome);
             Ui.ShowResult(result);
         }
 
@@ -2301,7 +2310,11 @@ namespace LumenLeap
             State = AppState.SongSelect;
             yield return null;
             yield return null;
-            Debug.Log("[LumenLeap] v63 afterLeave " + Audio.DevCompleteThemeProbe());
+            Debug.Log("[LumenLeap] v63 afterLeaveFadeStart " + Audio.DevCompleteThemeProbe());
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] v63 afterLeaveMid " + Audio.DevCompleteThemeProbe());
+            yield return new WaitForSecondsRealtime(0.50f);
+            Debug.Log("[LumenLeap] v63 afterLeaveFaded " + Audio.DevCompleteThemeProbe());
 
             State = AppState.Playing;
             var fail = new ResultData
@@ -2310,8 +2323,8 @@ namespace LumenLeap
                 perfect = 1, miss = 1, maxCombo = 1, derivedRank = ResultData.RankFromScore(321)
             };
             NotifyRunFailed(null, fail);
-            yield return new WaitForSecondsRealtime(0.25f);
-            Debug.Log("[LumenLeap] v63 failedDoesNotStart " + Audio.DevCompleteThemeProbe() + " state=" + State);
+            yield return null;
+            Debug.Log("[LumenLeap] v63 failedDoesNotStart " + Audio.DevCompleteThemeProbe() + " failedTheme=" + Audio.DevFailedThemeProbe() + " state=" + State);
             Debug.Log("[LumenLeap] v63qa complete");
             Application.Quit();
         }
@@ -2351,6 +2364,89 @@ namespace LumenLeap
             Debug.Log("[LumenLeap] v64 wrongColorPerfect->great " + Runner.DevV64HoldStateProbe());
             Debug.Log("[LumenLeap] v64 holdViews after perfect " + Runner.DevV64HoldViewsProbe());
             Debug.Log("[LumenLeap] v64qa complete");
+            Application.Quit();
+        }
+
+        /// <summary>--v65qa=&lt;dir&gt;: exercise a real FinishRun (near the end, autoplay) and verify
+        /// the Complete theme starts on the first Result frame, loops, then fades after returning to select.</summary>
+        private IEnumerator V65CompleteResultMusicQARoutine()
+        {
+            Directory.CreateDirectory(_devV65QADir);
+            _devShotsDir = _devV65QADir;
+            yield return new WaitForSecondsRealtime(0.8f);
+            var chart = SaveSystem.GetChart("neon-warmup-off");
+            if (chart == null) chart = SelectedChart;
+            float startBeat = Mathf.Max(0f, chart.lengthBeats - 4f);
+            StartGame(chart, true, startBeat, true);
+            Debug.Log("[LumenLeap] v65 completeRunBegin state=" + State + " startBeat=" + startBeat.ToString("0.00") +
+                      " run=" + Runner.DevV65RunMusicProbe() + " complete=" + Audio.DevCompleteThemeProbe());
+            float waited = 0f;
+            while (State == AppState.Playing && waited < 12f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Debug.Log("[LumenLeap] v65 completeResultFirstFrame state=" + State + " waited=" + waited.ToString("0.000") +
+                      " complete=" + Audio.DevCompleteThemeProbe() + " anim=" + Ui.DevResultAnimatorProbe());
+            yield return new WaitForSecondsRealtime(0.6f);
+            Debug.Log("[LumenLeap] v65 completePlaying state=" + State + " complete=" + Audio.DevCompleteThemeProbe());
+            yield return Capture("v65_01_complete_result_music");
+
+            Audio.DevV63SeekCompleteNearEnd(0.22f);
+            yield return new WaitForSecondsRealtime(0.70f);
+            Debug.Log("[LumenLeap] v65 completeLoopWrap " + Audio.DevCompleteThemeProbe());
+
+            ReturnToSongSelect(); // same path as the "选择曲目" / Esc exit button
+            yield return null;
+            yield return null;
+            Debug.Log("[LumenLeap] v65 completeFadeStart state=" + State + " " + Audio.DevCompleteThemeProbe());
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] v65 completeFadeMid " + Audio.DevCompleteThemeProbe());
+            yield return new WaitForSecondsRealtime(0.50f);
+            Debug.Log("[LumenLeap] v65 completeFadeDone " + Audio.DevCompleteThemeProbe());
+            Debug.Log("[LumenLeap] v65qa complete");
+            Application.Quit();
+        }
+
+        /// <summary>--v65failqa=&lt;dir&gt;: exercise the real fall → Failed result hand-off. The slowed run
+        /// track becomes a manager-owned loop at Result start, wraps, then fades after returning to menu.</summary>
+        private IEnumerator V65FailedResultMusicQARoutine()
+        {
+            Directory.CreateDirectory(_devV65FailQADir);
+            _devShotsDir = _devV65FailQADir;
+            yield return new WaitForSecondsRealtime(0.8f);
+            var chart = SaveSystem.GetChart("neon-warmup-off");
+            if (chart == null) chart = SelectedChart;
+            StartGame(chart, true, 0f, false);
+            yield return null;
+            Debug.Log("[LumenLeap] v65 failBeforeFall state=" + State + " run=" + Runner.DevV65RunMusicProbe() +
+                      " failed=" + Audio.DevFailedThemeProbe());
+            Runner.DevV65BeginFall();
+            float waited = 0f;
+            while (State == AppState.Playing && waited < 4f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Debug.Log("[LumenLeap] v65 failedResultFirstFrame state=" + State + " waited=" + waited.ToString("0.000") +
+                      " failed=" + Audio.DevFailedThemeProbe() + " run=" + Runner.DevV65RunMusicProbe());
+            yield return new WaitForSecondsRealtime(1.0f);
+            Debug.Log("[LumenLeap] v65 failedPlayingAfter1s state=" + State + " failed=" + Audio.DevFailedThemeProbe());
+            yield return Capture("v65_02_failed_result_music");
+
+            Audio.DevV65SeekFailedNearEnd(0.25f);
+            yield return new WaitForSecondsRealtime(0.65f);
+            Debug.Log("[LumenLeap] v65 failedLoopWrap " + Audio.DevFailedThemeProbe());
+
+            ReturnToMenu(); // same path as the "主菜单" exit button
+            yield return null;
+            yield return null;
+            Debug.Log("[LumenLeap] v65 failedFadeStart state=" + State + " " + Audio.DevFailedThemeProbe());
+            yield return new WaitForSecondsRealtime(0.15f);
+            Debug.Log("[LumenLeap] v65 failedFadeMid " + Audio.DevFailedThemeProbe());
+            yield return new WaitForSecondsRealtime(0.50f);
+            Debug.Log("[LumenLeap] v65 failedFadeDone " + Audio.DevFailedThemeProbe());
+            Debug.Log("[LumenLeap] v65failqa complete");
             Application.Quit();
         }
 

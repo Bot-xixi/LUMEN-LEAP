@@ -1104,6 +1104,12 @@ autoplay=True … perfect=167 … score=1000000 … fullCombo=True rank=V+`；`L
 - `--v64qa` (`Logs/player_v64_qa.log`): `holdTier P=0 G=1 Good=2 BadTier=Miss`; 内置 Low 蓝 hold beat1 用红手晚120ms（旧：Good→BAD）→`holding=False holdKind=- bad=0 miss=1 combo=0`，holdViews state2；普通蓝单点 beat8 晚170ms→`bad=1 miss=1`（普通BAD仍在）；红 hold beat4 蓝手正时→`holding=True holdKind=Great`，holdViews state3 kind1。截图 `Screenshots/unity_v64_hold_judgement/v64_01_hold_bad_to_miss.png` 可见 MISS 且 BAD0/MISS1（截图拍摄于普通单点 BAD 测试之前，因此画面干净）。
 - `SelfTest PASS 98/98`（新增4条 HOLD tier 检查）；v63 结果音乐QA exit0；build errors0 warnings0 size177.8MB。
 
+### 8.69 v65：结算音乐起播对齐、双曲循环、离场淡出
+
+- **Complete（真实 FinishRun）**：`--v65qa` 从 `neon-warmup-off` 最后4拍以 autoplay 实际跑完，`FinishRun` 真实触发。`Logs/player_v65_qa.log`: Result 首帧 `state=Result waited=2.666 complete=playing=True time=0.000 vol=0.655 loop=True length=56.471 clip=result_lumen_anthem fading=False`；+0.6s `time=0.597`；片尾前0.22s测试回绕后 `time=0.484 playing=True`。0–10ms RMS -10.1dBFS，无空头。退出（`ReturnToSongSelect`，同“选择曲目”按钮）：`playing=True vol=0.616 fading=True` → 0.15s `vol=0.346` → 0.5s `playing=False vol=0 fading=False`。
+- **Failed**：不再把低音量降调 run-music 留给 Runner 自然播完。`NotifyRunFailed` 同帧把当前 `clip / timeSamples / pitch` 交给 `AudioManager._failedTheme`（loop=true，目标 volume=music×0.68），原 Runner `_music.Stop()`。`--v65failqa` (`Logs/player_v65_failqa.log`) 真实坠落1.016s：Result 首帧 `failed=playing=True time=0.624 vol=0.571 loop=True pitch=0.550 length=58.114 clip=song_easy fading=False run=playing=False`；+1s `time=1.164`；片尾前0.25s测试回绕成功 `time=0.125 playing=True`。退出（`ReturnToMenu`，同“主菜单”按钮）：`vol=0.562 fading=True` → `0.364` → `playing=False vol=0`。
+- **Fade 机制**：`FadeOutResultMusic()` 在离开 Result 的入口与 `AudioManager.Update` 兜底调用，`SmoothStep` 0.45s；每帧 dt 上限0.05s，切页加载卡顿不会一帧跳完淡出。Retry→StartGame 会先 `FadeOutResultMusic()` 再创建新局；EnterMenu/ReturnToSongSelect/ReturnToEditor 同样；节拍器谱 `_failedThemeOwnsClip` 防提前销毁。最终构建 `errors=0 warnings=0`，`SelfTest PASS 98/98`；`--v63qa`、`--v64qa` 回归均 exit0。实拍 `Screenshots/unity_v65_result_music/v65_01_complete_result_music.png`、`v65_02_failed_result_music.png` 为转场最前段（0.6s/1s）即已处于对应结算音乐播放状态。
+
 ## 9. 结论
 
 - **当前交付**：Unity 2022.3.56f1c1 工程；`BuildWindows.bat` 可重建 `Build/Windows/LumenLeap.exe`，便携 zip 不再进入 Git 历史，应作为 Release 资产发布。

@@ -588,3 +588,9 @@ D:\github\鲸跃光轨\Build\Windows\LumenLeap.exe --demo=overclock-nebula -logF
 
 - HOLD heads no longer keep the BAD tier. `RunnerGame.HoldHeadJudgement(tier)` maps Perfect/Great/Good unchanged (after normal wrong-colour demotion) but any BAD-tier result → immediate MISS. `TryJudgeCandidate` uses it for `nv.hold != null`; `ProcessHand` calls `MissNote` instead of `StartHold` when a hold candidate is MISS. Ordinary tap notes still keep BAD.
 - QA `--v64qa`, `Logs/player_v64_qa.log`: blue HOLD beat1 red-hand +120ms (old Good→BAD) → `holding=False bad=0 miss=1`; normal tap +170ms → BAD1; red HOLD beat4 blue-hand on-time → `holding=True holdKind=Great`; `SelfTest PASS98/98`, v63 result-music regression pass, build0/0. Screenshot `Screenshots/unity_v64_hold_judgement/v64_01_hold_bad_to_miss.png`.
+
+## v65 追加（2026-12-24）
+
+- Result music timing/loops/fade. Complete still starts the anthem from its 0s on the first Result frame (`NotifyRunFinished`) and is now verified through a real near-end `FinishRun` with autoplay (`--v65qa`).
+- Failed no longer leaves Runner's quiet lowered run-music behind. Its final `AudioSource` clip/timeSamples/pitch (0.55× slowed) is handed to manager-owned `_failedTheme` in `NotifyRunFailed` on the same frame as Result; it loops at music×0.68 (previously about 0.15× and no loop). `--v65failqa` saw it playing on the first Result frame, still playing after1s, and wrap successfully.
+- Both result sources fade with SmoothStep over0.45s on any exit via `FadeOutResultMusic()` (Update fallback + EnterMenu/ReturnToSongSelect/ReturnToEditor/StartGame/PlayMenuTheme/PlayPreview). dt is clamped to0.05s/frame so loading hitches do not skip the audible fade. Metronome-chart clip ownership is handed over until fade completes. Final build0/0; selftest98/98; v63/v64 QA regressions pass. Logs `player_v65_qa/failqa/v63qa/v64qa/selftest.log`, screenshots `Screenshots/unity_v65_result_music/`.
